@@ -8,6 +8,7 @@ import { EditBar } from './EditBar';
 import { GridEditor } from './GridEditor';
 import { PageSettingsSheet } from './PageSettingsSheet';
 import { PagesSheet } from './PagesSheet';
+import { RulesSheet } from './RulesSheet';
 import { activePages, navStore, useNav } from '../state/nav';
 import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
@@ -19,6 +20,7 @@ type SheetState =
   | { kind: 'tile'; id: string }
   | { kind: 'page' }
   | { kind: 'pages' }
+  | { kind: 'rules' }
   | null;
 
 /** Edit-mode screen: the grid editor over the draft's page, plus sheets and the Save bar. */
@@ -112,6 +114,15 @@ function Editor() {
           currentPageId={page.id}
           onShowPage={showPage}
           onPageSettings={() => setSheet({ kind: 'page' })}
+          onRules={() => setSheet({ kind: 'rules' })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.kind === 'rules' && (
+        <RulesSheet
+          draft={draft}
+          onDraft={setDraft}
+          currentPageId={page.id}
           onClose={() => setSheet(null)}
         />
       )}

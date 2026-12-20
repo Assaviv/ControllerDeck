@@ -57,6 +57,16 @@ describe('Config', () => {
     expect(Config.safeParse(c).success).toBe(false);
   });
 
+  it('checks a context rule title pattern compiles', () => {
+    const rule = (titleRegex: string) => ({
+      ...config([]),
+      contextRules: [{ match: { titleRegex }, pageId: 'g' }],
+    });
+    expect(Config.safeParse(rule('Visual Studio Code$')).success).toBe(true);
+    expect(Config.safeParse(rule('([unclosed')).success).toBe(false);
+    expect(Config.safeParse(rule('x'.repeat(257))).success).toBe(false);
+  });
+
   it('rejects unknown fields', () => {
     expect(Config.safeParse({ ...config([]), shell: 'x' }).success).toBe(false);
   });

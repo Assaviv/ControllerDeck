@@ -269,6 +269,18 @@ Start: phone in the deck, paired. Long-press empty background (or Settings → *
 - [ ] Other window connectors (`window.cycle-app`, `window.move-to-workspace`, `window.switch-workspace`, `window.action` with minimize/close/fullscreen) can be tried by editing the config the same way.
 - [ ] With the extension disabled, window tiles flash red (`GNOME extension not active` in the log).
 
+### 04/04 Context rules (auto page switch)
+Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter profile plus a page in another profile).
+1. Focus VS Code on the PC. On the phone: long-press the background → **Pages** → **Rules: show a page for the focused app** → "Focused now" names VS Code → **Add rule for Visual Studio Code** → pick a page under **Show page** (e.g. *Dev › …*) → the card says "Matches the focused window" → close the sheet → **Save**.
+- [ ] Focus another app on the PC, then VS Code again → the phone jumps to that page (switching the profile too if the page is in another profile) within a fraction of a second.
+- [ ] Typing a new title in the same window (switching tabs in VS Code) does **not** move the phone again: swipe to another page, switch tabs on the PC → the phone stays.
+- [ ] Swipe to another page, then within 10 s focus another app and VS Code again → no switch. Wait 10 s and repeat → it switches.
+- [ ] Add a rule with only a **Title pattern** (e.g. `GitHub` for a browser tab) → it matches by window title (case-insensitive).
+- [ ] Type `([` as a title pattern → the card shows "not a valid regular expression" and **Save** says it can't be saved.
+- [ ] Settings → turn off **Auto-switch pages for the focused app** → focus changes no longer move this phone (other devices are unaffected). Turn it back on.
+- [ ] While in edit mode, focus changes never move the page being edited.
+- [ ] The Rules sheet is usable in portrait, landscape (fields side by side) and in the PC browser.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |

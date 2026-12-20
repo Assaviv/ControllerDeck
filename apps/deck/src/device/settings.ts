@@ -3,10 +3,12 @@ import { useCallback, useState } from 'react';
 export interface Settings {
   vibration: boolean;
   keepAwake: boolean;
+  /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
+  autoSwitch: boolean;
 }
 
 const KEY = 'controllerdeck.settings';
-const DEFAULTS: Settings = { vibration: true, keepAwake: true };
+const DEFAULTS: Settings = { vibration: true, keepAwake: true, autoSwitch: true };
 
 export function loadSettings(): Settings {
   try {

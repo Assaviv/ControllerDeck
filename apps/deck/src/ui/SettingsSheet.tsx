@@ -99,6 +99,11 @@ export function SettingsSheet(props: {
           checked={settings.keepAwake}
           onChange={(v) => update({ keepAwake: v })}
         />
+        <Toggle
+          label="Auto-switch pages for the focused app"
+          checked={settings.autoSwitch}
+          onChange={(v) => update({ autoSwitch: v })}
+        />
         <button className="mt-2 w-full rounded-xl bg-slate-800 py-3" onClick={toggleFullscreen}>
           Toggle full screen
         </button>

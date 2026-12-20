@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { socket, type ConnState } from './net/socket';
-import { useSettings } from './device/settings';
+import { loadSettings, useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
 import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
@@ -18,17 +18,26 @@ import { initCatalogSync } from './state/catalog';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
 import { EditableDeck } from './builder/EditableDeck';
-import { initFocusSync } from './state/focus';
+import { focusStore, initFocusSync } from './state/focus';
+import { createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
 import { replacePage } from './builder/layout';
 import type { Config } from '@controllerdeck/protocol';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
-initConfigSync(socket);
+const configStore = initConfigSync(socket);
 initPromptSync(socket);
 initCatalogSync(socket);
 initFocusSync(socket);
+// Context rules: show the page for the PC's focused app. Settings are read per event, so
+// the toggle applies at once.
+const autoSwitch = createAutoSwitch({
+  focus: focusStore,
+  config: configStore,
+  nav: navStore,
+  enabled: () => loadSettings().autoSwitch,
+});
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
@@ -66,6 +75,7 @@ export function App() {
   /** A `flow.page` button: go to the page (and its profile), or to a profile. */
   const navigate = (t: PageTarget): boolean => {
     if (!config) return false;
+    autoSwitch.noteManual();
     if (t.pageId) {
       const owner = profileOfPage(config, t.pageId);
       if (!owner || !switchProfile(config, owner)) return false;
@@ -96,7 +106,11 @@ export function App() {
             <PageDeck
               pages={pages}
               index={index}
-              onIndex={(i) => config && showPage(config.activeProfileId, pages[i]!.id)}
+              onIndex={(i) => {
+                if (!config) return;
+                autoSwitch.noteManual();
+                showPage(config.activeProfileId, pages[i]!.id);
+              }}
               render={(p) => (
                 <Grid
                   page={p}

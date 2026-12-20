@@ -93,11 +93,31 @@ export const Profile = z.strictObject({
   pages: z.array(Page).min(1).max(MAX_PAGES_PER_PROFILE),
 });
 
+/** True when `src` is a valid JS regular expression (rules are matched with the `i` flag). */
+function compiles(src: string): boolean {
+  try {
+    new RegExp(src, 'i');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * "When this window is focused, show page X" (evaluated on the deck, first match wins).
+ * `wmClass` also matches the app id without `.desktop`, case-insensitively; with both
+ * fields, both must match.
+ */
 export const ContextRule = z.strictObject({
   match: z
     .strictObject({
       wmClass: z.string().min(1).max(128).optional(),
-      titleRegex: z.string().min(1).max(256).optional(),
+      titleRegex: z
+        .string()
+        .min(1)
+        .max(256)
+        .refine(compiles, { message: 'The title pattern is not a valid regular expression' })
+        .optional(),
     })
     .refine((m) => m.wmClass !== undefined || m.titleRegex !== undefined, {
       message: 'A rule needs wmClass or titleRegex',

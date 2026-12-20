@@ -7,7 +7,7 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 | 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | ✅ Done (USB, pairing, full-screen, vibration, keep-awake confirmed on the phone) |
 | 02 | [Core connectors](feature-specs/02-core-connectors/STATUS.md) | Keys, apps, terminal, Claude Code, search, media, sequence | 01 | 🟨 All 7 sub-features built and merged; manual desktop/phone checks pending |
 | 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 done; 04 inspector, 05 action picker and 06 pages/profiles/starter built on `main` (tests green, phone check pending); 07 not started |
-| 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules not started |
+| 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules built on `main` (tests green, phone check pending) |
 | 05 | [Add-ons](feature-specs/05-addons/STATUS.md) | Status tiles, Claude Code hooks, sliders, trackpad, keyboard, folders | 03 | ⬜ Not started |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
@@ -19,6 +19,7 @@ Recent additions on `main`, not yet confirmed on the phone:
 - One built-in 2×1 status cell (connection, focused app, settings) instead of a header; a 1 s popup when PC focus changes.
 - Landscape edit mode (rail, side panel, scrolling grid) and home-screen style drag-to-reorder, in edit mode and on the deck.
 - 03/06: swipe between pages with dots, profile switcher in Settings, a "Pages and profiles" sheet in edit mode, `flow.page` ("Go to page") buttons, and the "Dev" starter profile on first run.
+- 04/04: context rules — the deck shows a page when the PC focuses a matching app (Pages → Rules in edit mode; per-device "Auto-switch pages" toggle in Settings).
 
 ## Confirmed on the real phone (by the user)
 - USB connection over `adb reverse` and pairing.

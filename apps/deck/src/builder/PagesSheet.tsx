@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Plus, Ruler, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Plus, Ruler, Trash2, Wand2 } from 'lucide-react';
 import type { Config } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
 import { inputCls } from './form/ui';
@@ -47,6 +47,8 @@ export function PagesSheet(props: {
   onShowPage: (profileId: string, pageId: string) => void;
   /** Name and grid size of the current page. */
   onPageSettings: () => void;
+  /** Open the auto-switch (context) rules. */
+  onRules: () => void;
   onClose: () => void;
 }) {
   const { draft } = props;
@@ -188,6 +190,19 @@ export function PagesSheet(props: {
             <Ruler className="h-5 w-5" /> This page: name &amp; size
           </button>
         </div>
+      </section>
+
+      <section className="mt-5 flex flex-col gap-2">
+        <h3 className="text-sm font-semibold tracking-wide text-slate-400 uppercase">
+          Auto-switch
+        </h3>
+        <button
+          className="flex items-center justify-center gap-2 rounded-xl bg-slate-800 py-3"
+          onClick={props.onRules}
+        >
+          <Wand2 className="h-5 w-5" /> Rules: show a page for the focused app (
+          {draft.contextRules.length})
+        </button>
       </section>
     </Sheet>
   );
