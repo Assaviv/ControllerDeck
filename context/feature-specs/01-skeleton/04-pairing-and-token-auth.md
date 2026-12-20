@@ -23,6 +23,6 @@ Only a phone the user has paired can send commands. Other local processes and br
 
 ## Check When Done
 - [ ] A fresh phone pairs with the notification code. After a reload it connects without asking again.
-- [ ] `websocat ws://localhost:7420/ws` with no token cannot `invoke` (close code 4401).
-- [ ] A wrong code 5 times cancels the pairing. An expired code is rejected.
-- [ ] `devices.json` contains no plaintext token and has mode 0600.
+- [x] `websocat ws://localhost:7420/ws` with no token cannot `invoke` (close code 4401).
+- [x] A wrong code 5 times cancels the pairing. An expired code is rejected.
+- [x] `devices.json` contains no plaintext token and has mode 0600.

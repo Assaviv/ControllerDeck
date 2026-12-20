@@ -4,7 +4,7 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 
 | # | Feature | Milestone goal | Depends on | Status |
 |---|---|---|---|---|
-| 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | ⬜ Not started |
+| 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | 🟨 Code and tests done; on-phone checks pending |
 | 02 | [Core connectors](feature-specs/02-core-connectors/STATUS.md) | Keys, apps, terminal, Claude Code, search, media, sequence | 01 | ⬜ Not started |
 | 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | ⬜ Not started |
 | 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | ⬜ Not started |

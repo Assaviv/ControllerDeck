@@ -22,7 +22,7 @@ A Fastify daemon on `127.0.0.1:7420` serves the PWA and a WebSocket endpoint. It
 - `fastify`, `@fastify/websocket`, `@fastify/static`, `pino`, `tsx` (dev).
 
 ## Check When Done
-- [ ] `curl -H 'Host: evil.com' localhost:7420` returns 403. `curl http://<LAN-IP>:7420` cannot connect.
-- [ ] A WebSocket from `Origin: https://example.com` is rejected. An invalid frame gets close code 1008.
-- [ ] Vitest tests for the hook, using `buildServer().inject()`.
-- [ ] `pnpm --filter daemon dev` serves the deck's `index.html`.
+- [x] `curl -H 'Host: evil.com' localhost:7420` returns 403. `curl http://<LAN-IP>:7420` cannot connect.
+- [x] A WebSocket from `Origin: https://example.com` is rejected. An invalid frame gets close code 1008.
+- [x] Vitest tests for the hook, using `buildServer().inject()`.
+- [x] `pnpm --filter daemon dev` serves the deck's `index.html`.
