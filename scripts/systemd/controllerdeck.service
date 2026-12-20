@@ -12,6 +12,12 @@ Type=simple
 # %h = home directory. Adjust if the repo lives elsewhere.
 ExecStart=/usr/bin/node %h/Repositories/ControllerDeck/apps/daemon/dist/main.js
 Environment=NODE_ENV=production
+# A user unit gets systemd's minimal PATH, not your shell's. Connectors resolve their
+# binaries (claude, ptyxis, code) on PATH once at startup, so list the user dirs here:
+# ~/.local/bin is where the native `claude` installer links it (`command -v claude`),
+# and mise shims cover mise-managed tools. claude.open also falls back to ~/.local/bin.
+# After changing this: systemctl --user daemon-reload && systemctl --user restart controllerdeck
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

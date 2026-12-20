@@ -6,7 +6,7 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 |---|---|---|---|---|---|
 | 01 | [Connector framework + catalog](01-connector-framework.md) | Protocol + Daemon | 01-skeleton | ✅ Done (branch `feat/core-connectors`, not merged) | |
 | 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | ⬜ Not started | |
-| 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | ⬜ Not started | |
+| 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | 🟨 Code + tests done (branch `feat/core-connectors-03`); manual check on the desktop pending | |
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | ⬜ Not started | |
 | 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ⬜ Not started | |
@@ -28,6 +28,12 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - **Errors (01):** a connector throws `ConnectorError('ydotoold not running')` for a message the phone should show; any other error becomes `failed`, and the stack goes to the log only.
 - **`ctx` (01):** built per request by `createContext()` (so 02/04 can bind `promptOnPhone` to the invoking socket): `exec(cmd, args, {timeoutMs?, input?, cwd?, env?})` returns `{stdout, exitCode}`, `open(target)` (`gio open`, rejects `-…`), `notify(text)`, `promptOnPhone()` (throws `prompt_unavailable` until 02/04), `log`. `exec` always passes `shell:false` and throws on any option outside that allow-list, `shell` included, even through a cast. `input` is logged by length only.
 - **Protocol (01):** `catalog{connectors: CatalogEntry[]}` is sent right after `hello.ok`. `CatalogEntry` adds `optionFields` (fields that have an options provider). `catalog.options{reqId, connector, field}` → `catalog.options.result{reqId, items, error?}`, sharing the per-socket rate limit with `invoke`. `invoke` is one strict object with exactly one of `connector` (+ optional `params`, treated as `{}`) or `tileId`; tile invokes answer `ok:false, error:'tile_actions_unavailable'` until 03/01 fills the extension point in `invoke.ts`. `tileTypes` from the PLAN's catalog message is not added yet (05/x).
+
+- **03 – ids are kebab-case:** `ConnectorId` only allows `[a-z0-9-]`, so the spec's `files.openFolder` / `dev.openInVSCode` are `files.open-folder` / `dev.open-in-vscode`. Others: `apps.launch`, `terminal.new`, `claude.open`.
+- **03 – desktop entries (`connectors/apps/desktop-entries.ts`, reuse it in 04/03):** `desktopEntries()` is the process-wide `DesktopEntryIndex` over `~/.local/share/applications`, the user and system flatpak exports, `/usr/local/share` and `/usr/share` (earlier wins; `Hidden=true` masks). It's synchronous (so zod can check an id), cached, rescanned after an `fs.watch` event or 60s. `get(id)`, `has(id)`, `list({includeHidden?})` (sorted by name, `visible` = shown in GNOME's grid), `invalidate()`, `close()`. Each `DesktopEntry` has `id, name, icon?, exec?, startupWMClass?, visible, path`. Also exported: `parseDesktopEntry`, `scanApplications`, `defaultApplicationDirs`, `DESKTOP_ID`.
+- **03 – folders (`connectors/files/home-folder.ts`):** `homeFolder(label)` is a zod field (`x-widget: folder`) that accepts an absolute path or `~/…`, realpaths it, and requires an existing directory under realpath(`$HOME`); it outputs the real path. `resolveHomeFolder()` is the plain function.
+- **03 – long-lived GUI processes go through `launchDetached()` (`connectors/util/detached.ts`):** `systemd-run --user --collect --quiet -- <abs cmd> …`. `ctx.exec` waits and kills after 10s, and a child left in the daemon's cgroup dies on unit restart; ptyxis started cold becomes the primary instance and would block. `gtk-launch` and `gio open` don't need it (GIO puts the app in its own scope).
+- **03 – binaries are resolved once at startup** with `findOnPath()` (`connectors/util/which.ts`) and run by absolute path. `claude` also falls back to `~/.local/bin`; the systemd unit now sets `Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:…`.
 
 ## Adding a connector (for 02–07)
 1. Create `apps/daemon/src/connectors/<area>-<action>.connector.ts` (or `<area>/<action>.connector.ts`).

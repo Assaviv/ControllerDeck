@@ -20,7 +20,10 @@ Launch any installed app, open a new terminal in a folder, and start Claude Code
 - System: `ptyxis` (Fedora default), `gtk-launch` (gtk3), `code` (optional).
 
 ## Check When Done
-- [ ] The app picker options list Firefox, VS Code and the other installed apps, and launching works.
-- [ ] `terminal.new` with cwd `~/Repositories/ControllerDeck` opens there.
-- [ ] `claude.open` starts Claude Code in the project with `--continue`.
-- [ ] A path outside `$HOME`, or one that doesn't exist, is rejected.
+Ids as built: `apps.launch`, `files.open-folder`, `terminal.new`, `claude.open`, `dev.open-in-vscode` (kebab-case: `ConnectorId` has no capitals).
+- [ ] The app picker options list Firefox, VS Code and the other installed apps, and launching works. (Picker verified against the real system: 55 visible apps incl. `org.mozilla.firefox.desktop`, `com.microsoft.VSCode.desktop`; launching is unit-tested with a mocked execa, needs a manual tap.)
+- [ ] `terminal.new` with cwd `~/Repositories/ControllerDeck` opens there. (argv unit-tested; manual check pending.)
+- [ ] `claude.open` starts Claude Code in the project with `--continue`. (argv unit-tested; manual check pending.)
+- [x] A path outside `$HOME`, or one that doesn't exist, is rejected. (Also symlinks escaping `$HOME`, relative paths, and files.)
+- [x] Unknown desktop ids are rejected; `claude` args only from the enum.
+- [x] `scripts/systemd/controllerdeck.service` sets a PATH that includes `~/.local/bin` (where `claude` lives).
