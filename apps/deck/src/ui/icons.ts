@@ -11,6 +11,18 @@ import {
   Pause,
   Volume2,
   Square,
+  SkipBack,
+  SkipForward,
+  Volume1,
+  VolumeX,
+  MicOff,
+  Lock,
+  Camera,
+  Clipboard,
+  FileTerminal,
+  ListOrdered,
+  AppWindow,
+  Maximize2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -28,6 +40,18 @@ const ICONS: Record<string, LucideIcon> = {
   pause: Pause,
   volume: Volume2,
   square: Square,
+  'skip-back': SkipBack,
+  'skip-forward': SkipForward,
+  'volume-down': Volume1,
+  'volume-x': VolumeX,
+  'mic-off': MicOff,
+  lock: Lock,
+  camera: Camera,
+  clipboard: Clipboard,
+  'file-terminal': FileTerminal,
+  'list-ordered': ListOrdered,
+  'app-window': AppWindow,
+  maximize: Maximize2,
 };
 
 export function iconFor(name: string | undefined): LucideIcon | undefined {

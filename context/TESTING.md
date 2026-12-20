@@ -1,0 +1,261 @@
+# ControllerDeck — manual test guide
+
+One guide for everything that is built so far on the `integration` branch (features 01, 02, 03/01–03, 04/01–03).
+Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
+
+Work in the integration checkout: `cd ~/Repositories/ControllerDeck-integration` (or check out the `integration` branch).
+
+---
+
+## 1. Prerequisites (once)
+
+```bash
+# Build everything (Node 22 comes from mise; pnpm via corepack — don't install pnpm globally)
+corepack pnpm install && corepack pnpm -r build
+
+# Media keys (needed for Play/Pause, Next, Prev). brightnessctl is optional (brightness tiles only).
+sudo dnf install playerctl
+sudo dnf install brightnessctl      # optional
+
+# ydotool for key combos / typing / paste: installs ydotool, a udev rule for /dev/uinput,
+# adds you to the `input` group and enables the ydotoold user unit. Safe to re-run.
+scripts/install.sh
+# → if it says "log out and back in", do that, then: systemctl --user status ydotoold
+
+# GNOME extension (window connectors + active-window context)
+scripts/install-extension.sh
+# → log out and back in (Wayland can't reload GNOME Shell), then:
+gnome-extensions enable controllerdeck@local
+gnome-extensions info controllerdeck@local        # State: ACTIVE
+```
+
+Phone (Android):
+1. Settings → About phone → tap **Build number** 7× → Developer options → enable **USB debugging**.
+2. Plug in the cable. Accept **"Allow USB debugging?"** on the phone (tick "Always allow from this computer").
+3. On the PC: `adb devices` lists the phone as `device` (not `unauthorized`).
+
+Other tools the connectors use, already on Fedora Workstation: `gio`, `gtk-launch`, `ptyxis`, `wl-copy`/`wl-paste`, `wpctl`, `loginctl`, `notify-send`, `gdbus`, `systemd-run`. VS Code (`code`) and Claude Code (`claude`, in `~/.local/bin`) for their tiles.
+
+## 2. Start the daemon
+
+Foreground (easiest for testing — logs in the terminal):
+
+```bash
+cd apps/daemon && node dist/main.js
+# or with debug logs:  LOG_LEVEL=debug node dist/main.js
+```
+
+It listens on `127.0.0.1:7420` only, watches adb and runs `adb reverse tcp:7420 tcp:7420` when the phone appears, and connects to the GNOME extension over D-Bus.
+
+As a service instead (optional):
+
+```bash
+cp scripts/systemd/controllerdeck.service ~/.config/systemd/user/
+# edit ExecStart if the repo isn't at ~/Repositories/ControllerDeck (the unit points at the main checkout)
+systemctl --user daemon-reload && systemctl --user enable --now controllerdeck
+journalctl --user -u controllerdeck -f
+```
+
+The unit is bound to `graphical-session.target`, so it starts with your GNOME login and gets `WAYLAND_DISPLAY` (needed by the clipboard tiles). GNOME already imports it into the user manager — check with `systemctl --user show-environment | grep WAYLAND_DISPLAY`. On another desktop, run `systemctl --user import-environment WAYLAND_DISPLAY DISPLAY` before starting the unit.
+
+## 3. Pair the phone and install the PWA
+
+1. With the daemon running and the phone plugged in: `adb reverse --list` shows `tcp:7420 tcp:7420` within ~2s.
+2. On the phone, open Chrome at **`http://localhost:7420`**.
+3. On the "Pair this phone" screen tap **Show code on PC**. A GNOME notification "ControllerDeck pairing" shows a 6-digit code. Type it on the phone.
+4. Chrome menu → **Install app** (or "Add to Home screen"). Open it from the home screen: it runs full-screen.
+5. In the app's settings (gear): turn on **Keep screen awake** and **Vibration**.
+
+## 4. Load the example deck
+
+Write a test script first (the Script tile runs it):
+
+```bash
+mkdir -p ~/.config/controllerdeck/scripts
+printf '#!/bin/sh\necho "hello from $(hostname) at $(date +%%T)"\nuname -sr\n' > ~/.config/controllerdeck/scripts/hello.sh
+chmod +x ~/.config/controllerdeck/scripts/hello.sh
+```
+
+Then paste this into `~/.config/controllerdeck/config.json` (back up yours first: `cp ~/.config/controllerdeck/config.json{,.bak}`). The daemon watches the file: a running phone updates within about a second. An invalid hand edit is ignored with a warning in the daemon log; an invalid file at startup is moved aside to `config.invalid-<time>.json` and the default config is used.
+
+The folder fields (`~/Repositories/ControllerDeck`, `~/Repositories`) must exist under your home. "Focus Code" uses VS Code's desktop id `com.microsoft.VSCode.desktop`.
+This exact JSON is checked by `apps/daemon/src/config/example-config.test.ts` against the real schema and connector registry (a copy is in `context/examples/config.json`).
+
+<!-- example-config -->
+```json
+{
+  "version": 1,
+  "rev": 0,
+  "activeProfileId": "test",
+  "profiles": [
+    {
+      "id": "test",
+      "name": "Test deck",
+      "pages": [
+        {
+          "id": "main",
+          "name": "Main",
+          "grid": { "cols": 4, "rows": 6 },
+          "tiles": [
+            { "id": "back", "type": "button", "pos": { "x": 0, "y": 0, "w": 1, "h": 1 }, "label": "Back", "icon": "arrow-left",
+              "props": {}, "action": { "connector": "keys.combo", "params": { "combo": "Alt+Left" } } },
+            { "id": "forward", "type": "button", "pos": { "x": 1, "y": 0, "w": 1, "h": 1 }, "label": "Forward", "icon": "arrow-right",
+              "props": {}, "action": { "connector": "keys.combo", "params": { "combo": "Alt+Right" } } },
+            { "id": "terminal", "type": "button", "pos": { "x": 2, "y": 0, "w": 1, "h": 1 }, "label": "Terminal", "icon": "terminal",
+              "props": {}, "action": { "connector": "terminal.new", "params": {} } },
+            { "id": "claude", "type": "button", "pos": { "x": 3, "y": 0, "w": 1, "h": 1 }, "label": "Claude", "icon": "bot",
+              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/ControllerDeck" } } },
+
+            { "id": "vscode", "type": "button", "pos": { "x": 0, "y": 1, "w": 1, "h": 1 }, "label": "VS Code", "icon": "code",
+              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/ControllerDeck" } } },
+            { "id": "search", "type": "button", "pos": { "x": 1, "y": 1, "w": 1, "h": 1 }, "label": "Search", "icon": "search",
+              "props": {}, "action": { "connector": "web.search", "params": { "engine": "google" } } },
+            { "id": "github", "type": "button", "pos": { "x": 2, "y": 1, "w": 1, "h": 1 }, "label": "GitHub", "icon": "globe",
+              "props": {}, "action": { "connector": "web.search", "params": { "engine": "github" } } },
+            { "id": "repos", "type": "button", "pos": { "x": 3, "y": 1, "w": 1, "h": 1 }, "label": "Repos", "icon": "folder",
+              "props": {}, "action": { "connector": "files.open-folder", "params": { "path": "~/Repositories" } } },
+
+            { "id": "prev", "type": "button", "pos": { "x": 0, "y": 2, "w": 1, "h": 1 }, "label": "Prev", "icon": "skip-back",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "previous" } } },
+            { "id": "playpause", "type": "button", "pos": { "x": 1, "y": 2, "w": 1, "h": 1 }, "label": "Play/Pause", "icon": "play",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "play-pause" } } },
+            { "id": "next", "type": "button", "pos": { "x": 2, "y": 2, "w": 1, "h": 1 }, "label": "Next", "icon": "skip-forward",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "next" } } },
+            { "id": "mute", "type": "button", "pos": { "x": 3, "y": 2, "w": 1, "h": 1 }, "label": "Mute", "icon": "volume-x",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "mute-toggle" } } },
+
+            { "id": "voldown", "type": "button", "pos": { "x": 0, "y": 3, "w": 1, "h": 1 }, "label": "Vol −", "icon": "volume-down",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "down", "step": 5 } } },
+            { "id": "volup", "type": "button", "pos": { "x": 1, "y": 3, "w": 1, "h": 1 }, "label": "Vol +", "icon": "volume",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "up", "step": 5 } } },
+            { "id": "mic", "type": "button", "pos": { "x": 2, "y": 3, "w": 1, "h": 1 }, "label": "Mic", "icon": "mic-off",
+              "props": {}, "action": { "connector": "audio.mic-mute", "params": {} } },
+            { "id": "lock", "type": "button", "pos": { "x": 3, "y": 3, "w": 1, "h": 1 }, "label": "Lock", "icon": "lock",
+              "props": {}, "action": { "connector": "system.lock", "params": {} } },
+
+            { "id": "screenshot", "type": "button", "pos": { "x": 0, "y": 4, "w": 1, "h": 1 }, "label": "Screenshot", "icon": "camera",
+              "props": {}, "action": { "connector": "system.screenshot", "params": { "mode": "interactive" } } },
+            { "id": "clip", "type": "button", "pos": { "x": 1, "y": 4, "w": 1, "h": 1 }, "label": "PC clipboard", "icon": "clipboard",
+              "props": {}, "action": { "connector": "clipboard.to-phone", "params": {} } },
+            { "id": "snippet", "type": "button", "pos": { "x": 2, "y": 4, "w": 1, "h": 1 }, "label": "Paste sig", "icon": "clipboard",
+              "props": {}, "action": { "connector": "clipboard.paste", "params": { "text": "Thanks,\nControllerDeck" } } },
+            { "id": "script", "type": "button", "pos": { "x": 3, "y": 4, "w": 1, "h": 1 }, "label": "hello.sh", "icon": "file-terminal",
+              "props": {}, "action": { "connector": "scripts.run", "params": { "script": "hello.sh" } } },
+
+            { "id": "devserver", "type": "button", "pos": { "x": 0, "y": 5, "w": 2, "h": 1 }, "label": "Terminal → pnpm -v", "icon": "list-ordered",
+              "props": {}, "action": { "connector": "flow.sequence", "params": { "steps": [
+                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+                { "delayMs": 1000 },
+                { "connector": "keys.type", "params": { "text": "corepack pnpm -v" } },
+                { "connector": "keys.combo", "params": { "combo": "Enter" } }
+              ] } } },
+            { "id": "focuscode", "type": "button", "pos": { "x": 2, "y": 5, "w": 1, "h": 1 }, "label": "Focus Code", "icon": "app-window",
+              "props": {}, "action": { "connector": "window.focus-app", "params": { "app": "com.microsoft.VSCode.desktop" } } },
+            { "id": "maximize", "type": "button", "pos": { "x": 3, "y": 5, "w": 1, "h": 1 }, "label": "Maximize", "icon": "maximize",
+              "props": {}, "action": { "connector": "window.action", "params": { "action": "maximize" } } }
+          ]
+        }
+      ]
+    }
+  ],
+  "contextRules": [],
+  "settings": {}
+}
+```
+
+Layout (4 columns × 6 rows):
+
+| | col 1 | col 2 | col 3 | col 4 |
+|---|---|---|---|---|
+| 1 | Back (Alt+Left) | Forward (Alt+Right) | Terminal | Claude |
+| 2 | VS Code | Search (Google) | GitHub search | Repos folder |
+| 3 | Prev | Play/Pause | Next | Mute |
+| 4 | Vol − | Vol + | Mic mute | Lock |
+| 5 | Screenshot | PC clipboard → phone | Paste snippet | hello.sh |
+| 6 | Sequence: terminal → `corepack pnpm -v` (2 wide) | | Focus Code | Maximize |
+
+Every press vibrates once; a green flash means `ok`, red plus a longer vibration means an error (the error text is in the daemon log).
+
+## 5. Checklists
+
+### 01 Skeleton — cable, pairing, PWA
+- [ ] Plug in → `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s. Unplug/replug → it comes back. `adb kill-server` → the watcher recovers.
+- [ ] A fresh phone pairs with the notification code. After reloading the page it connects without asking again.
+- [ ] Chrome offers "Install app"; the installed app opens full-screen.
+- [ ] With "keep awake" on, the screen stays on past the phone's screen timeout.
+- [ ] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
+- [ ] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
+
+### 02/02 Keys (ydotool)
+- [ ] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
+- [ ] (Optional, via the builder later or a hand edit) a `keys.combo` tile with `Ctrl+Shift+T` reopens a closed tab; `keys.type` "hello world" types into a text editor.
+- [ ] `scripts/install.sh` run a second time only prints "already …" lines.
+
+### 02/03 Apps, terminal, Claude Code, VS Code
+- [ ] **Terminal** → a new Ptyxis window in your home folder.
+- [ ] **Claude** → a terminal opens in `~/Repositories/ControllerDeck` running `claude`.
+- [ ] **VS Code** → VS Code opens the ControllerDeck folder.
+- [ ] **Repos** → Files opens `~/Repositories`.
+- [ ] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
+
+### 02/04 Web search + prompt on the phone
+- [ ] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
+- [ ] **GitHub** → same, opens a GitHub search.
+- [ ] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
+
+### 02/05 Media + volume (needs `playerctl`)
+- [ ] Play something (Spotify or a YouTube tab). **Play/Pause** toggles it; **Next**/**Prev** skip.
+- [ ] **Vol +** / **Vol −** show the GNOME volume OSD and change by 5% (never above 100%). **Mute** toggles mute.
+- [ ] **Mic** toggles the microphone mute (GNOME shows the mic indicator change).
+
+### 02/06 Sequence (needs ydotoold)
+- [ ] **Sequence** tile → a terminal opens in the repo, after ~1s `corepack pnpm -v` is typed and Enter runs it.
+- [ ] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
+
+### 02/07 System, clipboard, scripts
+- [ ] **Lock** → the screen locks.
+- [ ] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish).
+- [ ] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
+- [ ] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
+- [ ] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
+
+### 03/02 Config sync
+- [ ] Edit a tile label in `~/.config/controllerdeck/config.json` and save → the phone updates within ~1s.
+- [ ] Open `http://localhost:7420` in a PC browser too (pair it as a second device). Change the layout on one → the other updates.
+
+### 03/03 Grid editor
+- [ ] Phone: long-press the empty deck background (600ms) or Settings → **Edit layout** → edit mode. PC browser: the **Edit** button in the header.
+- [ ] Drag a tile to an empty cell (touch: hold ~200ms then drag) → it snaps to the grid. Dropping on an occupied cell is refused (the tile shakes, error vibration).
+- [ ] Resize from the bottom-right handle → green outline = fits, red = refused.
+- [ ] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → menu with Delete.
+- [ ] Tap an empty "+" cell → add a Button tile (it has no action yet; the action picker is 03/05).
+- [ ] Page settings: change columns/rows; shrinking below existing tiles is refused and lists them.
+- [ ] **Discard** restores the layout; **Save** writes it (the other client updates). Tiles don't fire while editing.
+
+### 04/01–02 GNOME extension + active-window context
+- [ ] `gnome-extensions info controllerdeck@local` → `State: ACTIVE`.
+- [ ] `gdbus introspect --session --dest org.controllerdeck.Shell --object-path /org/controllerdeck/Shell` lists the interface.
+- [ ] The phone shows a small line under the header with the focused PC app and title (e.g. `com.microsoft.VSCode.desktop — …`). Switching windows on the PC updates it almost instantly.
+- [ ] Disable the extension (`gnome-extensions disable controllerdeck@local`) → the line says "GNOME extension not available"; enable again → it comes back.
+
+### 04/03 Window connectors
+- [ ] With VS Code open but in the background, **Focus Code** → VS Code comes to the front (it is launched if it wasn't running).
+- [ ] Focus any window, then **Maximize** → it maximizes.
+- [ ] Other window connectors (`window.cycle-app`, `window.move-to-workspace`, `window.switch-workspace`, `window.action` with minimize/close/fullscreen) can be tried by editing the config the same way.
+- [ ] With the extension disabled, window tiles flash red (`GNOME extension not active` in the log).
+
+## 6. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `pnpm: command not found` | Use `corepack pnpm …` (corepack ships with Node 22). Don't install pnpm globally. |
+| Key tiles (Back/Forward/Sequence/Paste sig) flash red, log says `ydotoold not running` | `systemctl --user status ydotoold`. If it's inactive: `systemctl --user enable --now ydotoold`. If it fails with permission denied on `/dev/uinput`, you're not in the `input` group in this session yet: log out and back in (check with `id -nG`). Re-run `scripts/install.sh` if the udev rule is missing. |
+| Log says `ydotool not installed` | `scripts/install.sh` (it runs `sudo dnf install ydotool`). |
+| Window tiles flash red, `GNOME extension not active`; the context line says "GNOME extension not available" | `gnome-extensions info controllerdeck@local`. If it's not listed: run `scripts/install-extension.sh` and **log out and back in**. If it's listed but disabled: `gnome-extensions enable controllerdeck@local`. Errors: `journalctl --user -b /usr/bin/gnome-shell \| grep -i controllerdeck`. |
+| Daemon won't start: `EADDRINUSE 127.0.0.1:7420` | Something already uses the port — usually another daemon (the systemd unit or an old terminal). `ss -ltnp 'sport = :7420'` shows the PID; stop it (`systemctl --user stop controllerdeck`, or Ctrl+C in the other terminal). |
+| Phone can't open `localhost:7420` | `adb devices` must show `device`. `adb reverse --list` must show 7420; if not, `adb reverse tcp:7420 tcp:7420` by hand and check the daemon log for adb errors. |
+| No pairing notification | Check Do Not Disturb. The code is also in the daemon log. |
+| Media tiles flash red | `sudo dnf install playerctl`, and make sure something is playing (`playerctl -l` lists players). |
+| Clipboard tiles flash red when running as a service | `systemctl --user show-environment \| grep WAYLAND_DISPLAY` must print a value; see section 2. |
+| Script tile: `script not found` / not executable | The file must be in `~/.config/controllerdeck/scripts/`, executable (`chmod +x`), and named exactly as in the tile. |
+| My config edit didn't show up | The daemon log says `ignoring invalid external config edit` with the reason (bad JSON, overlap, unknown connector, missing folder…). |

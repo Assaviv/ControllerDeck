@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "rev": 0,
+  "activeProfileId": "test",
+  "profiles": [
+    {
+      "id": "test",
+      "name": "Test deck",
+      "pages": [
+        {
+          "id": "main",
+          "name": "Main",
+          "grid": { "cols": 4, "rows": 6 },
+          "tiles": [
+            { "id": "back", "type": "button", "pos": { "x": 0, "y": 0, "w": 1, "h": 1 }, "label": "Back", "icon": "arrow-left",
+              "props": {}, "action": { "connector": "keys.combo", "params": { "combo": "Alt+Left" } } },
+            { "id": "forward", "type": "button", "pos": { "x": 1, "y": 0, "w": 1, "h": 1 }, "label": "Forward", "icon": "arrow-right",
+              "props": {}, "action": { "connector": "keys.combo", "params": { "combo": "Alt+Right" } } },
+            { "id": "terminal", "type": "button", "pos": { "x": 2, "y": 0, "w": 1, "h": 1 }, "label": "Terminal", "icon": "terminal",
+              "props": {}, "action": { "connector": "terminal.new", "params": {} } },
+            { "id": "claude", "type": "button", "pos": { "x": 3, "y": 0, "w": 1, "h": 1 }, "label": "Claude", "icon": "bot",
+              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/ControllerDeck" } } },
+
+            { "id": "vscode", "type": "button", "pos": { "x": 0, "y": 1, "w": 1, "h": 1 }, "label": "VS Code", "icon": "code",
+              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/ControllerDeck" } } },
+            { "id": "search", "type": "button", "pos": { "x": 1, "y": 1, "w": 1, "h": 1 }, "label": "Search", "icon": "search",
+              "props": {}, "action": { "connector": "web.search", "params": { "engine": "google" } } },
+            { "id": "github", "type": "button", "pos": { "x": 2, "y": 1, "w": 1, "h": 1 }, "label": "GitHub", "icon": "globe",
+              "props": {}, "action": { "connector": "web.search", "params": { "engine": "github" } } },
+            { "id": "repos", "type": "button", "pos": { "x": 3, "y": 1, "w": 1, "h": 1 }, "label": "Repos", "icon": "folder",
+              "props": {}, "action": { "connector": "files.open-folder", "params": { "path": "~/Repositories" } } },
+
+            { "id": "prev", "type": "button", "pos": { "x": 0, "y": 2, "w": 1, "h": 1 }, "label": "Prev", "icon": "skip-back",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "previous" } } },
+            { "id": "playpause", "type": "button", "pos": { "x": 1, "y": 2, "w": 1, "h": 1 }, "label": "Play/Pause", "icon": "play",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "play-pause" } } },
+            { "id": "next", "type": "button", "pos": { "x": 2, "y": 2, "w": 1, "h": 1 }, "label": "Next", "icon": "skip-forward",
+              "props": {}, "action": { "connector": "media.control", "params": { "action": "next" } } },
+            { "id": "mute", "type": "button", "pos": { "x": 3, "y": 2, "w": 1, "h": 1 }, "label": "Mute", "icon": "volume-x",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "mute-toggle" } } },
+
+            { "id": "voldown", "type": "button", "pos": { "x": 0, "y": 3, "w": 1, "h": 1 }, "label": "Vol −", "icon": "volume-down",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "down", "step": 5 } } },
+            { "id": "volup", "type": "button", "pos": { "x": 1, "y": 3, "w": 1, "h": 1 }, "label": "Vol +", "icon": "volume",
+              "props": {}, "action": { "connector": "audio.volume", "params": { "mode": "up", "step": 5 } } },
+            { "id": "mic", "type": "button", "pos": { "x": 2, "y": 3, "w": 1, "h": 1 }, "label": "Mic", "icon": "mic-off",
+              "props": {}, "action": { "connector": "audio.mic-mute", "params": {} } },
+            { "id": "lock", "type": "button", "pos": { "x": 3, "y": 3, "w": 1, "h": 1 }, "label": "Lock", "icon": "lock",
+              "props": {}, "action": { "connector": "system.lock", "params": {} } },
+
+            { "id": "screenshot", "type": "button", "pos": { "x": 0, "y": 4, "w": 1, "h": 1 }, "label": "Screenshot", "icon": "camera",
+              "props": {}, "action": { "connector": "system.screenshot", "params": { "mode": "interactive" } } },
+            { "id": "clip", "type": "button", "pos": { "x": 1, "y": 4, "w": 1, "h": 1 }, "label": "PC clipboard", "icon": "clipboard",
+              "props": {}, "action": { "connector": "clipboard.to-phone", "params": {} } },
+            { "id": "snippet", "type": "button", "pos": { "x": 2, "y": 4, "w": 1, "h": 1 }, "label": "Paste sig", "icon": "clipboard",
+              "props": {}, "action": { "connector": "clipboard.paste", "params": { "text": "Thanks,\nControllerDeck" } } },
+            { "id": "script", "type": "button", "pos": { "x": 3, "y": 4, "w": 1, "h": 1 }, "label": "hello.sh", "icon": "file-terminal",
+              "props": {}, "action": { "connector": "scripts.run", "params": { "script": "hello.sh" } } },
+
+            { "id": "devserver", "type": "button", "pos": { "x": 0, "y": 5, "w": 2, "h": 1 }, "label": "Terminal → pnpm -v", "icon": "list-ordered",
+              "props": {}, "action": { "connector": "flow.sequence", "params": { "steps": [
+                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+                { "delayMs": 1000 },
+                { "connector": "keys.type", "params": { "text": "corepack pnpm -v" } },
+                { "connector": "keys.combo", "params": { "combo": "Enter" } }
+              ] } } },
+            { "id": "focuscode", "type": "button", "pos": { "x": 2, "y": 5, "w": 1, "h": 1 }, "label": "Focus Code", "icon": "app-window",
+              "props": {}, "action": { "connector": "window.focus-app", "params": { "app": "com.microsoft.VSCode.desktop" } } },
+            { "id": "maximize", "type": "button", "pos": { "x": 3, "y": 5, "w": 1, "h": 1 }, "label": "Maximize", "icon": "maximize",
+              "props": {}, "action": { "connector": "window.action", "params": { "action": "maximize" } } }
+          ]
+        }
+      ]
+    }
+  ],
+  "contextRules": [],
+  "settings": {}
+}
