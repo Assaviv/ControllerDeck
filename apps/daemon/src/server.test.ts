@@ -6,21 +6,23 @@ import { buildServer } from './server.js';
 import { connect, freePort } from './test/helpers.js';
 
 let deckDir: string;
+let configDir: string;
 beforeAll(async () => {
+  configDir = await mkdtemp(join(tmpdir(), 'cd-cfg-'));
   deckDir = await mkdtemp(join(tmpdir(), 'cd-deck-'));
   await writeFile(join(deckDir, 'index.html'), '<!doctype html><title>deck</title>');
 });
 
 describe('HTTP via inject', () => {
   it('rejects a foreign Host with 403', async () => {
-    const app = await buildServer({ port: 7420, deckDir });
+    const app = await buildServer({ port: 7420, deckDir, configDir });
     const res = await app.inject({ url: '/', headers: { host: 'evil.com' } });
     expect(res.statusCode).toBe(403);
     await app.close();
   });
 
   it('serves index.html for an allowed Host, with SPA fallback', async () => {
-    const app = await buildServer({ port: 7420, deckDir });
+    const app = await buildServer({ port: 7420, deckDir, configDir });
     for (const url of ['/', '/some/deep/route']) {
       const res = await app.inject({ url, headers: { host: 'localhost:7420' } });
       expect(res.statusCode).toBe(200);
@@ -30,7 +32,7 @@ describe('HTTP via inject', () => {
   });
 
   it('rejects a POST with a foreign Origin', async () => {
-    const app = await buildServer({ port: 7420, deckDir });
+    const app = await buildServer({ port: 7420, deckDir, configDir });
     const res = await app.inject({
       method: 'POST',
       url: '/anything',
@@ -46,7 +48,7 @@ describe('WebSocket over a real socket', () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
   beforeAll(async () => {
     port = await freePort();
-    app = await buildServer({ port, deckDir });
+    app = await buildServer({ port, deckDir, configDir });
     await app.listen({ host: '127.0.0.1', port });
   });
   afterAll(() => app.close());

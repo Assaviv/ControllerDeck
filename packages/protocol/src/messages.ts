@@ -59,6 +59,12 @@ export const PairOk = z.strictObject({
   token: z.string().min(1),
 });
 
+/** The `hello` token was missing or is not (or no longer) paired. The client should pair. */
+export const AuthFailed = z.strictObject({
+  type: z.literal('auth.failed'),
+  reason: z.enum(['no_token', 'invalid_token']),
+});
+
 export const Result = z.strictObject({
   type: z.literal('result'),
   reqId,
@@ -77,7 +83,13 @@ export const ErrorMessage = z.strictObject({
 // TODO feature 03: config.updated
 // TODO feature 02: catalog
 
-export const ServerMessage = z.discriminatedUnion('type', [HelloOk, PairOk, Result, ErrorMessage]);
+export const ServerMessage = z.discriminatedUnion('type', [
+  HelloOk,
+  PairOk,
+  AuthFailed,
+  Result,
+  ErrorMessage,
+]);
 
 export type Hello = z.infer<typeof Hello>;
 export type PairRequest = z.infer<typeof PairRequest>;
@@ -86,6 +98,7 @@ export type Invoke = z.infer<typeof Invoke>;
 export type ClientMessage = z.infer<typeof ClientMessage>;
 export type HelloOk = z.infer<typeof HelloOk>;
 export type PairOk = z.infer<typeof PairOk>;
+export type AuthFailed = z.infer<typeof AuthFailed>;
 export type Result = z.infer<typeof Result>;
 export type ErrorMessage = z.infer<typeof ErrorMessage>;
 export type ServerMessage = z.infer<typeof ServerMessage>;

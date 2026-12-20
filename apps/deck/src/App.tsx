@@ -8,11 +8,14 @@ import { ConnectionBadge } from './ui/ConnectionBadge';
 import { Grid } from './ui/Grid';
 import { SettingsSheet } from './ui/SettingsSheet';
 import { TILES } from './ui/tiles';
+import { useAuth } from './net/auth';
+import { PairingScreen } from './ui/PairingScreen';
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
   const [settings, update] = useSettings();
   const [showSettings, setShowSettings] = useState(false);
+  const auth = useAuth();
 
   useEffect(() => {
     const off = socket.onState(setConn);
@@ -34,7 +37,11 @@ export function App() {
         </button>
       </header>
       <main className="flex-1">
-        <Grid tiles={TILES} />
+        {auth.phase === 'pairing' ? (
+          <PairingScreen {...auth} connected={conn === 'open'} />
+        ) : (
+          <Grid tiles={TILES} disabled={auth.phase !== 'ready'} />
+        )}
       </main>
       {showSettings && (
         <SettingsSheet settings={settings} update={update} onClose={() => setShowSettings(false)} />

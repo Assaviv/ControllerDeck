@@ -1,5 +1,4 @@
 import { buildServer } from './server.js';
-import { configDir, ensureConfigDir } from './paths.js';
 import { AdbWatcher } from './adb/watcher.js';
 
 // The host is deliberately not configurable: the daemon must never listen on the LAN.
@@ -17,7 +16,6 @@ function readPort(): number {
 
 async function main() {
   const port = readPort();
-  await ensureConfigDir(configDir());
   const app = await buildServer({
     port,
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
