@@ -97,7 +97,7 @@ export function createInvoker(opts: InvokerOptions) {
     const reply = (items: { value: string; label: string; icon?: string }[], error?: string) =>
       send(socket, { type: 'catalog.options.result', reqId: msg.reqId, items, error });
     if (!take(socket)) return reply([], 'rate_limited');
-    const r = await opts.registry.options(msg.connector, msg.field, opts.makeCtx(socket));
+    const r = await opts.registry.options(msg.connector, msg.field, opts.makeCtx(socket), msg.path);
     if (r.ok) reply(r.items);
     else reply([], r.error);
   };

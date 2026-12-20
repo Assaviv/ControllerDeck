@@ -16,6 +16,7 @@ import {
   type ConnectorContext,
   type OptionsProvider,
 } from './define.js';
+import { listHomeSubfolders } from './files/home-folder.js';
 
 /** Same shape as the config store's `ActionValidator` (03/01). */
 export type ValidationResult = { ok: true } | { ok: false; error: string };
@@ -128,14 +129,31 @@ export class ConnectorRegistry {
     return this.entries;
   }
 
-  /** Runs a field's options provider. Errors are short strings; details go to the log. */
+  /**
+   * Runs a field's options provider. Errors are short strings; details go to the log.
+   * With `path`, the field must be a folder field (`x-widget: folder`): lists the
+   * sub-folders of `path`, which must be inside `$HOME` (`listHomeSubfolders`).
+   */
   async options(
     connector: string,
     field: string,
     ctx: ConnectorContext,
+    path?: string,
   ): Promise<{ ok: true; items: OptionItemT[] } | { ok: false; error: string }> {
     const c = this.byId.get(connector);
     if (!c) return { ok: false, error: 'unknown_connector' };
+    if (path !== undefined) {
+      const entry = this.entries.find((e) => e.id === connector);
+      const props = (entry?.paramsSchema.properties ?? {}) as Record<
+        string,
+        Record<string, unknown>
+      >;
+      if (!Object.hasOwn(props, field) || props[field]?.['x-widget'] !== 'folder') {
+        return { ok: false, error: 'not_a_folder_field' };
+      }
+      const r = listHomeSubfolders(path);
+      return r.ok ? { ok: true, items: r.items } : r;
+    }
     const providers = (c.options ?? {}) as Record<string, unknown>;
     const provider = Object.hasOwn(providers, field) ? providers[field] : undefined;
     if (typeof provider !== 'function') return { ok: false, error: 'unknown_field' };

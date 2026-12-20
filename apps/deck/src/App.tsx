@@ -12,6 +12,7 @@ import { PairingScreen } from './ui/PairingScreen';
 import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
+import { initCatalogSync } from './state/catalog';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
 import { ContextLine } from './ui/ContextLine';
@@ -21,6 +22,7 @@ import { currentPage } from './builder/layout';
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 initConfigSync(socket);
 initPromptSync(socket);
+initCatalogSync(socket);
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);

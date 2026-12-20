@@ -7,6 +7,7 @@ vi.mock('../net/socket', () => ({ socket: { invokeTile: vi.fn() } }));
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
 
 const { initConfigSync } = await import('../state/config');
+const { initCatalogSync } = await import('../state/catalog');
 const { EditableDeck } = await import('./EditableDeck');
 const { currentPage } = await import('./layout');
 
@@ -48,10 +49,12 @@ const store = initConfigSync({
   onState: () => () => {},
 });
 
+initCatalogSync({ send: () => true, onMessage: () => () => {} });
+
 afterEach(cleanup);
 
 describe('EditableDeck', () => {
-  it('adds a tile with "+", deletes one from the tile menu, page settings refuse a cut-off, saves', () => {
+  it('adds a tile with "+", deletes one from the inspector, page settings refuse a cut-off, saves', () => {
     act(() => deliver({ type: 'config', config }));
     act(() => store.getState().edit());
     render(<EditableDeck canEdit>play</EditableDeck>);
@@ -65,9 +68,9 @@ describe('EditableDeck', () => {
     expect(tiles[1]).toMatchObject({ type: 'button', pos: { x: 1, y: 0, w: 1, h: 1 } });
     expect(tiles[1]!.id).toMatch(/^[A-Za-z0-9_-]{10,}$/);
 
-    // Tap the original tile → menu → Delete.
+    // Tap the original tile → inspector → Delete.
     fireEvent.click(screen.getByLabelText('Tile Go'));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete tile' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(currentPage(store.getState().draft)!.tiles.map((t) => t.id)).toEqual([tiles[1]!.id]);
 
     // Growing the page is always allowed.

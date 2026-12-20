@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { resolveHomeFolder } from './home-folder.js';
+import { listHomeSubfolders, resolveHomeFolder } from './home-folder.js';
 
 const root = await mkdtemp(join(tmpdir(), 'cd-home-'));
 const home = join(root, 'home');
@@ -41,5 +41,30 @@ describe('resolveHomeFolder', () => {
     ['~root', 'Path must be absolute'],
   ])('rejects %s', (input, error) => {
     expect(resolveHomeFolder(input, home)).toEqual({ ok: false, error });
+  });
+});
+
+describe('listHomeSubfolders (folder browser)', () => {
+  it('lists visible sub-folders as ~/ paths, skipping files, hidden folders and escaping links', async () => {
+    await mkdir(join(home, '.hidden'), { recursive: true });
+    expect(listHomeSubfolders('~', home)).toEqual({
+      ok: true,
+      items: [
+        { value: '~/alias', label: 'alias' },
+        { value: '~/proj', label: 'proj' },
+      ],
+    });
+    expect(listHomeSubfolders(join(home, 'proj'), home)).toEqual({
+      ok: true,
+      items: [{ value: '~/proj/sub', label: 'sub' }],
+    });
+  });
+
+  it('refuses folders outside home, files and missing paths', () => {
+    expect(listHomeSubfolders(outside, home)).toMatchObject({ ok: false });
+    expect(listHomeSubfolders(join(home, 'escape'), home)).toMatchObject({ ok: false });
+    expect(listHomeSubfolders('~/file.txt', home)).toEqual({ ok: false, error: 'Not a folder' });
+    expect(listHomeSubfolders('~/nope', home)).toMatchObject({ ok: false });
+    expect(listHomeSubfolders('relative', home)).toMatchObject({ ok: false });
   });
 });

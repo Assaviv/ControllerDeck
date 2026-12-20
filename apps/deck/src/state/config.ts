@@ -64,7 +64,8 @@ export function createConfigStore(deps: ConfigDeps) {
         if (config && !draft) set({ draft: structuredClone(config), changedElsewhere: false });
       },
       setDraft(next) {
-        if (get().draft) set({ draft: next });
+        // An edit makes the last "not saved" message stale.
+        if (get().draft) set({ draft: next, saveError: null });
       },
       save() {
         const { draft, savingRev } = get();

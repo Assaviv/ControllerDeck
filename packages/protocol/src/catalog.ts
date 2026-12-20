@@ -47,6 +47,11 @@ export const CatalogOptions = z.strictObject({
   reqId,
   connector: z.string().max(64),
   field: z.string().min(1).max(64),
+  /**
+   * Folder fields (`x-widget: folder`) only: list the sub-folders of this folder (`~`, `~/…`
+   * or absolute, must be inside `$HOME`). Items are `{value: '~/…', label: name}`.
+   */
+  path: z.string().min(1).max(4096).optional(),
 });
 
 /** S→C answer to `catalog.options`. On failure `items` is empty and `error` says why. */

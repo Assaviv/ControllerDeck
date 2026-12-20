@@ -1,0 +1,11 @@
+{
+  "connector": "flow.sequence",
+  "params": {
+    "stopOnError": true,
+    "steps": [
+      { "connector": "keys.combo", "params": { "combo": "Ctrl+L" } },
+      { "connector": "keys.type", "params": { "text": "hello" } },
+      { "delayMs": 250 }
+    ]
+  }
+}
