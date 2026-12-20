@@ -5,7 +5,7 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Connector framework + catalog](01-connector-framework.md) | Protocol + Daemon | 01-skeleton | ✅ Done (branch `feat/core-connectors`, not merged) | |
-| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | ⬜ Not started | |
+| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | 🟨 Code + tests done (branch `feat/core-connectors-02`); waiting for the manual test on real ydotoold | |
 | 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | ⬜ Not started | |
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
@@ -32,6 +32,8 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - **Ids are lowercase (05/07):** `ConnectorId` is `^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$`, so the spec names `audio.micMute` / `clipboard.toPhone` became `audio.mic-mute` / `clipboard.to-phone`.
 - **Connector output (07):** `run` may return `{ output: string }`; `invoke` puts it in the new optional `result.output` (protocol, max 64 KiB). Used by `clipboard.to-phone` (clipboard text) and `scripts.run` (first 4 KB of stdout). The deck does not show it yet: it needs a result sheet with "copy on phone" (`navigator.clipboard.writeText`), and its 5s `INVOKE_TIMEOUT_MS` is shorter than the 60s script timeout.
 - **`execTool()` (05):** `src/system/tools.ts` wraps `ctx.exec`; a missing binary (ENOENT) becomes `ConnectorError('<cmd> is not installed')`.
+- **Keys (02):** `connectors/keys/keymap.ts` (friendly names → Linux event codes, case-insensitive, US layout; `parseCombo`, `comboArgs`, `keyCode`) and `connectors/keys/ydotool.ts`, the shared helper for keys, clipboard and the 05/05 trackpad: `sendCombo(ctx, 'Ctrl+Shift+T' | codes[])`, `typeText(ctx, text)` (stdin via `ydotool type --file -`), `runYdotool(ctx, args, {input?, timeoutMs?})` for anything else (mouse). Each checks the socket first (`$YDOTOOL_SOCKET`, else `$XDG_RUNTIME_DIR/.ydotool_socket`) and throws `ConnectorError('ydotoold not running')` if it isn't a socket; a missing binary becomes `ydotool not installed`. `YDOTOOL_SOCKET` is always passed in `env`. Combos: 1–6 keys joined by `+`, no repeats, pressed in order and released in reverse.
+- **Install (02):** `scripts/install.sh` (idempotent; asks for sudo only for dnf, udev, `usermod`, `modprobe`) + `scripts/systemd/ydotoold.service` (user unit, `--socket-path=%t/.ydotool_socket --socket-perm=0600`). If the user was just added to `input`, the unit is enabled but not started until the next login.
 
 ## Adding a connector (for 02–07)
 1. Create `apps/daemon/src/connectors/<area>-<action>.connector.ts` (or `<area>/<action>.connector.ts`).
