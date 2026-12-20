@@ -1,13 +1,22 @@
 # 06 – Sequence
 
 ## Goal
-One tile runs several connector steps in order, e.g. "open terminal → wait 500ms → type `pnpm dev` → Enter".
+One tile runs several connector steps in order, e.g. "open terminal → wait 500ms → type `pnpm dev` → Enter":
+
+```json
+{ "connector": "flow.sequence", "params": { "steps": [
+  { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+  { "delayMs": 800 },
+  { "connector": "keys.type", "params": { "text": "pnpm dev" } },
+  { "connector": "keys.combo", "params": { "combo": "Enter" } }
+] } }
+```
 
 ## Implementation
 1. `flow.sequence`: params `{ steps: Array<{connector, params} | {delayMs: 0–10000}>, max 20, stopOnError: boolean = true }`.
 2. Validation is recursive: every step's params are validated against its connector's schema at invoke time, before any step runs. A nested `flow.sequence` is allowed only to depth 2.
 3. Run the steps one after another. The result is `ok` only if every step succeeded. The error says which step failed (`step 3: ydotoold not running`).
-4. Only one sequence can run per tile at a time. A second press while it runs is ignored and gives a short vibration.
+4. Only one sequence can run per tile at a time (lock key `tile:<tileId>`; direct connector invokes lock on the action). A second press while it runs gets `ok:false, error:'busy'`.
 
 ## Scope Limits
 - No branching or variables. The builder UI for steps is in 03/05.

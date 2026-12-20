@@ -75,6 +75,8 @@ defineConnector({ id: 'web.search', title: 'Google search', category: 'Web',
 | Dev | Run a named script, open a repo in VS Code, git status tile | scripts dir, `code`, `git` |
 | Flow | **Sequence** (steps with delays), switch page/profile | internal |
 
+Connector ids as built (lowercase kebab after the dot; `ConnectorId` allows no capitals): `keys.combo`, `keys.type`, `apps.launch`, `files.open-folder`, `terminal.new`, `claude.open`, `dev.open-in-vscode`, `web.open`, `web.search`, `window.focus-app`, `window.cycle-app`, `window.action`, `window.move-to-workspace`, `window.switch-workspace`, `media.control`, `audio.volume`, `audio.mic-mute`, `system.lock`, `system.screenshot`, `system.brightness`, `system.notify`, `clipboard.paste`, `clipboard.to-phone`, `scripts.run`, `flow.sequence`.
+
 **Status providers** (they emit `state.patch`): clock, CPU/RAM (from `/proc`), now playing (MPRIS), git branch/dirty state for a configured repo, active window, and **Claude Code status**. For Claude Code, the installer adds Claude Code hooks (`Notification` and `Stop`) that send a POST to `127.0.0.1:7420/hooks/claude` (token-protected). The tile then shows "Claude needs input" or "Claude done" and vibrates the phone.
 
 **GNOME Shell extension** (`gnome-extension/`, written in GJS): it exposes the `org.controllerdeck.Shell` D-Bus interface with the `ActiveWindowChanged` signal and the methods `ListWindows`, `FocusApp`, `MoveToWorkspace` and `WindowAction`. This is needed because Wayland blocks window control from outside GNOME Shell.
