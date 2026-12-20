@@ -8,7 +8,7 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | ⬜ Not started | |
 | 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | ⬜ Not started | |
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
-| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | ⬜ Not started | |
+| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
 | 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ⬜ Not started | |
 | 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | ⬜ Not started | |
 
