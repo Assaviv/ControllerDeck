@@ -69,7 +69,14 @@ export function createConfigStore(deps: ConfigDeps) {
       save() {
         const { draft, savingRev } = get();
         if (!draft || savingRev !== null) return false;
+        // Same schema the daemon applies, so an invalid layout never leaves the device.
+        const checked = Config.safeParse(draft);
+        if (!checked.success) {
+          set({ saveError: checked.error.issues[0]?.message ?? 'Invalid config' });
+          return false;
+        }
         if (!deps.send({ type: 'config.put', config: draft, expectedRev: draft.rev })) {
+          set({ saveError: 'not connected to the PC' });
           return false;
         }
         set({ savingRev: draft.rev, saveError: null });
@@ -145,6 +152,11 @@ export function initConfigSync(socket: {
     if (st !== 'open') s.getState().disconnected();
   });
   return s;
+}
+
+/** Edit mode is on while a draft is open; the deck must not invoke anything then. */
+export function isEditing(): boolean {
+  return store?.getState().draft != null;
 }
 
 export function useConfig<T>(selector: (s: ConfigState) => T): T {
