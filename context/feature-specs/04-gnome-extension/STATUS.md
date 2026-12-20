@@ -4,7 +4,7 @@ Wayland stops normal apps from reading the active window or moving other windows
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Shell extension + D-Bus interface](01-shell-extension-dbus.md) | Extension | – | ⬜ Not started | |
+| 01 | [Shell extension + D-Bus interface](01-shell-extension-dbus.md) | Extension | – | ✅ Done (verified in a headless GNOME Shell 50.6; live-session check pending) | |
 | 02 | [Daemon D-Bus client + `context` message](02-daemon-dbus-client.md) | Protocol + Daemon | 01, 01-skeleton | ⬜ Not started | |
 | 03 | [Window connectors](03-window-connectors.md) | Daemon | 02, 02-core-connectors/01 | ⬜ Not started | |
 | 04 | [Context rules (auto page switch)](04-context-rules.md) | Protocol + Daemon + Deck | 02, 03-builder/01 | ⬜ Not started | |
@@ -16,7 +16,7 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 ## Key decisions
 - **Keep the extension small and dumb.** It only reports windows and carries out window actions. All logic (rules, mapping) lives in the daemon.
 - **D-Bus name `org.controllerdeck.Shell`, path `/org/controllerdeck/Shell`**, on the session bus. Any process of the user's session can call it, which is acceptable because only the same user can already do that.
-- Windows are identified by GNOME's stable window id (`meta_window.get_id()`). Apps are identified by `wm_class` and the app id from `Shell.WindowTracker`.
+- Windows are identified by GNOME's stable window id (`meta_window.get_id()`), sent as D-Bus `t` (uint64) because it can exceed 32 bits. Apps are identified by `wm_class` and the app id from `Shell.WindowTracker`.
 - Target the GNOME Shell version installed on Fedora 44 (ESM extension format, GNOME 45+).
 
 ## Out of scope, planned for
