@@ -23,6 +23,16 @@ import { autoFit, type Placed } from './autofit';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
+/** Where a `flow.page` button points (handled on the deck, never sent to the PC). */
+export interface PageTarget {
+  pageId?: string;
+  profileId?: string;
+}
+
+let dragging = false;
+/** A tile is being long-press dragged (the page swipe stays out of the way). */
+export const isTileDragging = () => dragging;
+
 /** Feedback classes (index.css). The tile's own colour stays underneath in every state. */
 const FLASH_CLS: Record<Flash, string> = {
   idle: '',
@@ -47,6 +57,7 @@ function Button({
   disabled,
   reorder,
   lifted,
+  onNavigate,
 }: {
   tile: Tile;
   at: Omit<Placed, 'tile'>;
@@ -55,6 +66,7 @@ function Button({
   reorder: boolean;
   /** This tile is being dragged: its slot shows as a faint placeholder. */
   lifted: boolean;
+  onNavigate?: (target: PageTarget) => boolean;
 }) {
   const [flash, setFlash] = useState<Flash>('idle');
   const surface = tileSurface(tile);
@@ -66,6 +78,14 @@ function Button({
   const press = async () => {
     if (isEditing() || !tile.action) return;
     haptics.tap();
+    if (tile.action.connector === 'flow.page') {
+      // Page switching happens right here on the phone.
+      const ok = onNavigate?.(tile.action.params as PageTarget) ?? false;
+      if (!ok) haptics.error();
+      setFlash(ok ? 'ok' : 'err');
+      window.setTimeout(() => setFlash('idle'), 600);
+      return;
+    }
     setFlash('busy');
     let ok: boolean;
     try {
@@ -156,11 +176,14 @@ export function Grid({
   disabled = false,
   status,
   onReorder,
+  onNavigate,
 }: {
   page: Page;
   disabled?: boolean;
   /** Long-press a tile and drag it onto another to reorder; called with the new page. */
   onReorder?: (page: Page) => void;
+  /** A `flow.page` button was pressed; true when the switch happened. */
+  onNavigate?: (target: PageTarget) => boolean;
   /**
    * Renders the built-in status cell (settings, connection, focused app). It takes a 2×1 cell
    * cell after the page's tiles and stays usable while the buttons are disabled.
@@ -220,6 +243,7 @@ export function Grid({
   };
 
   const end = (commit: boolean) => {
+    dragging = false;
     if (commit && preview) onReorder?.(preview);
     setActiveId(null);
     setOverId(null);
@@ -232,6 +256,7 @@ export function Grid({
     <DndContext
       sensors={sensors}
       onDragStart={(e) => {
+        dragging = true;
         haptics.tap();
         setActiveId(String(e.active.id));
       }}
@@ -264,6 +289,7 @@ export function Grid({
               disabled={disabled}
               reorder={reorder}
               lifted={tile.id === activeId}
+              onNavigate={onNavigate}
             />
           ),
         )}

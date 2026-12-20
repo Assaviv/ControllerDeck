@@ -74,7 +74,8 @@ describe('EditableDeck', () => {
     expect(currentPage(store.getState().draft)!.tiles.map((t) => t.id)).toEqual([tiles[1]!.id]);
 
     // Growing the page is always allowed.
-    fireEvent.click(screen.getByRole('button', { name: /Page/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pages$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /This page: name & size/ }));
     fireEvent.click(screen.getByRole('button', { name: 'More columns' }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(currentPage(store.getState().draft)!.grid).toEqual({ cols: 3, rows: 2 });
@@ -95,7 +96,8 @@ describe('EditableDeck', () => {
     act(() => deliver({ type: 'config.updated', config: wide }));
     act(() => store.getState().edit());
     render(<EditableDeck canEdit>play</EditableDeck>);
-    fireEvent.click(screen.getByRole('button', { name: /Page/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pages$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /This page: name & size/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Fewer columns' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Go \(column 3, row 1\)/);
     expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(

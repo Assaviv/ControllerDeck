@@ -7,13 +7,19 @@ import { AddTileSheet } from './AddTileSheet';
 import { EditBar } from './EditBar';
 import { GridEditor } from './GridEditor';
 import { PageSettingsSheet } from './PageSettingsSheet';
+import { PagesSheet } from './PagesSheet';
+import { activePages, navStore, useNav } from '../state/nav';
 import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
 import { addTile, currentPage, removeTile, replacePage, type Cell } from './layout';
 import { useLongPress } from './useLongPress';
 
 type SheetState =
-  { kind: 'add'; at: Cell } | { kind: 'tile'; id: string } | { kind: 'page' } | null;
+  | { kind: 'add'; at: Cell }
+  | { kind: 'tile'; id: string }
+  | { kind: 'page' }
+  | { kind: 'pages' }
+  | null;
 
 /** Edit-mode screen: the grid editor over the draft's page, plus sheets and the Save bar. */
 function Editor() {
@@ -24,7 +30,11 @@ function Editor() {
   const saveError = useConfig((s) => s.saveError);
   const connectors = useCatalog((s) => s.connectors);
   const byId = useCatalog((s) => s.byId);
-  const page = currentPage(draft);
+  const pageByProfile = useNav((s) => s.pageByProfile);
+  const page = currentPage(draft, draft ? pageByProfile[draft.activeProfileId] : undefined);
+  const pages = activePages(draft);
+  const showPage = (profileId: string, pageId: string) =>
+    navStore.getState().setPage(profileId, pageId);
   // Tiles whose action settings are invalid block Save (only known once the catalog is in).
   const invalid = useMemo(
     () => (connectors ? invalidTiles(draft, byId) : new Map<string, string>()),
@@ -73,7 +83,17 @@ function Editor() {
         )}
       </div>
       <EditBar
-        onPageSettings={() => setSheet({ kind: 'page' })}
+        onPageSettings={() => setSheet({ kind: 'pages' })}
+        pageName={page.name}
+        pageNum={pages.indexOf(page) + 1}
+        pageCount={pages.length}
+        onPageStep={(d) => {
+          const next = pages[pages.indexOf(page) + d];
+          if (next) {
+            setSheet(null);
+            showPage(draft.activeProfileId, next.id);
+          }
+        }}
         notice={notice}
         invalid={invalid}
         labelOf={(id) => page.tiles.find((t) => t.id === id)?.label || 'A button'}
@@ -82,6 +102,16 @@ function Editor() {
         <AddTileSheet
           at={sheet.at}
           onAdd={(t) => apply(addTile(page, t))}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.kind === 'pages' && (
+        <PagesSheet
+          draft={draft}
+          onDraft={setDraft}
+          currentPageId={page.id}
+          onShowPage={showPage}
+          onPageSettings={() => setSheet({ kind: 'page' })}
           onClose={() => setSheet(null)}
         />
       )}

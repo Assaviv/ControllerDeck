@@ -149,3 +149,19 @@ describe('Grid status cell', () => {
     cleanup();
   });
 });
+
+describe('flow.page buttons', () => {
+  it('switch pages on the phone and never reach the PC', async () => {
+    invokeTile.mockClear();
+    const onNavigate = vi.fn().mockReturnValue(true);
+    const page = structuredClone(config.profiles[0]!.pages[0]!);
+    page.tiles[0]!.action = { connector: 'flow.page', params: { pageId: 'more' } };
+    render(<Grid page={page} onNavigate={onNavigate} />);
+    await act(async () => {
+      fireEvent.click(screen.getByText('Go'));
+    });
+    expect(onNavigate).toHaveBeenCalledWith({ pageId: 'more' });
+    expect(invokeTile).not.toHaveBeenCalled();
+    cleanup();
+  });
+});

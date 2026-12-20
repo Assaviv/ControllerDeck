@@ -1,10 +1,15 @@
-import { LayoutGrid } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid } from 'lucide-react';
 import { useConfig } from '../state/config';
 
 /** Bottom bar in edit mode: page settings, Discard, Save, and why a save failed. */
 export function EditBar(props: {
   onPageSettings: () => void;
   notice: string | null;
+  /** The page being edited, and stepping to the previous/next page. */
+  pageName?: string;
+  pageNum?: number;
+  pageCount?: number;
+  onPageStep?: (delta: -1 | 1) => void;
   /** Tiles with invalid settings (tile id → first problem). Save stays off while any. */
   invalid?: ReadonlyMap<string, string>;
   labelOf?: (tileId: string) => string;
@@ -43,8 +48,34 @@ export function EditBar(props: {
           className="flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-3 land:flex-col land:gap-1 land:px-2 land:text-sm"
           onClick={props.onPageSettings}
         >
-          <LayoutGrid className="h-5 w-5" /> Page
+          <LayoutGrid className="h-5 w-5" /> Pages
         </button>
+        {(props.pageCount ?? 1) > 1 && (
+          <div className="flex min-w-0 items-center gap-1 land:justify-between">
+            <button
+              aria-label="Previous page"
+              className="rounded-lg p-2 disabled:opacity-30"
+              disabled={(props.pageNum ?? 1) <= 1}
+              onClick={() => props.onPageStep?.(-1)}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <span className="min-w-0 truncate text-sm" data-testid="edit-page-name">
+              {props.pageName}{' '}
+              <span className="text-slate-500 tabular-nums">
+                {props.pageNum}/{props.pageCount}
+              </span>
+            </span>
+            <button
+              aria-label="Next page"
+              className="rounded-lg p-2 disabled:opacity-30"
+              disabled={(props.pageNum ?? 1) >= (props.pageCount ?? 1)}
+              onClick={() => props.onPageStep?.(1)}
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+        )}
         <span className="flex-1" />
         <button className="rounded-xl bg-slate-800 px-4 py-3 land:px-2" onClick={discard}>
           {dirty ? 'Discard' : 'Done'}

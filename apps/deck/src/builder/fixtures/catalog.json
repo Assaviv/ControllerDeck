@@ -140,6 +140,37 @@
     "optionFields": []
   },
   {
+    "id": "flow.page",
+    "title": "Go to page",
+    "category": "Flow",
+    "icon": "book-open",
+    "description": "Show another page or profile on the phone.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "description": "Page",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "x-widget": "page-picker"
+        },
+        "profileId": {
+          "description": "Profile",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "x-widget": "profile-picker"
+        }
+      },
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
     "id": "flow.sequence",
     "title": "Sequence",
     "category": "Flow",

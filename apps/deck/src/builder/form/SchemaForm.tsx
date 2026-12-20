@@ -6,6 +6,7 @@ import { OptionsField } from './OptionsField';
 import { KeyComboField } from './KeyComboField';
 import { FolderField } from './FolderField';
 import { SequenceField } from './SequenceField';
+import { PageField } from './PageField';
 
 type Params = Record<string, unknown>;
 
@@ -116,6 +117,19 @@ function Field(props: {
     return (
       <FieldShell {...shell} group>
         <KeyComboField value={typeof value === 'string' ? value : ''} onChange={props.onChange} />
+      </FieldShell>
+    );
+  }
+  if (widget === 'page-picker' || widget === 'profile-picker') {
+    return (
+      <FieldShell {...shell}>
+        <PageField
+          id={id}
+          kind={widget === 'page-picker' ? 'page' : 'profile'}
+          value={typeof value === 'string' ? value : ''}
+          invalid={!!error}
+          onChange={props.onChange}
+        />
       </FieldShell>
     );
   }

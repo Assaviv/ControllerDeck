@@ -4,7 +4,10 @@ import { useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
 import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
-import { Grid } from './ui/Grid';
+import { Grid, type PageTarget } from './ui/Grid';
+import { PageDeck } from './ui/PageDeck';
+import { activePages, navStore, pageIndex, profileOfPage, useNav } from './state/nav';
+import { setActiveProfile } from './builder/pages';
 import { SettingsSheet } from './ui/SettingsSheet';
 import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
@@ -18,7 +21,8 @@ import { EditableDeck } from './builder/EditableDeck';
 import { initFocusSync } from './state/focus';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
-import { currentPage, replacePage } from './builder/layout';
+import { replacePage } from './builder/layout';
+import type { Config } from '@controllerdeck/protocol';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 initConfigSync(socket);
@@ -35,7 +39,10 @@ export function App() {
   const stale = useConfig((s) => s.stale);
   const edit = useConfig((s) => s.edit);
   const quickSave = useConfig((s) => s.quickSave);
-  const page = currentPage(config);
+  const pageByProfile = useNav((s) => s.pageByProfile);
+  const pages = activePages(config);
+  const index = pageIndex(config, pageByProfile);
+  const page = pages[index];
   const canEdit = auth.phase === 'ready' && !stale && !!page;
 
   useEffect(() => {
@@ -45,6 +52,28 @@ export function App() {
       off();
     };
   }, []);
+
+  const showPage = (profileId: string, pageId: string) =>
+    navStore.getState().setPage(profileId, pageId);
+
+  /** Switches the active profile (saved in the config, so it survives a reload). */
+  const switchProfile = (c: Config, profileId: string): boolean => {
+    if (c.activeProfileId === profileId) return true;
+    const next = setActiveProfile(c, profileId);
+    return !!next && quickSave(next);
+  };
+
+  /** A `flow.page` button: go to the page (and its profile), or to a profile. */
+  const navigate = (t: PageTarget): boolean => {
+    if (!config) return false;
+    if (t.pageId) {
+      const owner = profileOfPage(config, t.pageId);
+      if (!owner || !switchProfile(config, owner)) return false;
+      showPage(owner, t.pageId);
+      return true;
+    }
+    return !!t.profileId && switchProfile(config, t.profileId);
+  };
 
   useEffect(() => setVibrationEnabled(settings.vibration), [settings.vibration]);
   useEffect(() => void setKeepAwake(settings.keepAwake), [settings.keepAwake]);
@@ -64,12 +93,20 @@ export function App() {
         ) : page ? (
           // Offline or before the live config arrives: the cached grid, greyed out.
           <EditableDeck canEdit={canEdit}>
-            <Grid
-              page={page}
-              disabled={auth.phase !== 'ready' || stale}
-              onReorder={(next) => config && quickSave(replacePage(config, next.id, next))}
-              status={(style) => (
-                <StatusTile conn={conn} style={style} onOpen={() => setShowSettings(true)} />
+            <PageDeck
+              pages={pages}
+              index={index}
+              onIndex={(i) => config && showPage(config.activeProfileId, pages[i]!.id)}
+              render={(p) => (
+                <Grid
+                  page={p}
+                  disabled={auth.phase !== 'ready' || stale}
+                  onReorder={(next) => config && quickSave(replacePage(config, next.id, next))}
+                  onNavigate={navigate}
+                  status={(style) => (
+                    <StatusTile conn={conn} style={style} onOpen={() => setShowSettings(true)} />
+                  )}
+                />
               )}
             />
           </EditableDeck>
@@ -80,6 +117,13 @@ export function App() {
       {showSettings && (
         <SettingsSheet
           conn={conn}
+          profiles={config?.profiles.map((p) => ({ id: p.id, name: p.name })) ?? []}
+          activeProfileId={config?.activeProfileId}
+          onProfile={
+            config && !stale && auth.phase === 'ready'
+              ? (id) => switchProfile(config, id)
+              : undefined
+          }
           settings={settings}
           update={update}
           onClose={() => setShowSettings(false)}

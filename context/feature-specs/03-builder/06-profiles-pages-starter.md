@@ -31,3 +31,9 @@ Several pages per profile, several profiles, and a useful starter profile on fir
 ## Check When Done
 - [ ] First run (no config file) shows the starter profile, and every tile works.
 - [ ] Swiping between pages is smooth on the phone. Profile switching persists after a reload.
+
+## Notes (as built)
+- The page shown is remembered per device and per profile (localStorage); the active profile is `activeProfileId` in the config, so switching it syncs to every device.
+- `flow.page` is refused inside a sequence. Its pickers (`page-picker`, `profile-picker` widgets) are filled on the deck from its own copy of the config.
+- The starter's folders fall back to `~` when `~/Repositories` does not exist (folder fields must exist).
+- Duplicating a profile gives every page and tile a new id and points its "Go to page" buttons at the copies. Deleting a page drops its context rules.

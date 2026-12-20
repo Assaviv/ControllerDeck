@@ -28,6 +28,8 @@ export interface ConfigStoreOptions {
   fs?: AtomicFs;
   /** Debounce for external edits (ms). */
   watchStabilityMs?: number;
+  /** The config written when there is none (default: the starter profile). */
+  defaults?: () => Config;
 }
 
 export type PutResult =
@@ -96,7 +98,7 @@ export class ConfigStore extends EventEmitter {
     } else {
       this.log.info({ file: this.file }, 'no config; writing default');
     }
-    const def = this.check(defaultConfig());
+    const def = this.check((this.opts.defaults ?? defaultConfig)());
     if (!def.ok) throw new Error(`Default config is invalid: ${def.error}`);
     await this.write(def.config);
     this.current = def.config;

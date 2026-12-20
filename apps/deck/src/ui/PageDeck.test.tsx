@@ -1,0 +1,55 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Page } from '@controllerdeck/protocol';
+
+vi.mock('../net/socket', () => ({ socket: { invokeTile: vi.fn() } }));
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
+const { PageDeck } = await import('./PageDeck');
+
+const page = (id: string): Page => ({ id, name: id, grid: { cols: 2, rows: 2 }, tiles: [] });
+const pages = [page('one'), page('two'), page('three')];
+
+afterEach(cleanup);
+
+function swipe(el: Element, dx: number, dy = 0) {
+  fireEvent.pointerDown(el, { clientX: 200, clientY: 300, isPrimary: true, pointerId: 1 });
+  fireEvent.pointerMove(el, { clientX: 200 + dx / 2, clientY: 300 + dy / 2, pointerId: 1 });
+  fireEvent.pointerMove(el, { clientX: 200 + dx, clientY: 300 + dy, pointerId: 1 });
+  fireEvent.pointerUp(el, { clientX: 200 + dx, clientY: 300 + dy, pointerId: 1 });
+}
+
+describe('PageDeck', () => {
+  it('swipes to the next and previous page, shows dots, ignores vertical drags', () => {
+    const onIndex = vi.fn();
+    render(
+      <PageDeck
+        pages={pages}
+        index={1}
+        onIndex={onIndex}
+        render={(p) => <button>{p.name}</button>}
+      />,
+    );
+    const strip = screen.getByTestId('page-strip').parentElement!;
+    // happy-dom has no layout: give the deck a width so the swipe threshold is real.
+    Object.defineProperty(strip, 'clientWidth', { value: 400 });
+    expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Page 2 of 3');
+
+    swipe(strip, -150);
+    expect(onIndex).toHaveBeenLastCalledWith(2);
+    swipe(strip, 150);
+    expect(onIndex).toHaveBeenLastCalledWith(0);
+    onIndex.mockClear();
+    swipe(strip, 30, 200); // mostly vertical
+    swipe(strip, -40); // too short
+    expect(onIndex).not.toHaveBeenCalled();
+  });
+
+  it('a single page has no dots and no swipe', () => {
+    const onIndex = vi.fn();
+    render(<PageDeck pages={[page('solo')]} index={0} onIndex={onIndex} render={() => null} />);
+    expect(screen.queryByRole('status')).toBeNull();
+    swipe(screen.getByTestId('page-strip').parentElement!, -300);
+    expect(onIndex).not.toHaveBeenCalled();
+  });
+});

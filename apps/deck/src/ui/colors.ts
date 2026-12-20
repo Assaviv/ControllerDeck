@@ -67,6 +67,8 @@ const BY_CONNECTOR: Record<string, string> = {
   'clipboard.to-phone': '#65a30d',
   'scripts.run': P.yellow,
   'flow.sequence': RAINBOW,
+  // Navigation, not an action on the PC: a calm slate-blue.
+  'flow.page': '#475569',
 };
 
 /** Fallback for connectors added later: their category's colour. */

@@ -39,6 +39,10 @@ function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean)
 
 export function SettingsSheet(props: {
   conn: ConnState;
+  profiles: { id: string; name: string }[];
+  activeProfileId?: string;
+  /** Switches profile; undefined while offline. */
+  onProfile?: (id: string) => void;
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   onClose: () => void;
@@ -64,6 +68,27 @@ export function SettingsSheet(props: {
           <ConnectionBadge state={props.conn} />
         </div>
         <FocusedWindow />
+        {props.profiles.length > 1 && (
+          <div className="mt-3">
+            <h3 className="mb-2 text-sm text-slate-400">Profile</h3>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Profile">
+              {props.profiles.map((p) => (
+                <button
+                  key={p.id}
+                  role="radio"
+                  aria-checked={p.id === props.activeProfileId}
+                  disabled={!props.onProfile}
+                  onClick={() => props.onProfile?.(p.id)}
+                  className={`rounded-xl px-4 py-2 disabled:opacity-40 ${
+                    p.id === props.activeProfileId ? 'bg-sky-600 font-medium' : 'bg-slate-800'
+                  }`}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <Toggle
           label="Vibration"
           checked={settings.vibration}

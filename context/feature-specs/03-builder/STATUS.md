@@ -7,9 +7,9 @@ The editing screens that make the deck programmable. They work on the phone (lon
 | 01 | [Config store](01-config-store.md) | Protocol + Daemon | 01-skeleton | ✅ Done | `integration` |
 | 02 | [Config sync](02-config-sync.md) | Protocol + Daemon + Deck | 01 | ✅ Done (live sync confirmed on the phone) | `main` |
 | 03 | [Grid editor](03-grid-editor.md) | Deck | 02 | ✅ Done (confirmed on the phone) | `main` |
-| 04 | [Tile inspector](04-tile-inspector.md) | Deck | 03 | 🟨 Implemented, tests green; phone/PC check pending | `feat/builder-04-05` |
-| 05 | [Action picker + schema forms](05-action-picker-schema-forms.md) | Deck + Daemon | 04, 02-core-connectors/01 | 🟨 Implemented, tests green; phone/PC check pending | `feat/builder-04-05` |
-| 06 | [Profiles, pages, starter profile](06-profiles-pages-starter.md) | Deck + Daemon | 03 | ⬜ Not started | |
+| 04 | [Tile inspector](04-tile-inspector.md) | Deck | 03 | 🟨 Implemented, tests green; phone/PC check pending | `main` |
+| 05 | [Action picker + schema forms](05-action-picker-schema-forms.md) | Deck + Daemon | 04, 02-core-connectors/01 | 🟨 Implemented, tests green; phone/PC check pending | `main` |
+| 06 | [Profiles, pages, starter profile](06-profiles-pages-starter.md) | Deck + Daemon | 03 | 🟨 Implemented, tests green; phone check pending | `main` |
 | 07 | [PC layout + devices + import/export](07-pc-layout-and-devices.md) | Deck + Daemon | 04 | ⬜ Not started | |
 
 05, 06 and 07 can run in parallel after 04. 06 can start right after 03.

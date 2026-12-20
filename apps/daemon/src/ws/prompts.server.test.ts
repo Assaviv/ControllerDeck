@@ -44,7 +44,7 @@ describe('prompt-on-phone over a real WebSocket', () => {
       .map((c) => (c[1] as string[])[1]);
 
   it('the default config has the Search tile', () => {
-    expect(app.config.resolveTileAction('search')).toEqual({
+    expect(app.config.resolveTileAction('s-search')).toEqual({
       connector: 'web.search',
       params: { engine: 'google' },
     });
@@ -52,7 +52,7 @@ describe('prompt-on-phone over a real WebSocket', () => {
 
   it('round trip: Search tile → prompt → answer → gio open → ok', async () => {
     const c = await authed();
-    c.send({ type: 'invoke', reqId: 'r1', tileId: 'search' });
+    c.send({ type: 'invoke', reqId: 'r1', tileId: 's-search' });
     const req = await c.next();
     expect(req).toMatchObject({ type: 'prompt.request', title: 'Search Google' });
     c.send({ type: 'prompt.response', promptId: req.promptId, text: 'שלום & #1' });

@@ -18,7 +18,7 @@ describe('HTTP via inject', () => {
     const app = await buildServer({ port: 7420, deckDir, configDir });
     const disk = JSON.parse(await readFile(join(configDir, 'config.json'), 'utf8'));
     expect(disk).toEqual(app.config.get());
-    expect(app.config.resolveTileAction('google')?.connector).toBe('web.open');
+    expect(app.config.resolveTileAction('s-search')?.connector).toBe('web.search');
     await app.close();
   });
 

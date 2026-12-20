@@ -15,8 +15,40 @@ const validateAction = validatorFromConnectors({
 let dir: string;
 let store: ConfigStore;
 
+/** A small first-run config that only uses the two connectors above. */
+const defaults = (): Config => ({
+  version: 1,
+  rev: 0,
+  activeProfileId: 'default',
+  profiles: [
+    {
+      id: 'default',
+      name: 'Default',
+      pages: [
+        {
+          id: 'main',
+          name: 'Main',
+          grid: { cols: 4, rows: 6 },
+          tiles: [
+            {
+              id: 'google',
+              type: 'button',
+              pos: { x: 0, y: 0, w: 1, h: 1 },
+              label: 'Google',
+              props: {},
+              action: { connector: 'web.open', params: { url: 'https://www.google.com' } },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  contextRules: [],
+  settings: {},
+});
+
 function make(extra: Partial<ConstructorParameters<typeof ConfigStore>[0]> = {}) {
-  store = new ConfigStore({ dir, validateAction, watchStabilityMs: 50, ...extra });
+  store = new ConfigStore({ dir, validateAction, watchStabilityMs: 50, defaults, ...extra });
   return store;
 }
 
