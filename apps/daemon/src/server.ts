@@ -5,11 +5,14 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { hostOriginGuard } from './security/host-origin.js';
 import { configDir as defaultConfigDir, defaultDeckDir, ensureConfigDir } from './paths.js';
-import { handleConnection, send, type ConnectionContext } from './ws/connection.js';
+import { handleConnection, type ConnectionContext } from './ws/connection.js';
 import { DeviceStore } from './auth/devices.js';
 import { PairingManager } from './auth/pairing.js';
 import { notifyPairingCode } from './auth/notify.js';
 import { revokeDevice } from './auth/session.js';
+import { createInvoker } from './invoke.js';
+import { connectors } from './connectors/index.js';
+import { run } from './exec.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -48,9 +51,7 @@ export async function buildServer(opts: ServerOptions) {
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
     sockets: new Map(),
     log: app.log,
-    invoke: async (msg, socket) => {
-      send(socket, { type: 'result', reqId: msg.reqId, ok: false, error: 'unknown_connector' });
-    },
+    invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
   };
   app.decorate('deck', { ...ctx, revokeDevice: (id: string) => revokeDevice(ctx, id) });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));
