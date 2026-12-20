@@ -13,13 +13,14 @@ A GNOME Shell extension that publishes the active-window changes and exposes win
      - Methods:
        - `GetActiveWindow() → s`
        - `ListWindows() → s` (json array)
-       - `FocusWindow(u id) → b`
+       - `FocusWindow(t id) → b`
        - `FocusApp(s appId) → b`, which focuses the most recent window or launches the app
        - `CycleApp(s appId) → b`
-       - `MoveToWorkspace(u id, i ws) → b`
+       - `MoveToWorkspace(t id, i ws) → b`
        - `SwitchWorkspace(i ws) → b`
-       - `WindowAction(u id, s action) → b`, where action is one of maximize, unmaximize, minimize, close, fullscreen
+       - `WindowAction(t id, s action) → b`, where action is one of maximize, unmaximize, minimize, close, fullscreen
      - Property `Version`
+     - Window ids are `t` (uint64), not `u`: Mutter's `get_id()` is a 64-bit value with a random 32-bit base, so it can exceed `2^32`.
    - Connect `global.display` `notify::focus-window` and the focused window's `notify::title`, debounced to 100ms.
 3. On `disable()`: disconnect every signal and unown the name (required by extension review rules even for local use).
 4. `scripts/install.sh`: copy or symlink into `~/.local/share/gnome-shell/extensions/` and run `gnome-extensions enable controllerdeck@local`. Note that the user has to log out and back in once, because Wayland can't restart the shell.
@@ -31,6 +32,6 @@ A GNOME Shell extension that publishes the active-window changes and exposes win
 - None (GJS built into GNOME Shell).
 
 ## Check When Done
-- [ ] `gdbus monitor --session --dest org.controllerdeck.Shell` shows a signal when switching windows.
-- [ ] `gdbus call … FocusApp org.gnome.Ptyxis.desktop` focuses or launches the terminal.
-- [ ] Disabling and re-enabling the extension leaves no errors in `journalctl /usr/bin/gnome-shell`.
+- [x] `gdbus monitor --session --dest org.controllerdeck.Shell` shows a signal when switching windows. (Verified in an isolated headless GNOME Shell 50.6; not yet in the live session.)
+- [x] `gdbus call … FocusApp org.gnome.Ptyxis.desktop` focuses or launches the terminal. (Verified it launches in an isolated headless GNOME Shell 50.6; not yet in the live session.)
+- [x] Disabling and re-enabling the extension leaves no errors in `journalctl /usr/bin/gnome-shell`. (Verified in the headless shell's log, two disable/enable cycles; not yet in the live session's journal.)
