@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,6 +14,14 @@ beforeAll(async () => {
 });
 
 describe('HTTP via inject', () => {
+  it('creates config.json in the config dir on start', async () => {
+    const app = await buildServer({ port: 7420, deckDir, configDir });
+    const disk = JSON.parse(await readFile(join(configDir, 'config.json'), 'utf8'));
+    expect(disk).toEqual(app.config.get());
+    expect(app.config.resolveTileAction('google')?.connector).toBe('web.open');
+    await app.close();
+  });
+
   it('rejects a foreign Host with 403', async () => {
     const app = await buildServer({ port: 7420, deckDir, configDir });
     const res = await app.inject({ url: '/', headers: { host: 'evil.com' } });

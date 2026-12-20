@@ -17,7 +17,11 @@ interface Bucket {
   at: number;
 }
 
-/** Validates and runs an authenticated `invoke`, always answering with `result`. */
+/**
+ * Validates and runs an authenticated `invoke`, always answering with `result`.
+ * TODO 02-core-connectors/01: accept `invoke{tileId}` and resolve it via
+ * `ConfigStore.resolveTileAction` (config/store.ts); unknown tile or no action → ok:false.
+ */
 export function createInvoker(opts: InvokerOptions) {
   const capacity = opts.capacity ?? 20;
   const perSecond = opts.perSecond ?? 20;

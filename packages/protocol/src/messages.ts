@@ -33,7 +33,8 @@ export const Invoke = z.strictObject({
   reqId,
   connector: ConnectorId,
   params: z.record(z.string(), z.unknown()).default({}),
-  // TODO feature 03: `invoke{reqId, tileId}` variant once tiles live in the config.
+  // TODO 02-core-connectors/01: `invoke{reqId, tileId}` variant. The daemon resolves it with
+  // `app.config.resolveTileAction(tileId)` (03/01) and answers ok:false for unknown tiles.
 });
 
 // TODO feature 05: input.pointer, input.scroll, input.text, slider.set

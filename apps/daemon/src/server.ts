@@ -13,10 +13,14 @@ import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
 import { connectors } from './connectors/index.js';
 import { run } from './exec.js';
+import { ConfigStore } from './config/store.js';
+import { validatorFromConnectors } from './config/actions.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
     deck: ConnectionContext & { revokeDevice: (deviceId: string) => Promise<boolean> };
+    /** The config file. 03/02 wires it to config.get/put and broadcasts its `change` events. */
+    config: ConfigStore;
   }
 }
 
@@ -46,6 +50,17 @@ export async function buildServer(opts: ServerOptions) {
   });
 
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  // 02-core-connectors/01: swap in an ActionValidator over the real registry.
+  const config = new ConfigStore({
+    dir: cfgDir,
+    validateAction: validatorFromConnectors(connectors),
+    log: app.log.child({ module: 'config' }),
+  });
+  await config.load();
+  await config.watch();
+  app.decorate('config', config);
+  app.addHook('onClose', () => config.close());
+
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
