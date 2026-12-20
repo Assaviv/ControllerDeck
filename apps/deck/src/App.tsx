@@ -13,6 +13,7 @@ import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
 import { PromptSheet } from './ui/PromptSheet';
+import { ContextLine } from './ui/ContextLine';
 import type { Config, Page } from '@controllerdeck/protocol';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
@@ -54,6 +55,7 @@ export function App() {
         </button>
       </header>
       <ChangedElsewhereBanner />
+      {auth.phase === 'ready' && <ContextLine />}
       <main className="min-h-0 flex-1">
         {auth.phase === 'pairing' ? (
           <PairingScreen {...auth} connected={conn === 'open'} />

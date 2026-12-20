@@ -130,8 +130,31 @@ export const ConfigInvalid = z.strictObject({
 /** Broadcast to every authenticated socket after a put or a hand edit of config.json. */
 export const ConfigUpdated = z.strictObject({ type: z.literal('config.updated'), config: Config });
 
+/**
+ * The focused window on the PC, as reported by the GNOME extension.
+ * `id` is Mutter's uint64 window id as a decimal string (it can exceed 2^53).
+ */
+export const WindowInfo = z.strictObject({
+  id: z.string().regex(/^\d{1,20}$/),
+  wmClass: z.string().max(256).nullable(),
+  appId: z.string().max(256).nullable(),
+  title: z.string().max(1024),
+  /** 0-based, or -1 when the window is on all workspaces. */
+  workspace: z.number().int().min(-1),
+});
+
+/**
+ * Active-window context. Sent right after `hello.ok` and whenever the shell's
+ * availability or the window's wmClass/appId/title change.
+ * `window` is null when nothing has focus or the extension isn't available.
+ */
+export const Context = z.strictObject({
+  type: z.literal('context'),
+  shellAvailable: z.boolean(),
+  window: WindowInfo.nullable(),
+});
+
 // TODO feature 05: state.patch
-// TODO feature 04: context
 
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
@@ -147,6 +170,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Catalog,
   CatalogOptionsResult,
   PromptRequest,
+  Context,
 ]);
 
 export type Hello = z.infer<typeof Hello>;
@@ -159,6 +183,8 @@ export type PairOk = z.infer<typeof PairOk>;
 export type AuthFailed = z.infer<typeof AuthFailed>;
 export type Result = z.infer<typeof Result>;
 export type ErrorMessage = z.infer<typeof ErrorMessage>;
+export type WindowInfo = z.infer<typeof WindowInfo>;
+export type Context = z.infer<typeof Context>;
 export type ServerMessage = z.infer<typeof ServerMessage>;
 export type ConfigGet = z.infer<typeof ConfigGet>;
 export type ConfigPut = z.infer<typeof ConfigPut>;

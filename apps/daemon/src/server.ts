@@ -15,6 +15,8 @@ import { createContext, loadRegistry, type ConnectorRegistry } from './connector
 import { ConfigStore } from './config/store.js';
 import { createConfigSync } from './ws/config-sync.js';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
+import { send } from './ws/send.js';
+import { ContextStore } from './context/store.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -23,6 +25,7 @@ declare module 'fastify' {
       registry: ConnectorRegistry;
       /** Pending prompt-on-phone requests (02/04). */
       prompts: PromptBroker;
+      context: ContextStore;
     };
     /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
@@ -41,6 +44,8 @@ export interface ServerOptions {
   registry?: ConnectorRegistry;
   /** Prompt-on-phone timeout; defaults to 60s. */
   promptTimeoutMs?: number;
+  /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
+  context?: ContextStore;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -83,6 +88,7 @@ export async function buildServer(opts: ServerOptions) {
     resolveTile: (tileId) => config.resolveTileAction(tileId),
   });
 
+  const context = opts.context ?? new ContextStore();
   const sockets: ConnectionContext['sockets'] = new Map();
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());
@@ -93,14 +99,29 @@ export async function buildServer(opts: ServerOptions) {
     log: app.log,
     invoke: invoker.invoke,
     catalogOptions: invoker.options,
-    onAuthenticated: invoker.catalog,
+    // Right after hello.ok: the catalog, then the current active-window context.
+    onAuthenticated: (socket) => {
+      invoker.catalog(socket);
+      send(socket, context.message());
+    },
     config: configSync,
     promptResponse: prompts.respond,
   };
+
+  // `context` is also broadcast to authenticated sockets on change.
+  const broadcastContext = (msg: ReturnType<ContextStore['message']>) => {
+    for (const set of ctx.sockets.values()) for (const s of set) send(s, msg);
+  };
+  context.on('change', broadcastContext);
+  app.addHook('onClose', async () => {
+    context.off('change', broadcastContext);
+  });
+
   app.decorate('deck', {
     ...ctx,
     registry,
     prompts,
+    context,
     revokeDevice: (id: string) => revokeDevice(ctx, id),
   });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

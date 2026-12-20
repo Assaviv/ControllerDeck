@@ -33,6 +33,7 @@ describe('prompt-on-phone over a real WebSocket', () => {
     c.send({ type: 'hello', v: 1, token });
     expect(await c.next()).toMatchObject({ type: 'hello.ok' });
     expect(await c.next()).toMatchObject({ type: 'catalog' });
+    expect(await c.next()).toMatchObject({ type: 'context' });
     return c;
   };
 

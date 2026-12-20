@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildServer } from '../server.js';
 import { connect, freePort } from '../test/helpers.js';
 
@@ -30,8 +30,14 @@ describe('pairing + token auth over the socket', () => {
     const c = await connect(port);
     c.send({ type: 'hello', v: 1 });
     expect(await c.next()).toEqual({ type: 'auth.failed', reason: 'no_token' });
+    // Unauthenticated sockets get no context broadcasts.
+    const leaked = vi.fn();
+    c.ws.on('message', leaked);
+    app.deck.context.update(true, null);
+    app.deck.context.update(false, null);
     c.send({ type: 'invoke', reqId: 'r', connector: 'web.open', params: {} });
     expect(await c.closed).toBe(4401);
+    expect(leaked).not.toHaveBeenCalled();
   });
 
   it('a wrong token is rejected', async () => {
@@ -67,6 +73,12 @@ describe('pairing + token auth over the socket', () => {
     expect(catalog.connectors).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: 'web.open' })]),
     );
+    // Then the current context.
+    expect(await d.next()).toEqual({ type: 'context', shellAvailable: false, window: null });
+    // Context changes are broadcast to authenticated sockets.
+    const win = { id: '1', wmClass: 'Code', appId: 'code.desktop', title: 'x', workspace: 0 };
+    app.deck.context.update(true, win);
+    expect(await d.next()).toEqual({ type: 'context', shellAvailable: true, window: win });
     // Authenticated: invoke now reaches the app layer instead of closing the socket.
     d.send({ type: 'invoke', reqId: 'r1', connector: 'nope.nope', params: {} });
     expect(await d.next()).toEqual({
