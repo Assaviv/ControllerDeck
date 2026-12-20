@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
 import type { OptionItem, Widget } from '@controllerdeck/protocol';
 import type { ExecOptions, ExecResult } from '../exec.js';
+import type { ShellApi } from '../dbus/shell.js';
 
 // Lets connectors write `.meta({ widget: 'app-picker' })` with type checking.
 declare module 'zod' {
@@ -23,6 +24,12 @@ export interface ConnectorContext {
    */
   promptOnPhone(title: string, opts?: { placeholder?: string }): Promise<string | null>;
   log: FastifyBaseLogger;
+  /**
+   * The GNOME extension (04/03). Undefined when the daemon runs without a shell client
+   * (tests, non-GNOME); check `available` before calling. Window connectors use
+   * `requireShell()` from `window/window.connector.ts`.
+   */
+  shell?: ShellApi;
 }
 
 /** Returns the choices for one picker field. */

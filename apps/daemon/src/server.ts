@@ -14,6 +14,7 @@ import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
+import type { ShellApi } from './dbus/shell.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -37,6 +38,8 @@ export interface ServerOptions {
   context?: ContextStore;
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
   registry?: ConnectorRegistry;
+  /** The GNOME extension client, handed to connectors as `ctx.shell`. */
+  shell?: ShellApi;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -60,7 +63,7 @@ export async function buildServer(opts: ServerOptions) {
   const connectorLog = app.log.child({ module: 'connectors' });
   const invoker = createInvoker({
     registry,
-    makeCtx: () => createContext({ log: connectorLog }),
+    makeCtx: () => createContext({ log: connectorLog, shell: opts.shell }),
   });
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),

@@ -5,11 +5,11 @@ import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 
 const reqId = z.string().min(1).max(64);
 const deviceId = z.string().min(1).max(64);
-/** Connector ids look like `web.open`, `keys.combo`. */
+/** Connector ids look like `web.open`, `window.focusApp` (camelCase after the first dot). */
 export const ConnectorId = z
   .string()
   .max(64)
-  .regex(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/);
+  .regex(/^[a-z][a-z0-9]*(\.[a-z][A-Za-z0-9-]*)+$/);
 
 // ---------- Client → Server ----------
 

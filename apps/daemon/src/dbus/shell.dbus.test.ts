@@ -5,6 +5,8 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import dbus from 'dbus-next';
 import { ContextStore } from '../context/store.js';
+import { createContext } from '../connectors/context.js';
+import { focusApp, moveToWorkspace, windowAction } from '../connectors/window/window.connector.js';
 import { createDbusTransport, SHELL_IFACE, SHELL_NAME, SHELL_PATH, ShellClient } from './shell.js';
 
 const hasDbusDaemon = spawnSync('dbus-daemon', ['--version']).status === 0;
@@ -21,6 +23,41 @@ class MockShell extends dbus.interface.Interface {
 }
 MockShell.configureMembers({
   methods: { GetActiveWindow: { inSignature: '', outSignature: 's' } },
+  signals: { ActiveWindowChanged: { signature: 's' } },
+});
+
+/** Records the action calls instead of touching any window. */
+class MockActions extends MockShell {
+  calls: unknown[][] = [];
+  ListWindows(): string {
+    return `[${this.active}]`;
+  }
+  FocusWindow(id: bigint): boolean {
+    this.calls.push(['FocusWindow', id]);
+    return true;
+  }
+  FocusApp(appId: string): boolean {
+    this.calls.push(['FocusApp', appId]);
+    return appId !== 'missing.desktop';
+  }
+  MoveToWorkspace(id: bigint, ws: number): boolean {
+    this.calls.push(['MoveToWorkspace', id, ws]);
+    return true;
+  }
+  WindowAction(id: bigint, action: string): boolean {
+    this.calls.push(['WindowAction', id, action]);
+    return true;
+  }
+}
+MockActions.configureMembers({
+  methods: {
+    GetActiveWindow: { inSignature: '', outSignature: 's' },
+    ListWindows: { inSignature: '', outSignature: 's' },
+    FocusWindow: { inSignature: 't', outSignature: 'b' },
+    FocusApp: { inSignature: 's', outSignature: 'b' },
+    MoveToWorkspace: { inSignature: 'ti', outSignature: 'b' },
+    WindowAction: { inSignature: 'ts', outSignature: 'b' },
+  },
   signals: { ActiveWindowChanged: { signature: 's' } },
 });
 
@@ -91,6 +128,49 @@ describe.skipIf(!hasDbusDaemon)('ShellClient on a private bus', () => {
     await waitFor(() => store.message().window?.wmClass === 'firefox');
 
     client.stop();
+    svcBus.disconnect();
+  });
+
+  it('window connectors reach the extension with exact uint64 ids', async () => {
+    const svcBus = dbus.sessionBus({ busAddress: address });
+    const mock = new MockActions(SHELL_IFACE);
+    // 2^64 - 1: the largest id Mutter could hand out.
+    mock.active =
+      '{"id":18446744073709551615,"wmClass":"Code","appId":"code.desktop","title":"x","workspace":0}';
+    svcBus.export(SHELL_PATH, mock);
+    await svcBus.requestName(SHELL_NAME, 0);
+
+    const shell = new ShellClient({
+      store: new ContextStore(),
+      log,
+      transport: () => createDbusTransport(dbus.sessionBus({ busAddress: address })),
+    });
+    await shell.start();
+    expect(shell.available).toBe(true);
+    const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never, shell });
+
+    expect(await focusApp.options!.app!(ctx)).toEqual([{ value: 'code.desktop', label: 'Code' }]);
+    await focusApp.run({ app: 'code.desktop' }, ctx);
+    await expect(focusApp.run({ app: 'missing.desktop' }, ctx)).rejects.toThrow('App not found');
+    await windowAction.run({ action: 'maximize' }, ctx);
+    await moveToWorkspace.run({ workspace: 3, follow: true }, ctx);
+    const max = 18446744073709551615n;
+    expect(mock.calls).toEqual([
+      ['FocusApp', 'code.desktop'],
+      ['FocusApp', 'missing.desktop'],
+      ['WindowAction', max, 'maximize'],
+      ['MoveToWorkspace', max, 2],
+      ['FocusWindow', max],
+    ]);
+
+    // Extension gone: a clear error, no crash.
+    await svcBus.releaseName(SHELL_NAME);
+    await waitFor(() => !shell.available);
+    await expect(focusApp.run({ app: 'code.desktop' }, ctx)).rejects.toThrow(
+      'GNOME extension not active',
+    );
+
+    shell.stop();
     svcBus.disconnect();
   });
 });

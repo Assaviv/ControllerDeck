@@ -21,6 +21,8 @@ function fakeTransport(opts: { owner?: boolean; active?: string } = {}) {
       if (!state.owner) throw new Error('org.freedesktop.DBus.Error.ServiceUnknown');
       return state.active;
     }),
+    listWindows: vi.fn(async () => `[${PTYXIS},${CODE}]`),
+    call: vi.fn(async () => true),
     onError: (cb) => (errorCb = cb),
     close: vi.fn(),
   };

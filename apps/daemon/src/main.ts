@@ -1,7 +1,10 @@
 import { buildServer } from './server.js';
 import { AdbWatcher } from './adb/watcher.js';
 import { ContextStore } from './context/store.js';
+import type { FastifyBaseLogger } from 'fastify';
 import { ShellClient } from './dbus/shell.js';
+
+const noop = () => {};
 
 // The host is deliberately not configurable: the daemon must never listen on the LAN.
 const HOST = '127.0.0.1';
@@ -19,16 +22,21 @@ function readPort(): number {
 async function main() {
   const port = readPort();
   const context = new ContextStore();
+  // The shell client needs a logger before the server exists; it is swapped in below.
+  const shellLog = { info: noop, warn: noop } as Pick<FastifyBaseLogger, 'info' | 'warn'>;
+  const shell = new ShellClient({ store: context, log: shellLog });
   const app = await buildServer({
     port,
     context,
+    shell,
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
   });
 
   const adb = new AdbWatcher({ port, log: app.log.child({ module: 'adb' }) });
-  const shellLog = app.log.child({ module: 'shell' });
-  context.on('change', (msg) => shellLog.debug({ context: msg }, 'context changed'));
-  const shell = new ShellClient({ store: context, log: shellLog });
+  const log = app.log.child({ module: 'shell' });
+  shellLog.info = log.info.bind(log);
+  shellLog.warn = log.warn.bind(log);
+  context.on('change', (msg) => log.debug({ context: msg }, 'context changed'));
 
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
