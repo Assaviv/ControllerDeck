@@ -9,6 +9,12 @@ export interface ExecOptions {
   cwd?: string;
   /** Extra variables merged over the daemon's environment. */
   env?: Record<string, string>;
+  /**
+   * Don't capture stdout/stderr (they go to /dev/null). Needed for tools that fork a
+   * background child which keeps the output pipes open, e.g. `wl-copy`: with captured
+   * output the call would never finish. `stdout` in the result is then ''.
+   */
+  ignoreOutput?: boolean;
 }
 
 export interface ExecResult {
@@ -16,7 +22,7 @@ export interface ExecResult {
   exitCode: number;
 }
 
-const ALLOWED = new Set(['timeoutMs', 'input', 'cwd', 'env']);
+const ALLOWED = new Set(['timeoutMs', 'input', 'cwd', 'env', 'ignoreOutput']);
 
 /**
  * The only way the daemon starts a process: an argv array, `shell: false`, a timeout.
@@ -41,6 +47,7 @@ export async function run(
     cwd: o.cwd,
     env: o.env,
     ...(o.input !== undefined ? { input: o.input } : { stdin: 'ignore' as const }),
+    ...(o.ignoreOutput ? { stdout: 'ignore' as const, stderr: 'ignore' as const } : {}),
   });
   return { stdout: typeof r.stdout === 'string' ? r.stdout : '', exitCode: r.exitCode ?? 0 };
 }

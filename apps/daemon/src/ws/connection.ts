@@ -68,8 +68,14 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         const forApp = await session.handle(msg);
         if (!wasAuthed && session.deviceId !== null) ctx.onAuthenticated(socket);
         if (!forApp) return;
-        if (msg.type === 'invoke') await ctx.invoke(msg, socket, session);
-        else if (msg.type === 'catalog.options') await ctx.catalogOptions(msg, socket);
+        // Invokes run alongside each other: one slow or stuck action (up to its timeout)
+        // must not freeze every other button. Auth was settled above, in order.
+        if (msg.type === 'invoke') {
+          ctx.invoke(msg, socket, session).catch((err: unknown) => {
+            ctx.log.error({ err }, 'invoke failed');
+            send(socket, { type: 'error', code: 'internal' });
+          });
+        } else if (msg.type === 'catalog.options') await ctx.catalogOptions(msg, socket);
         else if (msg.type === 'config.get') ctx.config.get(socket);
         else if (msg.type === 'config.put') await ctx.config.put(msg, socket);
         else if (msg.type === 'prompt.response') ctx.promptResponse?.(msg, socket);

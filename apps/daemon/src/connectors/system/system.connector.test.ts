@@ -153,6 +153,8 @@ describe('clipboard.paste', () => {
     expect([file, args]).toEqual(['wl-copy', []]);
     expect(opts.input).toBe('secret snippet');
     expect(opts.shell).toBe(false);
+    // wl-copy forks a background child: its output must not be captured, or the call hangs.
+    expect([opts.stdout, opts.stderr]).toEqual(['ignore', 'ignore']);
     expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+V');
   });
 

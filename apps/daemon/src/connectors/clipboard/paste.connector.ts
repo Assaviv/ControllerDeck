@@ -18,7 +18,8 @@ export const clipboardPaste = defineConnector({
   }),
   run: async ({ text, pasteWith }, ctx) => {
     // Text on stdin, never in argv (it would show in `ps`).
-    await execTool(ctx, 'wl-copy', [], { input: text });
+    // wl-copy forks to keep serving the clipboard; don't wait on its output pipes.
+    await execTool(ctx, 'wl-copy', [], { input: text, ignoreOutput: true });
     await sendCombo(ctx, pasteWith);
   },
 });
