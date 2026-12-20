@@ -5,7 +5,17 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now controllerdeck
 [Unit]
 Description=ControllerDeck daemon (phone stream deck over USB)
+# Started with the GNOME session, not at user-manager boot: GNOME imports WAYLAND_DISPLAY
+# (and DISPLAY) into the user manager when the session starts, and a user unit inherits the
+# manager's environment (DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are always there).
+# The clipboard connectors (wl-copy/wl-paste) need WAYLAND_DISPLAY; a unit started from
+# default.target before login would run without it.
+# Check: systemctl --user show-environment | grep WAYLAND_DISPLAY
+# If it's missing (another desktop), import it once per login before starting the unit:
+#   systemctl --user import-environment WAYLAND_DISPLAY DISPLAY
+PartOf=graphical-session.target
 After=graphical-session.target
+Requisite=graphical-session.target
 
 [Service]
 Type=simple
@@ -23,4 +33,4 @@ RestartSec=2
 NoNewPrivileges=yes
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
