@@ -1,5 +1,4 @@
 import { buildServer } from './server.js';
-import { configDir, ensureConfigDir } from './paths.js';
 import { AdbWatcher } from './adb/watcher.js';
 import { ContextStore } from './context/store.js';
 import { ShellClient } from './dbus/shell.js';
@@ -19,15 +18,15 @@ function readPort(): number {
 
 async function main() {
   const port = readPort();
-  await ensureConfigDir(configDir());
+  const context = new ContextStore();
   const app = await buildServer({
     port,
+    context,
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
   });
 
   const adb = new AdbWatcher({ port, log: app.log.child({ module: 'adb' }) });
   const shellLog = app.log.child({ module: 'shell' });
-  const context = new ContextStore();
   context.on('change', (msg) => shellLog.debug({ context: msg }, 'context changed'));
   const shell = new ShellClient({ store: context, log: shellLog });
 

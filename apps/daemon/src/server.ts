@@ -4,13 +4,37 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { hostOriginGuard } from './security/host-origin.js';
-import { defaultDeckDir } from './paths.js';
-import { handleConnection } from './ws/connection.js';
+import { configDir as defaultConfigDir, defaultDeckDir, ensureConfigDir } from './paths.js';
+import { handleConnection, type ConnectionContext } from './ws/connection.js';
+import { DeviceStore } from './auth/devices.js';
+import { PairingManager } from './auth/pairing.js';
+import { notifyPairingCode } from './auth/notify.js';
+import { revokeDevice } from './auth/session.js';
+import { createInvoker } from './invoke.js';
+import { connectors } from './connectors/index.js';
+import { run } from './exec.js';
+import { send } from './ws/send.js';
+import { ContextStore } from './context/store.js';
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    deck: ConnectionContext & {
+      revokeDevice: (deviceId: string) => Promise<boolean>;
+      context: ContextStore;
+    };
+  }
+}
 
 export interface ServerOptions {
   port: number;
   deckDir?: string;
+  /** Defaults to `~/.config/controllerdeck`. */
+  configDir?: string;
+  /** Defaults to a `notify-send` notification. */
+  notify?: (code: string) => Promise<void>;
   logger?: FastifyServerOptions['logger'];
+  /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
+  context?: ContextStore;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -28,7 +52,32 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
-  app.get('/ws', { websocket: true }, (socket, req) => handleConnection(socket, req.log));
+  const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  const ctx: ConnectionContext = {
+    devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
+    pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
+    sockets: new Map(),
+    log: app.log,
+    invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
+  };
+
+  // `context`: sent right after hello.ok, then broadcast to authenticated sockets on change.
+  const context = opts.context ?? new ContextStore();
+  ctx.onAuthenticated = (socket) => send(socket, context.message());
+  const broadcastContext = (msg: ReturnType<ContextStore['message']>) => {
+    for (const set of ctx.sockets.values()) for (const s of set) send(s, msg);
+  };
+  context.on('change', broadcastContext);
+  app.addHook('onClose', async () => {
+    context.off('change', broadcastContext);
+  });
+
+  app.decorate('deck', {
+    ...ctx,
+    context,
+    revokeDevice: (id: string) => revokeDevice(ctx, id),
+  });
+  app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));
 
   const deckDir = opts.deckDir ?? defaultDeckDir;
   if (existsSync(join(deckDir, 'index.html'))) {

@@ -1,0 +1,89 @@
+import { randomInt, timingSafeEqual } from 'node:crypto';
+
+export type PairError =
+  | 'pair_busy'
+  | 'pair_none'
+  | 'pair_expired'
+  | 'pair_wrong_code'
+  | 'pair_cancelled'
+  | 'notify_failed';
+
+export interface PairingOptions {
+  /** Shows the code to the user on the PC (a GNOME notification). */
+  notify: (code: string) => Promise<void>;
+  now?: () => number;
+  ttlMs?: number;
+  maxAttempts?: number;
+}
+
+interface Pending {
+  code: string;
+  owner: object;
+  deviceName: string;
+  expiresAt: number;
+  attempts: number;
+}
+
+/**
+ * One pending pairing at a time, bound to the socket that asked for it. The code lives
+ * 120s and is cancelled after 5 wrong attempts.
+ */
+export class PairingManager {
+  private pending: Pending | null = null;
+  private readonly now: () => number;
+  private readonly ttlMs: number;
+  private readonly maxAttempts: number;
+
+  constructor(private readonly opts: PairingOptions) {
+    this.now = opts.now ?? Date.now;
+    this.ttlMs = opts.ttlMs ?? 120_000;
+    this.maxAttempts = opts.maxAttempts ?? 5;
+  }
+
+  async request(
+    deviceName: string,
+    owner: object,
+  ): Promise<{ ok: true } | { ok: false; error: PairError }> {
+    if (this.pending && this.now() >= this.pending.expiresAt) this.pending = null;
+    if (this.pending && this.pending.owner !== owner) return { ok: false, error: 'pair_busy' };
+    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+    const pending = { code, owner, deviceName, expiresAt: this.now() + this.ttlMs, attempts: 0 };
+    this.pending = pending;
+    try {
+      await this.opts.notify(code);
+    } catch {
+      if (this.pending === pending) this.pending = null;
+      return { ok: false, error: 'notify_failed' };
+    }
+    return { ok: true };
+  }
+
+  confirm(
+    code: string,
+    owner: object,
+  ): { ok: true; deviceName: string } | { ok: false; error: PairError; attemptsLeft?: number } {
+    const p = this.pending;
+    if (!p || p.owner !== owner) return { ok: false, error: 'pair_none' };
+    if (this.now() >= p.expiresAt) {
+      this.pending = null;
+      return { ok: false, error: 'pair_expired' };
+    }
+    const a = Buffer.from(code);
+    const b = Buffer.from(p.code);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) {
+      p.attempts += 1;
+      if (p.attempts >= this.maxAttempts) {
+        this.pending = null;
+        return { ok: false, error: 'pair_cancelled' };
+      }
+      return { ok: false, error: 'pair_wrong_code', attemptsLeft: this.maxAttempts - p.attempts };
+    }
+    this.pending = null;
+    return { ok: true, deviceName: p.deviceName };
+  }
+
+  /** Drops a pending pairing when its socket goes away. */
+  release(owner: object): void {
+    if (this.pending?.owner === owner) this.pending = null;
+  }
+}

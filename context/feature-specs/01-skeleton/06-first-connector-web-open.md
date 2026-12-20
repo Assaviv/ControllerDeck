@@ -20,6 +20,6 @@ Prove the whole path works: a tile on the phone opens a URL in the PC's default 
 
 ## Check When Done
 - [ ] Pressing the tile on the phone opens google.com on the PC, and the tile flashes green.
-- [ ] `invoke` with `url: 'file:///etc/passwd'` or `'javascript:…'` gets `ok:false`.
-- [ ] A unit test asserts that execa is called with an argv array and no `shell` option.
+- [x] `invoke` with `url: 'file:///etc/passwd'` or `'javascript:…'` gets `ok:false`.
+- [x] A unit test asserts that execa is called with an argv array and no `shell` option.
 - [ ] All of the end-to-end checks in the [PLAN verification](../../PLAN.md#verification) steps 1–2 pass.

@@ -1,13 +1,10 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
-import { ClientMessage, type ServerMessage } from '@controllerdeck/protocol';
+import { ClientMessage, type Invoke } from '@controllerdeck/protocol';
+import { CLOSE_POLICY, send } from './send.js';
+import { Session, type AuthContext } from '../auth/session.js';
 
-export const CLOSE_POLICY = 1008;
-export const CLOSE_UNAUTHORIZED = 4401;
-
-export function send(socket: WebSocket, msg: ServerMessage): void {
-  if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
-}
+export { CLOSE_POLICY, CLOSE_UNAUTHORIZED, send } from './send.js';
 
 /** Parses one frame. Returns null (after sending `error` and closing 1008) when invalid. */
 export function parseFrame(
@@ -33,19 +30,28 @@ export function parseFrame(
   return parsed.data;
 }
 
-/** Feature 02 placeholder: no auth yet, so nothing but hello/pair is even looked at. */
-export function handleConnection(socket: WebSocket, log: FastifyBaseLogger): void {
+export interface ConnectionContext extends AuthContext {
+  /** Handles an `invoke` from an authenticated socket. */
+  invoke: (msg: Invoke, socket: WebSocket, session: Session) => Promise<void>;
+}
+
+export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
+  const session = new Session(socket, ctx);
+  // Frames are handled one at a time, in order, so auth state never races.
+  let queue: Promise<void> = Promise.resolve();
   socket.on('message', (raw, isBinary) => {
-    const msg = parseFrame(socket, raw, isBinary, log);
+    const msg = parseFrame(socket, raw, isBinary, ctx.log);
     if (!msg) return;
-    switch (msg.type) {
-      case 'hello':
-      case 'pair.request':
-      case 'pair.confirm':
-        send(socket, { type: 'error', code: 'not_implemented' });
-        return;
-      default:
-        socket.close(CLOSE_UNAUTHORIZED, 'unauthenticated');
-    }
+    queue = queue
+      .then(async () => {
+        if (socket.readyState !== socket.OPEN) return;
+        const forApp = await session.handle(msg);
+        if (forApp && msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+      })
+      .catch((err) => {
+        ctx.log.error({ err }, 'message handling failed');
+        send(socket, { type: 'error', code: 'internal' });
+      });
   });
+  socket.on('close', () => session.close());
 }

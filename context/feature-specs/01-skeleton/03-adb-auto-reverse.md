@@ -20,4 +20,4 @@ When the phone is plugged in and authorized, `localhost:7420` on the phone reach
 ## Check When Done
 - [ ] Plug in the phone, and `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s.
 - [ ] Unplug and replug the phone: the reverse comes back. `adb kill-server`: the watcher recovers.
-- [ ] Unit test for the track-devices parser against sample output.
+- [x] Unit test for the track-devices parser against sample output.

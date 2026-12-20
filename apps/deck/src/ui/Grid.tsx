@@ -12,7 +12,7 @@ const FLASH_CLS: Record<Flash, string> = {
   err: 'bg-rose-600',
 };
 
-function Button({ tile }: { tile: TileDef }) {
+function Button({ tile, disabled }: { tile: TileDef; disabled: boolean }) {
   const [flash, setFlash] = useState<Flash>('idle');
   const Icon = tile.icon;
 
@@ -33,7 +33,8 @@ function Button({ tile }: { tile: TileDef }) {
   return (
     <button
       onClick={press}
-      className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl transition-colors duration-150 active:scale-95 ${FLASH_CLS[flash]}`}
+      disabled={disabled}
+      className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl transition-colors duration-150 active:scale-95 disabled:opacity-40 ${FLASH_CLS[flash]}`}
     >
       <Icon className="h-10 w-10" />
       <span className="text-sm font-medium">{tile.label}</span>
@@ -41,14 +42,22 @@ function Button({ tile }: { tile: TileDef }) {
   );
 }
 
-export function Grid({ tiles, cols = 3 }: { tiles: TileDef[]; cols?: number }) {
+export function Grid({
+  tiles,
+  cols = 3,
+  disabled = false,
+}: {
+  tiles: TileDef[];
+  cols?: number;
+  disabled?: boolean;
+}) {
   return (
     <div
       className="grid gap-3 p-3"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {tiles.map((t) => (
-        <Button key={t.id} tile={t} />
+        <Button key={t.id} tile={t} disabled={disabled} />
       ))}
     </div>
   );
