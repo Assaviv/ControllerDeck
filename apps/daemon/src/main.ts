@@ -1,6 +1,8 @@
 import { buildServer } from './server.js';
 import { AdbWatcher } from './adb/watcher.js';
 import { ContextStore } from './context/store.js';
+import { appNameFor } from './context/app-name.js';
+import { desktopEntries } from './connectors/apps/desktop-entries.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { ShellClient } from './dbus/shell.js';
 
@@ -21,7 +23,7 @@ function readPort(): number {
 
 async function main() {
   const port = readPort();
-  const context = new ContextStore();
+  const context = new ContextStore((w) => appNameFor(w, desktopEntries()));
   // The shell client needs a logger before the server exists; it is swapped in below.
   const shellLog = { info: noop, warn: noop } as Pick<FastifyBaseLogger, 'info' | 'warn'>;
   const shell = new ShellClient({ store: context, log: shellLog });

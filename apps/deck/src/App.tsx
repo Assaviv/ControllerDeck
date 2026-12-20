@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Settings as Gear } from 'lucide-react';
 import { socket, type ConnState } from './net/socket';
 import { useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
@@ -15,14 +14,17 @@ import { initPromptSync } from './state/prompt';
 import { initCatalogSync } from './state/catalog';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
-import { ContextLine } from './ui/ContextLine';
-import { EditableDeck, EditButton } from './builder/EditableDeck';
-import { currentPage } from './builder/layout';
+import { EditableDeck } from './builder/EditableDeck';
+import { initFocusSync } from './state/focus';
+import { StatusTile } from './ui/StatusTile';
+import { FocusPopup } from './ui/FocusPopup';
+import { currentPage, replacePage } from './builder/layout';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 initConfigSync(socket);
 initPromptSync(socket);
 initCatalogSync(socket);
+initFocusSync(socket);
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
@@ -32,6 +34,7 @@ export function App() {
   const config = useConfig((s) => s.config);
   const stale = useConfig((s) => s.stale);
   const edit = useConfig((s) => s.edit);
+  const quickSave = useConfig((s) => s.quickSave);
   const page = currentPage(config);
   const canEdit = auth.phase === 'ready' && !stale && !!page;
 
@@ -48,23 +51,27 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center justify-between px-4 pt-3">
-        <ConnectionBadge state={conn} />
-        <span className="flex-1" />
-        <EditButton canEdit={canEdit} />
-        <button aria-label="Settings" className="p-2" onClick={() => setShowSettings(true)}>
-          <Gear className="h-6 w-6" />
-        </button>
-      </header>
+      {/* No header: settings, connection and the focused app live in the grid's status cell. */}
+      {!page && (
+        <header className="px-4 pt-3">
+          <ConnectionBadge state={conn} />
+        </header>
+      )}
       <ChangedElsewhereBanner />
-      {auth.phase === 'ready' && <ContextLine />}
       <main className="min-h-0 flex-1">
         {auth.phase === 'pairing' ? (
           <PairingScreen {...auth} connected={conn === 'open'} />
         ) : page ? (
           // Offline or before the live config arrives: the cached grid, greyed out.
           <EditableDeck canEdit={canEdit}>
-            <Grid page={page} disabled={auth.phase !== 'ready' || stale} />
+            <Grid
+              page={page}
+              disabled={auth.phase !== 'ready' || stale}
+              onReorder={(next) => config && quickSave(replacePage(config, next.id, next))}
+              status={(style) => (
+                <StatusTile conn={conn} style={style} onOpen={() => setShowSettings(true)} />
+              )}
+            />
           </EditableDeck>
         ) : (
           <p className="p-6 text-center text-slate-400">Loading…</p>
@@ -72,6 +79,7 @@ export function App() {
       </main>
       {showSettings && (
         <SettingsSheet
+          conn={conn}
           settings={settings}
           update={update}
           onClose={() => setShowSettings(false)}
@@ -85,6 +93,7 @@ export function App() {
           }
         />
       )}
+      <FocusPopup />
       <PromptSheet />
       <OutputSheet />
     </div>

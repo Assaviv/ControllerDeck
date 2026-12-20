@@ -10,6 +10,11 @@ export class ContextStore extends EventEmitter<{ change: [Context] }> {
   private shellAvailable = false;
   private window: WindowInfo | null = null;
 
+  /** `appName` fills `window.appName` (main.ts looks it up in the .desktop files). */
+  constructor(private readonly appName?: (w: WindowInfo) => string | null) {
+    super();
+  }
+
   get available(): boolean {
     return this.shellAvailable;
   }
@@ -20,6 +25,7 @@ export class ContextStore extends EventEmitter<{ change: [Context] }> {
 
   update(shellAvailable: boolean, window: WindowInfo | null): void {
     if (!shellAvailable) window = null;
+    if (window && this.appName) window = { ...window, appName: this.appName(window) };
     const changed = shellAvailable !== this.shellAvailable || !sameApp(this.window, window);
     this.shellAvailable = shellAvailable;
     this.window = window;

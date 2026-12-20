@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pencil } from 'lucide-react';
 import type { Page } from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
 import { useConfig } from '../state/config';
@@ -44,8 +43,9 @@ function Editor() {
   };
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex min-h-0 flex-1">
+    // Landscape phone: the edit bar becomes a rail on the left, the inspector a side panel.
+    <div className="relative flex h-full flex-col land:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1">
           <GridEditor
             page={page}
@@ -110,21 +110,5 @@ export function EditableDeck(props: { canEdit: boolean; children: ReactNode }) {
     <div className="h-full select-none [-webkit-touch-callout:none]" {...longPress}>
       {props.children}
     </div>
-  );
-}
-
-/** Header "Edit" button for wide screens (on the phone: long-press or the settings pencil). */
-export function EditButton(props: { canEdit: boolean }) {
-  const editing = useConfig((s) => s.draft !== null);
-  const edit = useConfig((s) => s.edit);
-  if (editing) return null;
-  return (
-    <button
-      className="hidden items-center gap-2 rounded-lg px-3 py-2 disabled:opacity-40 md:flex"
-      disabled={!props.canEdit}
-      onClick={edit}
-    >
-      <Pencil className="h-5 w-5" /> Edit
-    </button>
   );
 }

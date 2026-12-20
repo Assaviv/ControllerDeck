@@ -1,5 +1,27 @@
 import { Pencil } from 'lucide-react';
 import type { Settings } from '../device/settings';
+import type { ConnState } from '../net/socket';
+import { ConnectionBadge } from './ConnectionBadge';
+import { shortAppName, useFocus } from '../state/focus';
+
+/** The PC's focused window in full (the status cell only shows the app name). */
+function FocusedWindow() {
+  const ctx = useFocus((s) => s.ctx);
+  if (!ctx) return null;
+  const w = ctx.window;
+  if (!ctx.shellAvailable)
+    return <p className="text-sm text-slate-500">GNOME extension not available</p>;
+  if (!w) return <p className="text-sm text-slate-500">No focused window</p>;
+  return (
+    <div className="text-sm" data-testid="focused-window">
+      <div className="font-semibold">{shortAppName(w)}</div>
+      <div className="break-words text-slate-400">{w.title}</div>
+      <div className="text-xs text-slate-500">
+        {[w.appId, w.wmClass].filter(Boolean).join(' · ')}
+      </div>
+    </div>
+  );
+}
 
 function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -16,6 +38,7 @@ function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean)
 }
 
 export function SettingsSheet(props: {
+  conn: ConnState;
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   onClose: () => void;
@@ -28,12 +51,19 @@ export function SettingsSheet(props: {
     else void document.documentElement.requestFullscreen().catch(() => undefined);
   };
   return (
-    <div className="fixed inset-0 z-10 flex items-end bg-black/50" onClick={props.onClose}>
+    <div
+      className="fixed inset-0 z-10 flex items-end bg-black/50 land:items-center land:justify-center"
+      onClick={props.onClose}
+    >
       <div
-        className="w-full rounded-t-2xl bg-slate-900 p-5 pb-8"
+        className="max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-slate-900 p-5 pb-8 land:max-w-lg land:rounded-2xl land:pb-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-2 text-lg font-semibold">Settings</h2>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Settings</h2>
+          <ConnectionBadge state={props.conn} />
+        </div>
+        <FocusedWindow />
         <Toggle
           label="Vibration"
           checked={settings.vibration}

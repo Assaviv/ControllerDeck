@@ -124,3 +124,28 @@ describe('Grid colours', () => {
     expect(btn.style.backgroundImage).toBe(bg);
   });
 });
+
+describe('Grid status cell', () => {
+  it('adds the status cell after the tiles and keeps it usable while disabled', () => {
+    const onOpen = vi.fn();
+    const page = config.profiles[0]!.pages[0]!;
+    render(
+      <Grid
+        page={page}
+        disabled
+        status={(style) => (
+          <button data-testid="status" style={style} onClick={onOpen}>
+            S
+          </button>
+        )}
+      />,
+    );
+    const status = screen.getByTestId('status');
+    expect(screen.getByText('Go').closest('button')?.disabled).toBe(true);
+    fireEvent.click(status);
+    expect(onOpen).toHaveBeenCalledOnce();
+    // 2 cells on the 360×640 fallback: one column, the status cell in row 2.
+    expect(status.style.gridRow).toContain('2');
+    cleanup();
+  });
+});

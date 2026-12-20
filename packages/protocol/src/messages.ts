@@ -139,6 +139,8 @@ export const WindowInfo = z.strictObject({
   wmClass: z.string().max(256).nullable(),
   appId: z.string().max(256).nullable(),
   title: z.string().max(1024),
+  /** Friendly app name from its .desktop file ("Visual Studio Code"); filled in by the daemon. */
+  appName: z.string().max(256).nullable().optional(),
   /** 0-based, or -1 when the window is on all workspaces. */
   workspace: z.number().int().min(-1),
 });

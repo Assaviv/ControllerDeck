@@ -49,6 +49,77 @@ export function moveTile(page: Page, id: string, to: Cell): Page | null {
   return tile ? place(page, id, { ...tile.pos, x: to.x, y: to.y }) : null;
 }
 
+/** Reading order: top-to-bottom, then left-to-right. Negative when `a` comes first. */
+const byReading = (a: Cell, b: Cell) => a.y - b.y || a.x - b.x;
+
+/**
+ * Home-screen style move. Onto a free spot: a plain move (gaps are kept). Onto another
+ * tile: the tile takes that tile's place and the others shift along in reading order,
+ * re-packed from the top-left. Null when the result would not fit in the grid.
+ */
+export function reorderTile(page: Page, id: string, to: Cell): Page | null {
+  const tile = page.tiles.find((t) => t.id === id);
+  if (!tile) return null;
+  const direct = moveTile(page, id, to);
+  if (direct) return direct;
+  const others = page.tiles.filter((t) => t.id !== id).sort((a, b) => byReading(a.pos, b.pos));
+  const hit = others.find((t) => overlaps(t.pos, { ...to, w: 1, h: 1 }));
+  if (!hit) return null;
+  // Moving forward lands after the tile it was dropped on, moving back lands before it.
+  const forward = byReading(tile.pos, hit.pos) < 0;
+  const idx = others.indexOf(hit) + (forward ? 1 : 0);
+  const order = [...others.slice(0, idx), tile, ...others.slice(idx)];
+  const packed = packTiles(order, page.grid.cols, page.grid.rows);
+  return packed && { ...page, tiles: packed };
+}
+
+/**
+ * Deck-mode reorder (no grid shown): `fromId` takes `toId`'s place in reading order and the
+ * page is re-packed. Rows grow (up to the limit) if wide tiles need more room.
+ */
+export function moveInOrder(page: Page, fromId: string, toId: string): Page | null {
+  const order = [...page.tiles].sort((a, b) => byReading(a.pos, b.pos));
+  const from = order.findIndex((t) => t.id === fromId);
+  const to = order.findIndex((t) => t.id === toId);
+  if (from < 0 || to < 0 || from === to) return null;
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved!);
+  const { cols } = page.grid;
+  for (let rows = page.grid.rows; rows <= GRID_LIMITS.maxRows; rows++) {
+    const packed = packTiles(order, cols, rows);
+    if (packed) return { ...page, grid: { cols, rows }, tiles: packed };
+  }
+  return null;
+}
+
+/** First-fit packing of `tiles` (in order) into a cols×rows grid; null if they don't fit. */
+export function packTiles(tiles: readonly Tile[], cols: number, rows: number): Tile[] | null {
+  const used: boolean[][] = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));
+  const free = (x: number, y: number, w: number, h: number) => {
+    for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) if (used[r]![c]) return false;
+    return true;
+  };
+  const out: Tile[] = [];
+  for (const t of tiles) {
+    const w = Math.min(t.pos.w, cols);
+    const h = Math.min(t.pos.h, rows);
+    let spot: Cell | null = null;
+    for (let y = 0; y + h <= rows && !spot; y++) {
+      for (let x = 0; x + w <= cols; x++) {
+        if (free(x, y, w, h)) {
+          spot = { x, y };
+          break;
+        }
+      }
+    }
+    if (!spot) return null;
+    for (let r = spot.y; r < spot.y + h; r++)
+      for (let c = spot.x; c < spot.x + w; c++) used[r]![c] = true;
+    out.push({ ...t, pos: { ...spot, w, h } });
+  }
+  return out;
+}
+
 export function resizeTile(page: Page, id: string, w: number, h: number): Page | null {
   const tile = page.tiles.find((t) => t.id === id);
   return tile ? place(page, id, { ...tile.pos, w, h }) : null;

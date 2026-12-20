@@ -35,7 +35,7 @@ function Preview({ tile }: { tile: Tile }) {
   const { w, h } = tile.pos;
   const scale = 88 / Math.max(w, h);
   return (
-    <div className="flex h-28 items-center justify-center">
+    <div className="flex h-28 items-center justify-center land:h-20">
       <div
         data-testid="tile-preview"
         data-color={surface.base}
@@ -187,17 +187,25 @@ export function TileInspector(props: {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-end bg-black/50 lg:static lg:z-auto lg:block lg:h-full lg:bg-transparent"
+      className="fixed inset-0 z-30 flex items-end bg-black/50 land:static land:z-auto land:block land:h-full land:bg-transparent lg:static lg:z-auto lg:block lg:h-full lg:bg-transparent"
       onClick={props.onClose}
     >
       <aside
         role="dialog"
         aria-label="Edit button"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-slate-900 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:border-l lg:border-slate-800"
+        className="flex max-h-[90dvh] w-full flex-col rounded-t-2xl bg-slate-900 land:h-full land:max-h-none land:w-[min(52vw,440px)] land:rounded-none land:border-l land:border-slate-800 lg:h-full lg:max-h-none lg:w-[420px] lg:rounded-none lg:border-l lg:border-slate-800"
       >
-        <header className="flex items-center gap-2 px-5 pt-4 pb-2">
+        <header className="flex items-center gap-2 px-5 pt-4 pb-2 land:px-3 land:pt-2 land:pb-1">
           <h2 className="flex-1 text-lg font-semibold">Edit button</h2>
+          <button
+            type="button"
+            aria-label="Delete button"
+            className="hidden rounded-xl bg-rose-700 p-2 land:block"
+            onClick={props.onDelete}
+          >
+            <Trash2 className="h-5 w-5" />
+          </button>
           <button
             type="button"
             aria-label="Close"
@@ -207,7 +215,7 @@ export function TileInspector(props: {
             <X className="h-6 w-6" />
           </button>
         </header>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4 land:px-3">
           <Preview tile={tile} />
 
           <Section title="What does it do?">
@@ -278,7 +286,7 @@ export function TileInspector(props: {
             {TypeEditor && <TypeEditor tile={tile} onChange={patch} />}
           </Section>
         </div>
-        <footer className="flex gap-2 border-t border-slate-800 px-5 pt-3 pb-5">
+        <footer className="flex gap-2 border-t border-slate-800 px-5 pt-3 pb-5 land:hidden">
           <button
             type="button"
             className="flex items-center gap-2 rounded-xl bg-rose-700 px-4 py-3 font-medium"

@@ -19,7 +19,7 @@ import type { Page, Tile, TilePos } from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
 import { TileIcon } from '../ui/icons';
 import { tileSurface } from '../ui/colors';
-import { fits, moveTile, removeTile, resizeTile, type Cell } from './layout';
+import { fits, removeTile, reorderTile, resizeTile, type Cell } from './layout';
 
 // Same padding and gap as the play grid (`p-3 gap-3`), so tiles don't jump between modes.
 const PAD = 12;
@@ -34,6 +34,8 @@ interface DragData {
 interface Preview {
   pos: TilePos;
   ok: boolean;
+  /** A reorder: where every tile would go (the others shift to make room). */
+  layout?: ReadonlyMap<string, TilePos>;
 }
 
 const area = (p: TilePos): CSSProperties => ({
@@ -70,6 +72,8 @@ function shake(tileId: string) {
 
 function EditTile(props: {
   tile: Tile;
+  /** Shown position while another tile is dragged over this one (home-screen shuffle). */
+  at?: TilePos;
   dragging: boolean;
   selected: boolean;
   invalid: boolean;
@@ -98,7 +102,7 @@ function EditTile(props: {
       aria-label={`Tile ${tile.label ?? tile.id}`}
       onClick={props.onOpen}
       style={{
-        ...area(tile.pos),
+        ...area(props.at ?? tile.pos),
         ...surface.style,
         ...(t ? { transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : {}),
         touchAction: 'manipulation',
@@ -167,10 +171,10 @@ export function GridEditor(props: {
   const [preview, setPreview] = useState<Preview | null>(null);
   const suppressClick = useRef(false);
 
-  // Hold-to-drag on touch so a tap or scroll is not a drag; a small move threshold for the mouse.
+  // Long-press to pick a tile up on touch (like a home screen) so a tap or scroll is not a drag; a small move threshold for the mouse.
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
   );
 
   const step = () => {
@@ -178,7 +182,8 @@ export function GridEditor(props: {
     if (!el) return { x: 1, y: 1 };
     return {
       x: (el.clientWidth - 2 * PAD + GAP) / cols,
-      y: (el.clientHeight - 2 * PAD + GAP) / rows,
+      // scrollHeight: the grid scrolls when rows hit their minimum height (landscape).
+      y: (el.scrollHeight - 2 * PAD + GAP) / rows,
     };
   };
   const cells = (dx: number, dy: number) => {
@@ -214,6 +219,13 @@ export function GridEditor(props: {
     if (d.kind === 'move' && e.over?.id === TRASH) return setPreview(null);
     const { dx, dy } = cells(e.delta.x, e.delta.y);
     const pos = target(tile, d.kind, page, dx, dy);
+    if (d.kind === 'move' && !fits(page, pos, tile.id)) {
+      const next = reorderTile(page, tile.id, pos);
+      if (next) {
+        const layout = new Map(next.tiles.map((t) => [t.id, t.pos]));
+        return setPreview({ pos: layout.get(tile.id)!, ok: true, layout });
+      }
+    }
     setPreview({ pos, ok: fits(page, pos, tile.id) });
   };
 
@@ -242,7 +254,7 @@ export function GridEditor(props: {
     }
     const pos = target(tile, d.kind, page, dx, dy);
     const next =
-      d.kind === 'move' ? moveTile(page, tile.id, pos) : resizeTile(page, tile.id, pos.w, pos.h);
+      d.kind === 'move' ? reorderTile(page, tile.id, pos) : resizeTile(page, tile.id, pos.w, pos.h);
     if (next) onChange(next);
     else shake(tile.id);
   };
@@ -272,10 +284,11 @@ export function GridEditor(props: {
       <div
         ref={gridRef}
         data-testid="grid-editor"
-        className="grid h-full gap-3 p-3 select-none [-webkit-touch-callout:none]"
+        className="grid h-full gap-3 overflow-y-auto overscroll-contain p-3 select-none [-webkit-touch-callout:none]"
         style={{
           gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          // Rows never shrink below a tappable height; the grid scrolls instead (landscape).
+          gridTemplateRows: `repeat(${rows}, minmax(64px, 1fr))`,
         }}
         onContextMenu={(e) => e.preventDefault()}
         onClickCapture={(e) => {
@@ -308,6 +321,7 @@ export function GridEditor(props: {
           <EditTile
             key={t.id}
             tile={t}
+            at={active?.tileId === t.id ? undefined : preview?.layout?.get(t.id)}
             dragging={active?.tileId === t.id}
             selected={props.selectedId === t.id}
             invalid={props.invalidIds?.has(t.id) ?? false}

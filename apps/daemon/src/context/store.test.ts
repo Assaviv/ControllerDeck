@@ -51,3 +51,11 @@ describe('ContextStore', () => {
     expect(change).toHaveBeenCalledTimes(6);
   });
 });
+
+describe('ContextStore appName', () => {
+  it('fills window.appName from the resolver', () => {
+    const s = new ContextStore(() => 'Terminal');
+    s.update(true, win());
+    expect(s.message().window?.appName).toBe('Terminal');
+  });
+});

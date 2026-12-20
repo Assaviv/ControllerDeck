@@ -1,5 +1,16 @@
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type DragMoveEvent,
+} from '@dnd-kit/core';
 import type { Page, Tile } from '@controllerdeck/protocol';
+import { moveInOrder } from '../builder/layout';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
 import { TileIcon } from './icons';
@@ -20,20 +31,40 @@ const FLASH_CLS: Record<Flash, string> = {
   err: 'deck-flash-err',
 };
 
+/** The tile's face: icon and label on its colour. Shared by the button and the drag ghost. */
+function Face({ tile }: { tile: Tile }) {
+  return (
+    <>
+      <TileIcon name={tile.icon} />
+      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
+    </>
+  );
+}
+
 function Button({
   tile,
   at,
   disabled,
+  reorder,
+  lifted,
 }: {
   tile: Tile;
   at: Omit<Placed, 'tile'>;
   disabled: boolean;
+  /** Long-press and drag reorders the deck. */
+  reorder: boolean;
+  /** This tile is being dragged: its slot shows as a faint placeholder. */
+  lifted: boolean;
 }) {
   const [flash, setFlash] = useState<Flash>('idle');
   const surface = tileSurface(tile);
+  const { setNodeRef, attributes, listeners } = useDraggable({
+    id: tile.id,
+    disabled: !reorder,
+  });
 
   const press = async () => {
-    if (isEditing()) return;
+    if (isEditing() || !tile.action) return;
     haptics.tap();
     setFlash('busy');
     let ok: boolean;
@@ -53,22 +84,37 @@ function Button({
 
   return (
     <button
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
       onClick={press}
-      disabled={disabled || !tile.action}
-      style={{
-        gridColumn: `${at.x + 1} / span ${at.w}`,
-        gridRow: `${at.y + 1} / span ${at.h}`,
-        ...surface.style,
-      }}
+      // A tile without an action is not `disabled`, so it can still be long-pressed and moved.
+      disabled={disabled}
+      aria-disabled={!tile.action || undefined}
+      style={{ ...cellStyle(at), ...surface.style, touchAction: 'manipulation' }}
       data-flash={flash}
       data-color={surface.base}
-      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 ${surface.text} ${FLASH_CLS[flash]}`}
+      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 aria-disabled:opacity-40 aria-disabled:saturate-50 ${surface.text} ${FLASH_CLS[flash]} ${lifted ? 'opacity-30' : ''}`}
     >
-      <TileIcon name={tile.icon} />
-      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
+      <Face tile={tile} />
     </button>
   );
 }
+
+/** Placeholder for the status cell: sorts after every real tile in reading order. */
+const STATUS_TILE: Tile = {
+  id: '__status',
+  type: 'status',
+  pos: { x: Number.MAX_SAFE_INTEGER, y: Number.MAX_SAFE_INTEGER, w: 2, h: 1 },
+  props: {},
+};
+
+const withStatus = (tiles: Tile[], has: boolean) => (has ? [...tiles, STATUS_TILE] : tiles);
+
+const cellStyle = (at: Omit<Placed, 'tile'>): React.CSSProperties => ({
+  gridColumn: `${at.x + 1} / span ${at.w}`,
+  gridRow: `${at.y + 1} / span ${at.h}`,
+});
 
 /** Padding (p-3) and gap (gap-3) of the grid container, in px. */
 const PAD = 12;
@@ -105,22 +151,133 @@ function useInnerSize(ref: RefObject<HTMLDivElement | null>) {
  * shape, so there is never empty space. Rotating the phone re-computes the layout.
  * The editor (GridEditor) still shows and edits the exact grid positions.
  */
-export function Grid({ page, disabled = false }: { page: Page; disabled?: boolean }) {
+export function Grid({
+  page,
+  disabled = false,
+  status,
+  onReorder,
+}: {
+  page: Page;
+  disabled?: boolean;
+  /** Long-press a tile and drag it onto another to reorder; called with the new page. */
+  onReorder?: (page: Page) => void;
+  /**
+   * Renders the built-in status cell (settings, connection, focused app). It takes a 2×1 cell
+   * cell after the page's tiles and stays usable while the buttons are disabled.
+   */
+  status?: (style: React.CSSProperties) => ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const size = useInnerSize(ref);
-  const fit = useMemo(() => autoFit(page.tiles, size.w, size.h, GAP), [page.tiles, size]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const suppressClick = useRef(false);
+  const reorder = !!onReorder && !disabled;
+
+  // Long-press to pick a tile up (a quick tap still presses it), like a phone home screen.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { delay: 400, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
+  );
+
+  const hasStatus = !!status;
+  // The layout before the drag: drop targets are found here, so the live shuffle below
+  // never moves the target out from under the finger.
+  const base = useMemo(
+    () => autoFit(withStatus(page.tiles, hasStatus), size.w, size.h, GAP),
+    [page.tiles, size, hasStatus],
+  );
+  const preview = useMemo(
+    () => (activeId && overId ? moveInOrder(page, activeId, overId) : null),
+    [page, activeId, overId],
+  );
+  const fit = useMemo(
+    () => (preview ? autoFit(withStatus(preview.tiles, hasStatus), size.w, size.h, GAP) : base),
+    [preview, base, size, hasStatus],
+  );
+  const active = activeId ? page.tiles.find((t) => t.id === activeId) : undefined;
+
+  /** The tile (in the pre-drag layout) under the pointer, if any. */
+  const tileAt = (px: number, py: number): string | null => {
+    const el = ref.current;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const col = Math.floor((px - r.left - PAD) / ((size.w + GAP) / base.cols));
+    const row = Math.floor((py - r.top - PAD) / ((size.h + GAP) / base.rows));
+    const hit = base.placed.find(
+      (p) => col >= p.x && col < p.x + p.w && row >= p.y && row < p.y + p.h,
+    );
+    return hit && hit.tile.id !== STATUS_TILE.id ? hit.tile.id : null;
+  };
+
+  const onDragMove = (e: DragMoveEvent) => {
+    const ev = e.activatorEvent as PointerEvent | TouchEvent;
+    const start = 'touches' in ev ? ev.touches[0] : ev;
+    if (!start) return;
+    const id = tileAt(start.clientX + e.delta.x, start.clientY + e.delta.y);
+    // Off any tile (a gap, the status cell): keep the last target so the preview holds.
+    if (id) setOverId(id === activeId ? null : id);
+  };
+
+  const end = (commit: boolean) => {
+    if (commit && preview) onReorder?.(preview);
+    setActiveId(null);
+    setOverId(null);
+    // The finger lifting after a drag must not also press the tile.
+    suppressClick.current = true;
+    window.setTimeout(() => (suppressClick.current = false), 0);
+  };
+
   return (
-    <div
-      ref={ref}
-      className="grid h-full gap-3 p-3"
-      style={{
-        gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${fit.rows}, minmax(0, 1fr))`,
+    <DndContext
+      sensors={sensors}
+      onDragStart={(e) => {
+        haptics.tap();
+        setActiveId(String(e.active.id));
       }}
+      onDragMove={onDragMove}
+      onDragEnd={() => end(true)}
+      onDragCancel={() => end(false)}
     >
-      {fit.placed.map(({ tile, ...at }) => (
-        <Button key={tile.id} tile={tile} at={at} disabled={disabled} />
-      ))}
-    </div>
+      <div
+        ref={ref}
+        className="grid h-full gap-3 p-3"
+        style={{
+          gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${fit.rows}, minmax(0, 1fr))`,
+        }}
+        onClickCapture={(e) => {
+          if (suppressClick.current) e.stopPropagation();
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {fit.placed.map(({ tile, ...at }) =>
+          tile.id === STATUS_TILE.id ? (
+            <div key={tile.id} className="contents">
+              {status?.(cellStyle(at))}
+            </div>
+          ) : (
+            <Button
+              key={tile.id}
+              tile={tile}
+              at={at}
+              disabled={disabled}
+              reorder={reorder}
+              lifted={tile.id === activeId}
+            />
+          ),
+        )}
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {active && (
+          <div
+            className={`flex h-full w-full scale-105 flex-col items-center justify-center gap-2 rounded-3xl shadow-2xl ${tileSurface(active).text}`}
+            style={tileSurface(active).style}
+          >
+            <Face tile={active} />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
   );
 }

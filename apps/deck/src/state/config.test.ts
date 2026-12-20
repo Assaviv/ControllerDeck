@@ -152,3 +152,39 @@ describe('deck config store', () => {
     expect(s().draft).not.toBeNull();
   });
 });
+
+describe('quickSave (reorder on the deck)', () => {
+  it('shows the change at once and keeps it when the PC accepts', () => {
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    expect(s().quickSave(base(1, 'Moved'))).toBe(true);
+    expect(send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'config.put', expectedRev: 1 }),
+    );
+    expect(s().config?.profiles[0]!.pages[0]!.tiles[0]!.label).toBe('Moved');
+    s().receive({ type: 'config.ok', rev: 2 });
+    s().receive({ type: 'config.updated', config: base(2, 'Moved') });
+    expect(s().config?.rev).toBe(2);
+    expect(s().changedElsewhere).toBe(false);
+  });
+
+  it('rolls back when the PC refuses, and is off while editing', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().quickSave(base(1, 'Moved'));
+    s().receive({ type: 'config.invalid', error: 'nope' });
+    expect(s().config?.profiles[0]!.pages[0]!.tiles[0]!.label).toBe('Google');
+    expect(s().saveError).toBeNull();
+    s().edit();
+    expect(s().quickSave(base(1, 'Again'))).toBe(false);
+  });
+
+  it('on a conflict shows the PC version without the "changed elsewhere" banner', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().quickSave(base(1, 'Moved'));
+    s().receive({ type: 'config.conflict', current: base(5, 'Theirs') });
+    expect(s().config?.rev).toBe(5);
+    expect(s().changedElsewhere).toBe(false);
+  });
+});

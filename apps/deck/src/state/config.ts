@@ -17,6 +17,11 @@ export interface ConfigState {
   saveError: string | null;
 
   edit(): void;
+  /**
+   * Saves a small change made outside edit mode (reordering on the deck): shown at once,
+   * put to the PC, and rolled back if the PC refuses it. False when it can't be sent.
+   */
+  quickSave(next: Config): boolean;
   setDraft(next: Config): void;
   save(): boolean;
   discard(): void;
@@ -38,6 +43,8 @@ export interface ConfigDeps {
 
 export function createConfigStore(deps: ConfigDeps) {
   return createStore<ConfigState>()((set, get) => {
+    /** The PC's config before an optimistic quickSave, to roll back to. */
+    let beforeQuick: Config | null = null;
     const live = (config: Config) => {
       deps.cache?.(config);
       const { draft, savingRev } = get();
@@ -62,6 +69,15 @@ export function createConfigStore(deps: ConfigDeps) {
       edit() {
         const { config, draft } = get();
         if (config && !draft) set({ draft: structuredClone(config), changedElsewhere: false });
+      },
+      quickSave(next) {
+        const { config, draft, savingRev, stale } = get();
+        if (!config || draft || savingRev !== null || stale) return false;
+        if (!Config.safeParse(next).success) return false;
+        if (!deps.send({ type: 'config.put', config: next, expectedRev: config.rev })) return false;
+        beforeQuick = config;
+        set({ config: next, savingRev: config.rev });
+        return true;
       },
       setDraft(next) {
         // An edit makes the last "not saved" message stale.
@@ -96,15 +112,25 @@ export function createConfigStore(deps: ConfigDeps) {
             live(msg.config);
             break;
           case 'config.ok':
+            beforeQuick = null;
             set({ draft: null, savingRev: null, changedElsewhere: false });
             break;
-          case 'config.conflict':
+          case 'config.conflict': {
+            const wasQuick = beforeQuick !== null;
+            beforeQuick = null;
             set({ savingRev: null });
-            live(msg.current);
-            set({ changedElsewhere: true });
+            if (wasQuick) set({ config: msg.current });
+            else {
+              live(msg.current);
+              set({ changedElsewhere: true });
+            }
             break;
+          }
           case 'config.invalid':
-            set({ savingRev: null, saveError: msg.error });
+            if (beforeQuick) {
+              set({ config: beforeQuick, savingRev: null });
+              beforeQuick = null;
+            } else set({ savingRev: null, saveError: msg.error });
             break;
         }
       },
@@ -112,6 +138,8 @@ export function createConfigStore(deps: ConfigDeps) {
         if (!get().config) set({ config: cached, stale: true });
       },
       disconnected() {
+        if (beforeQuick) set({ config: beforeQuick });
+        beforeQuick = null;
         set({ stale: true, savingRev: null });
       },
     };
