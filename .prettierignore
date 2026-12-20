@@ -4,3 +4,5 @@ dev-dist
 coverage
 pnpm-lock.yaml
 context
+# GJS code follows GNOME Shell style (4 spaces), not ours
+gnome-extension/
