@@ -224,6 +224,9 @@ importers:
       '@fastify/websocket':
         specifier: ^11.3.8
         version: 11.3.8
+      chokidar:
+        specifier: ^6.0.1
+        version: 6.0.1
       execa:
         specifier: ^10.2.1
         version: 10.2.1
@@ -1757,6 +1760,10 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
+  chokidar@6.0.1:
+    resolution: {integrity: sha512-DdCUGv60+pqzfkIoaZhg1n+tbyRB7BpSoBgcTX0d+rIVjrOqOC0VjBjkqMN207DzuCyzSpKOS4rqNCTS7VMCpA==}
+    engines: {node: '>= 20.19.0'}
+
   commander@2.20.3:
     resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
 
@@ -2685,6 +2692,10 @@ packages:
   readable-stream@3.6.2:
     resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
     engines: {node: '>= 6'}
+
+  readdirp@5.1.1:
+    resolution: {integrity: sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA==}
+    engines: {node: '>= 20.19.0'}
 
   real-require@1.0.0:
     resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
@@ -4711,6 +4722,10 @@ snapshots:
 
   chai@6.3.0: {}
 
+  chokidar@6.0.1:
+    dependencies:
+      readdirp: 5.1.1
+
   commander@2.20.3: {}
 
   common-tags@1.8.2: {}
@@ -5705,6 +5720,8 @@ snapshots:
       inherits: 2.0.4
       string_decoder: 1.4.0
       util-deprecate: 1.0.2
+
+  readdirp@5.1.1: {}
 
   real-require@1.0.0: {}
 

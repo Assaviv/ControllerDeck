@@ -1,0 +1,159 @@
+import { z } from 'zod';
+import { ConnectorId } from './messages.js';
+
+// The config document stored on the PC (`~/.config/controllerdeck/config.json`).
+// Structure: profiles[] → pages[] → tiles[]. Every id is unique across the whole config,
+// so the daemon can resolve `invoke{tileId}` without knowing which page it is on.
+
+export const GRID_LIMITS = { minCols: 2, maxCols: 8, minRows: 2, maxRows: 12 } as const;
+export const MAX_PROFILES = 32;
+export const MAX_PAGES_PER_PROFILE = 32;
+
+const Id = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const Name = z.string().trim().min(1).max(64);
+
+export const TileAction = z.strictObject({
+  connector: ConnectorId,
+  params: z.record(z.string(), z.unknown()).default({}),
+});
+
+export const TilePos = z.strictObject({
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  w: z.number().int().min(1),
+  h: z.number().int().min(1),
+});
+
+export const Tile = z.strictObject({
+  id: Id,
+  /** Tile add-on type, e.g. `button`. Per-type `props` schemas arrive with 05/01. */
+  type: z
+    .string()
+    .min(1)
+    .max(32)
+    .regex(/^[a-z][a-z0-9-]*$/),
+  pos: TilePos,
+  label: z.string().max(64).optional(),
+  icon: z.string().max(64).optional(),
+  color: z.string().max(32).optional(),
+  props: z.record(z.string(), z.unknown()).default({}),
+  action: TileAction.optional(),
+});
+
+export const Grid = z.strictObject({
+  cols: z.number().int().min(GRID_LIMITS.minCols).max(GRID_LIMITS.maxCols),
+  rows: z.number().int().min(GRID_LIMITS.minRows).max(GRID_LIMITS.maxRows),
+});
+
+export const Page = z
+  .strictObject({
+    id: Id,
+    name: Name,
+    grid: Grid,
+    tiles: z.array(Tile).max(GRID_LIMITS.maxCols * GRID_LIMITS.maxRows),
+  })
+  .superRefine((page, ctx) => {
+    const { cols, rows } = page.grid;
+    const occupied = new Map<number, string>();
+    page.tiles.forEach((tile, i) => {
+      const { x, y, w, h } = tile.pos;
+      if (x + w > cols || y + h > rows) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['tiles', i, 'pos'],
+          message: `Tile ${tile.id} is outside the ${cols}×${rows} grid`,
+        });
+        return;
+      }
+      for (let cy = y; cy < y + h; cy++) {
+        for (let cx = x; cx < x + w; cx++) {
+          const cell = cy * cols + cx;
+          const other = occupied.get(cell);
+          if (other !== undefined) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['tiles', i, 'pos'],
+              message: `Tile ${tile.id} overlaps tile ${other}`,
+            });
+            return;
+          }
+          occupied.set(cell, tile.id);
+        }
+      }
+    });
+  });
+
+export const Profile = z.strictObject({
+  id: Id,
+  name: Name,
+  pages: z.array(Page).min(1).max(MAX_PAGES_PER_PROFILE),
+});
+
+export const ContextRule = z.strictObject({
+  match: z
+    .strictObject({
+      wmClass: z.string().min(1).max(128).optional(),
+      titleRegex: z.string().min(1).max(256).optional(),
+    })
+    .refine((m) => m.wmClass !== undefined || m.titleRegex !== undefined, {
+      message: 'A rule needs wmClass or titleRegex',
+    }),
+  pageId: Id,
+});
+
+export const Config = z
+  .strictObject({
+    version: z.literal(1),
+    rev: z.number().int().min(0),
+    activeProfileId: Id,
+    profiles: z.array(Profile).min(1).max(MAX_PROFILES),
+    contextRules: z.array(ContextRule).max(256).default([]),
+    settings: z.record(z.string(), z.unknown()).default({}),
+  })
+  .superRefine((config, ctx) => {
+    const seen = new Set<string>();
+    const pageIds = new Set<string>();
+    const dup = (id: string, path: (string | number)[]) => {
+      if (seen.has(id)) ctx.addIssue({ code: 'custom', path, message: `Duplicate id ${id}` });
+      seen.add(id);
+    };
+    config.profiles.forEach((profile, p) => {
+      dup(profile.id, ['profiles', p, 'id']);
+      profile.pages.forEach((page, g) => {
+        dup(page.id, ['profiles', p, 'pages', g, 'id']);
+        pageIds.add(page.id);
+        page.tiles.forEach((tile, t) =>
+          dup(tile.id, ['profiles', p, 'pages', g, 'tiles', t, 'id']),
+        );
+      });
+    });
+    if (!config.profiles.some((p) => p.id === config.activeProfileId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['activeProfileId'],
+        message: 'activeProfileId does not match any profile',
+      });
+    }
+    config.contextRules.forEach((rule, i) => {
+      if (!pageIds.has(rule.pageId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['contextRules', i, 'pageId'],
+          message: `Unknown page ${rule.pageId}`,
+        });
+      }
+    });
+  });
+
+export type TileAction = z.infer<typeof TileAction>;
+export type TilePos = z.infer<typeof TilePos>;
+export type Tile = z.infer<typeof Tile>;
+export type Grid = z.infer<typeof Grid>;
+export type Page = z.infer<typeof Page>;
+export type Profile = z.infer<typeof Profile>;
+export type ContextRule = z.infer<typeof ContextRule>;
+export type Config = z.infer<typeof Config>;

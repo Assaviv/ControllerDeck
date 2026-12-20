@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { Config } from './index.js';
+
+function config(tiles: unknown[], grid = { cols: 4, rows: 6 }) {
+  return {
+    version: 1,
+    rev: 0,
+    activeProfileId: 'p',
+    profiles: [{ id: 'p', name: 'P', pages: [{ id: 'g', name: 'G', grid, tiles }] }],
+    contextRules: [],
+    settings: {},
+  };
+}
+const tile = (id: string, x: number, y: number, w = 1, h = 1) => ({
+  id,
+  type: 'button',
+  pos: { x, y, w, h },
+  props: {},
+});
+
+describe('Config', () => {
+  it('accepts a valid config', () => {
+    const r = Config.safeParse(config([tile('a', 0, 0, 2, 2), tile('b', 2, 0), tile('c', 3, 5)]));
+    expect(r.success).toBe(true);
+  });
+
+  it.each([
+    ['past the right edge', [tile('a', 3, 0, 2, 1)]],
+    ['past the bottom edge', [tile('a', 0, 5, 1, 2)]],
+    ['overlap', [tile('a', 0, 0, 2, 2), tile('b', 1, 1)]],
+    ['duplicate tile id', [tile('a', 0, 0), tile('a', 1, 0)]],
+    ['zero width', [tile('a', 0, 0, 0, 1)]],
+    ['bad connector id', [{ ...tile('a', 0, 0), action: { connector: 'rm -rf', params: {} } }]],
+  ])('rejects %s', (_name, tiles) => {
+    expect(Config.safeParse(config(tiles)).success).toBe(false);
+  });
+
+  it.each([
+    { cols: 1, rows: 6 },
+    { cols: 9, rows: 6 },
+    { cols: 4, rows: 1 },
+    { cols: 4, rows: 13 },
+  ])('rejects grid %o', (grid) => {
+    expect(Config.safeParse(config([], grid)).success).toBe(false);
+  });
+
+  it('rejects an unknown activeProfileId', () => {
+    expect(Config.safeParse({ ...config([]), activeProfileId: 'x' }).success).toBe(false);
+  });
+
+  it('rejects ids shared between a page and a tile', () => {
+    expect(Config.safeParse(config([tile('g', 0, 0)])).success).toBe(false);
+  });
+
+  it('rejects a context rule pointing at an unknown page', () => {
+    const c = { ...config([]), contextRules: [{ match: { wmClass: 'code' }, pageId: 'nope' }] };
+    expect(Config.safeParse(c).success).toBe(false);
+  });
+
+  it('rejects unknown fields', () => {
+    expect(Config.safeParse({ ...config([]), shell: 'x' }).success).toBe(false);
+  });
+});

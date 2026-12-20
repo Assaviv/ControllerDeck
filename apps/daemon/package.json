@@ -13,6 +13,7 @@
     "@controllerdeck/protocol": "workspace:*",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
+    "chokidar": "^6.0.1",
     "execa": "^10.2.1",
     "fastify": "^5.12.10",
     "pino": "^10.4.0",
