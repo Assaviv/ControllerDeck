@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
-import { ClientMessage, type Invoke } from '@controllerdeck/protocol';
+import { ClientMessage, type CatalogOptions, type Invoke } from '@controllerdeck/protocol';
 import type { ConfigSync } from './config-sync.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
@@ -36,6 +36,10 @@ export interface ConnectionContext extends AuthContext {
   invoke: (msg: Invoke, socket: WebSocket, session: Session) => Promise<void>;
   /** `config.get` / `config.put` from an authenticated socket. */
   config: Pick<ConfigSync, 'get' | 'put'>;
+  /** Handles `catalog.options` from an authenticated socket. */
+  catalogOptions: (msg: CatalogOptions, socket: WebSocket) => Promise<void>;
+  /** Called right after a socket authenticates (`hello.ok`): sends the catalog. */
+  onAuthenticated: (socket: WebSocket) => void;
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -48,9 +52,12 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
     queue = queue
       .then(async () => {
         if (socket.readyState !== socket.OPEN) return;
+        const wasAuthed = session.deviceId !== null;
         const forApp = await session.handle(msg);
+        if (!wasAuthed && session.deviceId !== null) ctx.onAuthenticated(socket);
         if (!forApp) return;
         if (msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+        else if (msg.type === 'catalog.options') await ctx.catalogOptions(msg, socket);
         else if (msg.type === 'config.get') ctx.config.get(socket);
         else if (msg.type === 'config.put') await ctx.config.put(msg, socket);
       })

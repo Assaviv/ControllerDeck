@@ -23,9 +23,9 @@ One place to define connectors. The daemon validates and runs them, and clients 
 - No UI. The builder uses the catalog in 03/05.
 
 ## Dependencies
-- `zod-to-json-schema`.
+- None new: zod 4's built-in `z.toJSONSchema` replaces `zod-to-json-schema`.
 
 ## Check When Done
-- [ ] `web.open` is migrated to `defineConnector` and still works end to end.
-- [ ] Tests: an unknown connector → `ok:false`. Bad params → `ok:false` with the zod issue path. `ctx.exec` never receives `shell:true` (guarded and asserted).
-- [ ] The catalog message lists `web.open` with a valid JSON Schema.
+- [x] `web.open` is migrated to `defineConnector` and still works end to end.
+- [x] Tests: an unknown connector → `ok:false`. Bad params → `ok:false` with the zod issue path. `ctx.exec` never receives `shell:true` (guarded and asserted).
+- [x] The catalog message lists `web.open` with a valid JSON Schema.

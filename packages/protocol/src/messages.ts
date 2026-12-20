@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ConnectorId } from './ids.js';
 import { Config } from './config.js';
+import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 
 export { ConnectorId };
 
@@ -27,14 +28,24 @@ export const PairConfirm = z.strictObject({
   code: z.string().regex(/^\d{6}$/),
 });
 
-export const Invoke = z.strictObject({
-  type: z.literal('invoke'),
-  reqId,
-  connector: ConnectorId,
-  params: z.record(z.string(), z.unknown()).default({}),
-  // TODO 02-core-connectors/01: `invoke{reqId, tileId}` variant. The daemon resolves it with
-  // `app.config.resolveTileAction(tileId)` (03/01) and answers ok:false for unknown tiles.
-});
+/**
+ * Run an action: either a catalog connector with params (`params` defaults to `{}` on the
+ * daemon), or a tile by id (the daemon resolves its action from the config, 03/01).
+ */
+export const Invoke = z
+  .strictObject({
+    type: z.literal('invoke'),
+    reqId,
+    connector: ConnectorId.optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+    tileId: z.string().min(1).max(64).optional(),
+  })
+  .refine((m) => (m.connector === undefined) !== (m.tileId === undefined), {
+    message: 'Exactly one of connector or tileId',
+  })
+  .refine((m) => m.tileId === undefined || m.params === undefined, {
+    message: 'params are not allowed with tileId',
+  });
 
 // ---------- Config sync (03/02). Whole-document replacement with an optimistic rev. ----------
 
@@ -56,6 +67,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Invoke,
   ConfigGet,
   ConfigPut,
+  CatalogOptions,
 ]);
 
 // ---------- Server → Client ----------
@@ -116,7 +128,6 @@ export const ConfigUpdated = z.strictObject({ type: z.literal('config.updated'),
 
 // TODO feature 05: state.patch
 // TODO feature 04: context
-// TODO feature 02: catalog
 
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
@@ -129,6 +140,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   ConfigConflict,
   ConfigInvalid,
   ConfigUpdated,
+  Catalog,
+  CatalogOptionsResult,
 ]);
 
 export type Hello = z.infer<typeof Hello>;

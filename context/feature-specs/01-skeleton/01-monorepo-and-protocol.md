@@ -21,6 +21,6 @@ Set up the repository and a typed, versioned message contract that the daemon an
 - `zod`, `typescript`, `vitest`, `eslint`, `prettier`, `pnpm`.
 
 ## Check When Done
-- [ ] `pnpm install && pnpm -r build && pnpm test` passes.
-- [ ] `import { ClientMessage } from '@controllerdeck/protocol'` type-checks from a workspace package.
-- [ ] The repo is a git repository on `feat/skeleton` with `context/` committed.
+- [x] `pnpm install && pnpm -r build && pnpm test` passes.
+- [x] `import { ClientMessage } from '@controllerdeck/protocol'` type-checks from a workspace package.
+- [x] The repo is a git repository on `feat/skeleton` with `context/` committed.

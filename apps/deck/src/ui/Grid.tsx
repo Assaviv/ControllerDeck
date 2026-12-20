@@ -22,10 +22,7 @@ function Button({ tile, disabled }: { tile: Tile; disabled: boolean }) {
     setFlash('busy');
     let ok: boolean;
     try {
-      // TODO 03/02: switch to invoke{tileId} once 02-core-connectors/01 lands.
-      ok = tile.action
-        ? (await socket.invoke(tile.action.connector, tile.action.params)).ok
-        : false;
+      ok = (await socket.invokeTile(tile.id)).ok;
     } catch {
       ok = false;
     }

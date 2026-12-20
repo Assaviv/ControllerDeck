@@ -8,13 +8,15 @@ describe('ClientMessage', () => {
     { type: 'pair.request', deviceName: 'Pixel' },
     { type: 'pair.confirm', code: '012345' },
     { type: 'invoke', reqId: 'r1', connector: 'web.open', params: { url: 'https://x.y' } },
+    { type: 'invoke', reqId: 'r1', tileId: 't1' },
+    { type: 'catalog.options', reqId: 'r1', connector: 'apps.launch', field: 'app' },
   ])('accepts %o', (msg) => {
     expect(ClientMessage.safeParse(msg).success).toBe(true);
   });
 
-  it('defaults invoke params to {}', () => {
+  it('allows invoke without params (the daemon treats them as {})', () => {
     const m = ClientMessage.parse({ type: 'invoke', reqId: 'r', connector: 'web.open' });
-    expect(m.type === 'invoke' && m.params).toEqual({});
+    expect(m.type === 'invoke' && m.params).toBeUndefined();
   });
 
   it.each([
@@ -24,6 +26,9 @@ describe('ClientMessage', () => {
     ['bad code', { type: 'pair.confirm', code: '12345' }],
     ['non-digit code', { type: 'pair.confirm', code: '12a456' }],
     ['bad connector id', { type: 'invoke', reqId: 'r', connector: 'rm -rf', params: {} }],
+    ['invoke with neither connector nor tileId', { type: 'invoke', reqId: 'r' }],
+    ['invoke with both', { type: 'invoke', reqId: 'r', connector: 'web.open', tileId: 't' }],
+    ['invoke tile with params', { type: 'invoke', reqId: 'r', tileId: 't', params: {} }],
     ['empty device name', { type: 'pair.request', deviceName: '  ' }],
     ['not an object', 'hello'],
   ])('rejects %s', (_name, msg) => {

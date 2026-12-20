@@ -33,6 +33,7 @@ describe('config sync over the socket', () => {
     const c = await connect(port);
     c.send({ type: 'hello', v: 1, token });
     expect(await c.next()).toMatchObject({ type: 'hello.ok' });
+    expect(await c.next()).toMatchObject({ type: 'catalog' });
     return c;
   };
 
@@ -126,5 +127,30 @@ describe('config sync over the socket', () => {
     expect(m.type).toBe('config.updated');
     expect((m.config as Config).profiles[0]!.pages[0]!.tiles[0]!.label).toBe('Fixed');
     c.ws.close();
+  });
+
+  // No test here invokes a real tile: that would run `gio open` on the desktop.
+  it('invoke with an unknown tileId → ok:false unknown_tile', async () => {
+    const c = await authed();
+    c.send({ type: 'invoke', reqId: 'r1', tileId: 'google-tampered' });
+    expect(await c.next()).toEqual({
+      type: 'result',
+      reqId: 'r1',
+      ok: false,
+      error: 'unknown_tile',
+    });
+    c.ws.close();
+  });
+
+  it('invoke{tileId} cannot smuggle params (closed 1008)', async () => {
+    const c = await authed();
+    c.send({
+      type: 'invoke',
+      reqId: 'r2',
+      tileId: 'google',
+      params: { url: 'file:///etc/passwd' },
+    });
+    expect(await c.next()).toMatchObject({ type: 'error', code: 'bad_frame' });
+    expect(await c.closed).toBe(1008);
   });
 });

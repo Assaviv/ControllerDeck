@@ -11,15 +11,16 @@ import { PairingManager } from './auth/pairing.js';
 import { notifyPairingCode } from './auth/notify.js';
 import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
-import { connectors } from './connectors/index.js';
-import { run } from './exec.js';
+import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { ConfigStore } from './config/store.js';
-import { validatorFromConnectors } from './config/actions.js';
 import { createConfigSync } from './ws/config-sync.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
-    deck: ConnectionContext & { revokeDevice: (deviceId: string) => Promise<boolean> };
+    deck: ConnectionContext & {
+      revokeDevice: (deviceId: string) => Promise<boolean>;
+      registry: ConnectorRegistry;
+    };
     /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
   }
@@ -33,6 +34,8 @@ export interface ServerOptions {
   /** Defaults to a `notify-send` notification. */
   notify?: (code: string) => Promise<void>;
   logger?: FastifyServerOptions['logger'];
+  /** Defaults to every `*.connector.ts` under `src/connectors/`. */
+  registry?: ConnectorRegistry;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -52,16 +55,23 @@ export async function buildServer(opts: ServerOptions) {
   });
 
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
-  // 02-core-connectors/01: swap in an ActionValidator over the real registry.
+  const registry = opts.registry ?? (await loadRegistry());
   const config = new ConfigStore({
     dir: cfgDir,
-    validateAction: validatorFromConnectors(connectors),
+    validateAction: registry.validateAction,
     log: app.log.child({ module: 'config' }),
   });
   await config.load();
   await config.watch();
   app.decorate('config', config);
   app.addHook('onClose', () => config.close());
+
+  const connectorLog = app.log.child({ module: 'connectors' });
+  const invoker = createInvoker({
+    registry,
+    makeCtx: () => createContext({ log: connectorLog }),
+    resolveTile: (tileId) => config.resolveTileAction(tileId),
+  });
 
   const sockets: ConnectionContext['sockets'] = new Map();
   const configSync = createConfigSync(config, sockets);
@@ -71,10 +81,16 @@ export async function buildServer(opts: ServerOptions) {
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
     sockets,
     log: app.log,
-    invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
+    invoke: invoker.invoke,
+    catalogOptions: invoker.options,
+    onAuthenticated: invoker.catalog,
     config: configSync,
   };
-  app.decorate('deck', { ...ctx, revokeDevice: (id: string) => revokeDevice(ctx, id) });
+  app.decorate('deck', {
+    ...ctx,
+    registry,
+    revokeDevice: (id: string) => revokeDevice(ctx, id),
+  });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));
 
   const deckDir = opts.deckDir ?? defaultDeckDir;

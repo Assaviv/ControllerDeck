@@ -228,10 +228,10 @@ describe('external edits', () => {
   });
 });
 
-describe('with the real connector map', () => {
+describe('with the real connector registry', () => {
   it('accepts the default config and rejects bad web.open params', async () => {
-    const { connectors } = await import('../connectors/index.js');
-    const real = validatorFromConnectors(connectors);
+    const { loadRegistry } = await import('../connectors/index.js');
+    const real = (await loadRegistry()).validateAction;
     expect((await make({ validateAction: real }).load()).rev).toBe(0);
     expect(real('web.open', { url: 'https://a.b' })).toEqual({ ok: true });
     expect(real('web.open', { url: 'file:///etc/passwd' }).ok).toBe(false);

@@ -1,0 +1,146 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { z } from 'zod';
+import {
+  CatalogEntry,
+  ConnectorId,
+  OptionItem,
+  type CatalogEntry as CatalogEntryT,
+  type OptionItem as OptionItemT,
+} from '@controllerdeck/protocol';
+import {
+  isConnector,
+  type Connector,
+  type ConnectorContext,
+  type OptionsProvider,
+} from './define.js';
+
+/** Same shape as the config store's `ActionValidator` (03/01). */
+export type ValidationResult = { ok: true } | { ok: false; error: string };
+
+export type ParseResult =
+  { ok: true; connector: Connector; params: unknown } | { ok: false; error: string };
+
+const MAX_ERROR = 200;
+const clip = (s: string) => (s.length > MAX_ERROR ? `${s.slice(0, MAX_ERROR - 1)}…` : s);
+
+/** `invalid_params: url: Only http and https URLs are allowed` */
+function formatIssue(error: z.ZodError): string {
+  const issue = error.issues[0];
+  const where = issue && issue.path.length ? issue.path.map(String).join('.') : 'params';
+  return clip(`invalid_params: ${where}: ${issue?.message ?? 'invalid'}`);
+}
+
+/** JSON Schema for the builder, with `.meta({ widget })` renamed to `x-widget`. */
+export function paramsJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return z.toJSONSchema(schema, {
+    io: 'input',
+    unrepresentable: 'any',
+    override: ({ jsonSchema }) => {
+      const js = jsonSchema as Record<string, unknown>;
+      if ('widget' in js) {
+        js['x-widget'] = js.widget;
+        delete js.widget;
+      }
+    },
+  }) as Record<string, unknown>;
+}
+
+export class ConnectorRegistry {
+  private readonly byId = new Map<string, Connector>();
+  private readonly entries: CatalogEntryT[];
+
+  /** Throws on a duplicate id, a malformed id, or a connector the catalog can't describe. */
+  constructor(connectors: Iterable<Connector>) {
+    for (const c of connectors) {
+      if (!ConnectorId.safeParse(c.id).success) throw new Error(`Bad connector id "${c.id}"`);
+      if (this.byId.has(c.id)) throw new Error(`Duplicate connector id "${c.id}"`);
+      this.byId.set(c.id, c);
+    }
+    this.entries = [...this.byId.values()]
+      .sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title))
+      .map((c) =>
+        CatalogEntry.parse({
+          id: c.id,
+          title: c.title,
+          category: c.category,
+          icon: c.icon,
+          description: c.description,
+          paramsSchema: paramsJsonSchema(c.params),
+          optionFields: Object.keys(c.options ?? {}),
+        }),
+      );
+  }
+
+  get(id: string): Connector | undefined {
+    return this.byId.get(id);
+  }
+
+  list(): Connector[] {
+    return [...this.byId.values()];
+  }
+
+  /** Looks the connector up and parses its params. */
+  parse(connector: string, params: unknown): ParseResult {
+    const c = this.byId.get(connector);
+    if (!c) return { ok: false, error: 'unknown_connector' };
+    const r = c.params.safeParse(params);
+    if (!r.success) return { ok: false, error: formatIssue(r.error) };
+    return { ok: true, connector: c, params: r.data };
+  }
+
+  /** `ActionValidator` for the config store: `validator = registry.validateAction`. */
+  validateAction = (connector: string, params: unknown): ValidationResult => {
+    const r = this.parse(connector, params);
+    return r.ok ? { ok: true } : { ok: false, error: r.error };
+  };
+
+  /** Catalog entries, sorted by category then title. */
+  catalog(): CatalogEntryT[] {
+    return this.entries;
+  }
+
+  /** Runs a field's options provider. Errors are short strings; details go to the log. */
+  async options(
+    connector: string,
+    field: string,
+    ctx: ConnectorContext,
+  ): Promise<{ ok: true; items: OptionItemT[] } | { ok: false; error: string }> {
+    const c = this.byId.get(connector);
+    if (!c) return { ok: false, error: 'unknown_connector' };
+    const providers = (c.options ?? {}) as Record<string, unknown>;
+    const provider = Object.hasOwn(providers, field) ? providers[field] : undefined;
+    if (typeof provider !== 'function') return { ok: false, error: 'unknown_field' };
+    try {
+      const items = z
+        .array(OptionItem)
+        .max(1000)
+        .parse(await (provider as OptionsProvider)(ctx));
+      return { ok: true, items };
+    } catch (err) {
+      ctx.log.warn({ err, connector, field }, 'options provider failed');
+      return { ok: false, error: 'options_failed' };
+    }
+  }
+}
+
+const CONNECTOR_FILE = /\.connector\.(js|ts)$/;
+
+/**
+ * Auto-registration: imports every `*.connector.ts` (or `.js` in the build) under `dir`,
+ * recursively, and registers each exported connector. No central list to edit.
+ */
+export async function loadRegistry(dir = import.meta.dirname): Promise<ConnectorRegistry> {
+  const files = (await readdir(dir, { recursive: true }))
+    .filter((f) => CONNECTOR_FILE.test(f) && !f.endsWith('.d.ts'))
+    .sort();
+  const found = new Set<Connector>();
+  for (const file of files) {
+    const mod = (await import(pathToFileURL(join(dir, file)).href)) as Record<string, unknown>;
+    const exported = Object.values(mod).filter(isConnector);
+    if (exported.length === 0) throw new Error(`${file} exports no connector`);
+    for (const c of exported) found.add(c);
+  }
+  return new ConnectorRegistry(found);
+}

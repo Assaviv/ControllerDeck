@@ -48,11 +48,21 @@ export class DeckSocket {
     return true;
   }
 
-  /** Sends `invoke` and settles on the matching `result`, or rejects after 5s. */
+  /** Runs a saved tile. The daemon resolves its action from its own config. */
+  invokeTile(tileId: string): Promise<Result> {
+    return this.request((reqId) => ({ type: 'invoke', reqId, tileId }));
+  }
+
+  /** Runs a catalog connector directly (builder "test" button, 03/05). */
   invoke(connector: string, params: Record<string, unknown>): Promise<Result> {
+    return this.request((reqId) => ({ type: 'invoke', reqId, connector, params }));
+  }
+
+  /** Sends a request and settles on the matching `result`, or rejects after 5s. */
+  private request(build: (reqId: string) => ClientMessage): Promise<Result> {
     const reqId = crypto.randomUUID();
     return new Promise<Result>((resolve, reject) => {
-      if (!this.send({ type: 'invoke', reqId, connector, params })) {
+      if (!this.send(build(reqId))) {
         reject(new Error('disconnected'));
         return;
       }
