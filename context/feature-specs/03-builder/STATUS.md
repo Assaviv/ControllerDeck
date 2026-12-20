@@ -5,7 +5,7 @@ The editing screens that make the deck programmable. They work on the phone (lon
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Config store](01-config-store.md) | Protocol + Daemon | 01-skeleton | ✅ Done (branch `feat/builder-01`; `invoke{tileId}` wiring left to 02-core-connectors/01) | |
-| 02 | [Config sync](02-config-sync.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
+| 02 | [Config sync](02-config-sync.md) | Protocol + Daemon + Deck | 01 | 🟨 Implemented, tests green (branch `feat/builder-02`, includes a merge of `feat/core-connectors`); phone check pending | |
 | 03 | [Grid editor](03-grid-editor.md) | Deck | 02 | ⬜ Not started | |
 | 04 | [Tile inspector](04-tile-inspector.md) | Deck | 03 | ⬜ Not started | |
 | 05 | [Action picker + schema forms](05-action-picker-schema-forms.md) | Deck | 04, 02-core-connectors/01 | ⬜ Not started | |
