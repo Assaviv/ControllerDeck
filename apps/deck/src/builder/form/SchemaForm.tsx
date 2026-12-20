@@ -12,6 +12,11 @@ type Params = Record<string, unknown>;
 
 /** Hints that help a non-programmer fill a field. */
 function hintFor(p: JsonSchema): string | undefined {
+  // "Go to page": a page wins over a profile, so say what each picker does.
+  if (p['x-widget'] === 'page-picker') return 'Switches to its profile too. Wins over Profile.';
+  if (p['x-widget'] === 'profile-picker') {
+    return 'Only when no page is picked: shows the page this phone last had open there.';
+  }
   if (p.format === 'uri') return 'A full web address, like https://example.com';
   if (
     (p.type === 'integer' || p.type === 'number') &&

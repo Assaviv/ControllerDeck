@@ -5,7 +5,7 @@ import type { Page } from '@controllerdeck/protocol';
 
 vi.mock('../net/socket', () => ({ socket: { invokeTile: vi.fn() } }));
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
-const { PageDeck } = await import('./PageDeck');
+const { PageDeck, isDeckPressed } = await import('./PageDeck');
 
 const page = (id: string): Page => ({ id, name: id, grid: { cols: 2, rows: 2 }, tiles: [] });
 const pages = [page('one'), page('two'), page('three')];
@@ -51,5 +51,38 @@ describe('PageDeck', () => {
     expect(screen.queryByRole('status')).toBeNull();
     swipe(screen.getByTestId('page-strip').parentElement!, -300);
     expect(onIndex).not.toHaveBeenCalled();
+  });
+
+  it('commits relative to the page shown at pointerdown, even if the index changes mid-swipe', () => {
+    const onIndex = vi.fn();
+    const deck = (index: number) => (
+      <PageDeck pages={pages} index={index} onIndex={onIndex} render={(p) => <b>{p.name}</b>} />
+    );
+    const { rerender } = render(deck(0));
+    const strip = screen.getByTestId('page-strip');
+    const el = strip.parentElement!;
+    Object.defineProperty(el, 'clientWidth', { value: 400 });
+    fireEvent.pointerDown(el, { clientX: 200, clientY: 300, isPrimary: true, pointerId: 1 });
+    expect(isDeckPressed()).toBe(true);
+    fireEvent.pointerMove(el, { clientX: 100, clientY: 300, pointerId: 1 });
+    // The strip follows the finger without re-rendering (written to the DOM directly).
+    expect(strip.style.transform).toContain('-100px');
+    rerender(deck(1)); // e.g. another device / auto-switch moved the page meanwhile
+    fireEvent.pointerUp(el, { clientX: 50, clientY: 300, isPrimary: true, pointerId: 1 });
+    expect(onIndex).toHaveBeenCalledExactlyOnceWith(1); // not 2
+    expect(isDeckPressed()).toBe(false);
+  });
+
+  it('snaps back when the pointer is lost (mouse released outside the window)', () => {
+    const onIndex = vi.fn();
+    render(<PageDeck pages={pages} index={1} onIndex={onIndex} render={() => null} />);
+    const strip = screen.getByTestId('page-strip');
+    const el = strip.parentElement!;
+    fireEvent.pointerDown(el, { clientX: 200, clientY: 300, isPrimary: true, pointerId: 1 });
+    fireEvent.pointerMove(el, { clientX: 120, clientY: 300, pointerId: 1 });
+    fireEvent.lostPointerCapture(el, { clientX: 0, clientY: 300, isPrimary: true, pointerId: 1 });
+    expect(strip.style.transform).toBe('translateX(calc(-100% + 0px))');
+    expect(onIndex).not.toHaveBeenCalled();
+    expect(isDeckPressed()).toBe(false);
   });
 });

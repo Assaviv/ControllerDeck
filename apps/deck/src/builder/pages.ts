@@ -37,19 +37,59 @@ function clonePage(page: Page, name = page.name, ids?: Map<string, string>): Pag
   };
 }
 
-/** Points `flow.page` buttons at the copied pages (used when duplicating a profile). */
-function remapPageLinks(page: Page, ids: Map<string, string>): Page {
+/**
+ * Points `flow.page` buttons at the copies (used when duplicating a profile): page links via
+ * `pages` (old → new page id), profile links via `profiles` (old → new profile id).
+ */
+function remapLinks(page: Page, pages: Map<string, string>, profiles: Map<string, string>): Page {
   return {
     ...page,
     tiles: page.tiles.map((t) => {
-      const target = t.action?.connector === 'flow.page' ? t.action.params.pageId : undefined;
-      if (typeof target !== 'string' || !ids.has(target)) return t;
-      return {
-        ...t,
-        action: { ...t.action!, params: { ...t.action!.params, pageId: ids.get(target) } },
-      };
+      if (t.action?.connector !== 'flow.page') return t;
+      const params = { ...t.action.params };
+      let changed = false;
+      for (const [key, ids] of [
+        ['pageId', pages],
+        ['profileId', profiles],
+      ] as const) {
+        const v = params[key];
+        if (typeof v === 'string' && ids.has(v)) {
+          params[key] = ids.get(v);
+          changed = true;
+        }
+      }
+      return changed ? { ...t, action: { ...t.action, params } } : t;
     }),
   };
+}
+
+/**
+ * `flow.page` buttons whose page or profile no longer exists (deleted in this draft), by
+ * tile id → message. The editor marks them and Save stays off until they are fixed: a
+ * dangling link would do nothing on the deck.
+ */
+export function brokenPageLinks(c: Config): Map<string, string> {
+  const pages = new Set(c.profiles.flatMap((p) => p.pages.map((g) => g.id)));
+  const profiles = new Set(c.profiles.map((p) => p.id));
+  const out = new Map<string, string>();
+  for (const profile of c.profiles) {
+    for (const page of profile.pages) {
+      for (const t of page.tiles) {
+        if (t.action?.connector !== 'flow.page') continue;
+        const { pageId, profileId } = t.action.params as { pageId?: unknown; profileId?: unknown };
+        if (typeof pageId === 'string' && !pages.has(pageId)) {
+          out.set(t.id, 'it opens a page that was deleted; pick another page');
+        } else if (
+          pageId === undefined &&
+          typeof profileId === 'string' &&
+          !profiles.has(profileId)
+        ) {
+          out.set(t.id, 'it opens a profile that was deleted; pick another profile');
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function uniqueName(base: string, taken: string[]): string {
@@ -70,16 +110,6 @@ export function addPage(c: Config, profileId: string): { config: Config; pageId:
   );
   const config = mapProfile(c, profileId, (p) => ({ ...p, pages: [...p.pages, page] }));
   return { config, pageId: page.id };
-}
-
-export function renamePage(c: Config, pageId: string, name: string): Config | null {
-  const n = name.trim();
-  const profile = profileOf(c, pageId);
-  if (!profile || !n || n.length > 64) return null;
-  return mapProfile(c, profile.id, (p) => ({
-    ...p,
-    pages: p.pages.map((g) => (g.id === pageId ? { ...g, name: n } : g)),
-  }));
 }
 
 /** Moves a page one place earlier (-1) or later (+1) in its profile. */
@@ -113,7 +143,10 @@ export function duplicatePage(
   return { config: mapProfile(c, profile.id, (p) => ({ ...p, pages })), pageId: copy.id };
 }
 
-/** Refused for a profile's last page. Context rules for the page are dropped too. */
+/**
+ * Refused for a profile's last page. Context rules for the page are dropped too; buttons
+ * that opened it are kept and flagged by `brokenPageLinks` (Save waits until they're fixed).
+ */
 export function deletePage(c: Config, pageId: string): Config | null {
   const profile = profileOf(c, pageId);
   if (!profile || profile.pages.length <= 1) return null;
@@ -152,9 +185,14 @@ export function duplicateProfile(
   const src = c.profiles.find((p) => p.id === profileId);
   if (!src || c.profiles.length >= MAX_PROFILES) return null;
   const ids = new Map<string, string>();
-  const pages = src.pages.map((g) => clonePage(g, g.name, ids)).map((g) => remapPageLinks(g, ids));
+  const id = nanoid();
+  // Links inside the copy to the source profile (or its pages) now open the copy.
+  const self = new Map([[profileId, id]]);
+  const pages = src.pages
+    .map((g) => clonePage(g, g.name, ids))
+    .map((g) => remapLinks(g, ids, self));
   const copy: Profile = {
-    id: nanoid(),
+    id,
     name: uniqueName(
       `${src.name} copy`,
       c.profiles.map((p) => p.name),
@@ -166,7 +204,11 @@ export function duplicateProfile(
   return { config: { ...c, profiles }, profileId: copy.id };
 }
 
-/** Refused for the last profile. Deleting the active one activates its neighbour. */
+/**
+ * Refused for the last profile. Deleting the default profile (`activeProfileId`) makes its
+ * neighbour the default; a phone showing the deleted profile falls back to the default.
+ * Buttons that opened it are flagged by `brokenPageLinks`.
+ */
 export function deleteProfile(c: Config, profileId: string): Config | null {
   const i = c.profiles.findIndex((p) => p.id === profileId);
   if (i < 0 || c.profiles.length <= 1) return null;
@@ -182,6 +224,7 @@ export function deleteProfile(c: Config, profileId: string): Config | null {
   };
 }
 
+/** Makes `profileId` the default profile for devices that haven't picked one. */
 export function setActiveProfile(c: Config, profileId: string): Config | null {
   if (!c.profiles.some((p) => p.id === profileId)) return null;
   return { ...c, activeProfileId: profileId };

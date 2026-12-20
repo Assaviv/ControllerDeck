@@ -280,6 +280,19 @@ Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter
 - [ ] Settings → turn off **Auto-switch pages for the focused app** → focus changes no longer move this phone (other devices are unaffected). Turn it back on.
 - [ ] While in edit mode, focus changes never move the page being edited.
 - [ ] The Rules sheet is usable in portrait, landscape (fields side by side) and in the PC browser.
+- [ ] Add 4–5 rules so the list scrolls: the ✕ at the top and **Done** at the bottom stay visible in portrait and in landscape. **Done** returns to the editor; the footer says changes are saved with **Save** in the edit bar. Escape (PC) and tapping outside also close it.
+- [ ] Type `(a+)+$` as a title pattern → the card says nested repeats can freeze the deck, and Save is refused.
+
+### Profile per phone
+Needs two devices (phone + PC browser) and two profiles.
+- [ ] Phone: Settings → pick profile B. PC browser stays on profile A. Reload the phone → still B. The PC config's rev does not change (no save, no "changed elsewhere" on the other device even while it is in edit mode).
+- [ ] A "Go to page" button to a page in another profile, and an auto-switch rule to one, move only that device.
+- [ ] Edit mode → Pages: the chips switch which profile this phone edits (★ marks the default). "Make B the default for new phones" + Save → a newly paired device (or one with cleared site data) opens on B.
+- [ ] Delete the profile the phone is showing (from the other device) → the phone falls back to the default profile.
+- [ ] Edit mode → Pages → **Add page** → **Discard** → the deck shows the page you were on before editing (not page 1).
+- [ ] Delete a page that a "Go to page" button opens → the Pages sheet says so, the button is outlined, Save is blocked until it points elsewhere.
+- [ ] Landscape edit mode with several pages: the page name is readable above the ‹ › arrows in the left rail.
+- [ ] Swipe half-way and drag the mouse out of the browser window (PC) → releasing outside snaps the deck back, no half-offset strip.
 
 ## 6. Troubleshooting
 

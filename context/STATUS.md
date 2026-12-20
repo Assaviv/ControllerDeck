@@ -20,6 +20,9 @@ Recent additions on `main`, not yet confirmed on the phone:
 - Landscape edit mode (rail, side panel, scrolling grid) and home-screen style drag-to-reorder, in edit mode and on the deck.
 - 03/06: swipe between pages with dots, profile switcher in Settings, a "Pages and profiles" sheet in edit mode, `flow.page` ("Go to page") buttons, and the "Dev" starter profile on first run.
 - 04/04: context rules — the deck shows a page when the PC focuses a matching app (Pages → Rules in edit mode; per-device "Auto-switch pages" toggle in Settings).
+- Profile per phone: each device keeps its own profile (and page); switching no longer writes the config. `activeProfileId` is just the default for new phones (★, "Make … the default" in the Pages sheet).
+- Review fixes: slow title patterns refused (`(a+)+`, back-references) and titles matched on 256 chars; no auto-switch while touching the deck; swipe uses the page at pointerdown and pointer capture; "Go to page" buttons to a deleted page/profile block Save; Discard restores the page shown before editing; landscape edit rail shows the page name on its own line.
+- Sheets (Rules, Pages and profiles, Page settings, Add tile) have a pinned title bar with ✕; Rules and Pages also a pinned footer with **Done** and where to Save.
 
 ## Confirmed on the real phone (by the user)
 - USB connection over `adb reverse` and pairing.

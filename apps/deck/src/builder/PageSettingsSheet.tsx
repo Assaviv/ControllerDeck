@@ -58,7 +58,24 @@ export function PageSettingsSheet(props: {
   };
 
   return (
-    <Sheet title="Page settings" onClose={props.onClose}>
+    <Sheet
+      title="Page settings"
+      onClose={props.onClose}
+      footer={
+        <div className="flex gap-2">
+          <button className="flex-1 rounded-xl bg-slate-800 py-3" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button
+            className="flex-1 rounded-xl bg-sky-600 py-3 font-medium disabled:opacity-40"
+            disabled={!change.ok || !nameOk}
+            onClick={apply}
+          >
+            Apply
+          </button>
+        </div>
+      }
+    >
       <label className="flex flex-col gap-1 py-2">
         <span className="text-sm text-slate-400">Name</span>
         <input
@@ -97,18 +114,6 @@ export function PageSettingsSheet(props: {
           </ul>
         </div>
       )}
-      <div className="mt-4 flex gap-2">
-        <button className="flex-1 rounded-xl bg-slate-800 py-3" onClick={props.onClose}>
-          Cancel
-        </button>
-        <button
-          className="flex-1 rounded-xl bg-sky-600 py-3 font-medium disabled:opacity-40"
-          disabled={!change.ok || !nameOk}
-          onClick={apply}
-        >
-          Apply
-        </button>
-      </div>
     </Sheet>
   );
 }

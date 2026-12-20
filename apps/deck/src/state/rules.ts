@@ -1,23 +1,32 @@
 import type { StoreApi } from 'zustand';
-import type { Config, ContextRule, WindowInfo } from '@controllerdeck/protocol';
-import { setActiveProfile } from '../builder/pages';
+import {
+  titleRegexProblem,
+  type Config,
+  type ContextRule,
+  type WindowInfo,
+} from '@controllerdeck/protocol';
 import type { ConfigState } from './config';
 import { focusMoved, type FocusState } from './focus';
-import type { NavState } from './nav';
-import { profileOfPage } from './nav';
+import { profileOfPage, viewedProfile, type NavState, type NavView } from './nav';
 
 /** A manual swipe or "Go to page" pauses auto-switching this long, so the deck doesn't fight the user. */
 export const MANUAL_PAUSE_MS = 10_000;
 
+/**
+ * Titles are matched on their first 256 characters only: together with the schema refusing
+ * nested repeats and back-references, no pattern can stall the deck on a long title.
+ */
+export const TITLE_MATCH_LEN = 256;
+
 // Compiled patterns by source, so matching doesn't recompile on every focus change.
-// `null` = the pattern doesn't compile (the rule never matches).
+// `null` = the pattern doesn't compile or is refused as too slow (the rule never matches).
 const compiled = new Map<string, RegExp | null>();
 
 function regex(src: string): RegExp | null {
   let re = compiled.get(src);
   if (re === undefined) {
     try {
-      re = new RegExp(src, 'i');
+      re = titleRegexProblem(src) ? null : new RegExp(src, 'i');
     } catch {
       re = null;
     }
@@ -28,9 +37,9 @@ function regex(src: string): RegExp | null {
   return re;
 }
 
-/** True when `src` is not a usable title pattern (shown in the editor; Save refuses it too). */
-export function badRegex(src: string | undefined): boolean {
-  return !!src && regex(src) === null;
+/** Why `src` is not a usable title pattern, or undefined (shown in the editor; Save refuses it too). */
+export function badRegex(src: string | undefined): string | undefined {
+  return src ? titleRegexProblem(src) : undefined;
 }
 
 /** The app part of a window: `Code` and `code.desktop` both read as `code`. */
@@ -47,7 +56,7 @@ export function ruleMatches(rule: ContextRule, w: WindowInfo): boolean {
   if (wmClass && !appKeys(w).includes(wmClass.trim().toLowerCase())) return false;
   if (titleRegex) {
     const re = regex(titleRegex);
-    if (!re || !re.test(w.title)) return false;
+    if (!re || !re.test(w.title.slice(0, TITLE_MATCH_LEN))) return false;
   }
   return true;
 }
@@ -77,7 +86,7 @@ export interface SwitchTarget {
  */
 export function decideSwitch(
   config: Config,
-  pageByProfile: Record<string, string>,
+  nav: NavView,
   prev: WindowInfo | null | undefined,
   next: WindowInfo | null,
 ): SwitchTarget | null {
@@ -86,7 +95,8 @@ export function decideSwitch(
   if (!rule) return null;
   const profileId = profileOfPage(config, rule.pageId);
   if (!profileId) return null;
-  const shown = profileId === config.activeProfileId && pageByProfile[profileId] === rule.pageId;
+  const shown =
+    profileId === viewedProfile(config, nav)?.id && nav.pageByProfile[profileId] === rule.pageId;
   return shown ? null : { profileId, pageId: rule.pageId };
 }
 
@@ -96,13 +106,19 @@ export interface AutoSwitchDeps {
   nav: StoreApi<NavState>;
   /** This device's "Auto-switch pages" setting. */
   enabled: () => boolean;
+  /**
+   * True while the user is touching the deck (a page swipe, a tile drag): switching then
+   * would move the page out from under the finger.
+   */
+  busy?: () => boolean;
   now?: () => number;
 }
 
 /**
  * Follows the PC's focus: when a different window gets focus and a context rule matches it,
- * show the rule's page. A page in another profile switches the profile too (that is synced
- * to every device, like picking a profile in Settings). Never while editing or offline.
+ * show the rule's page. A page in another profile switches this device's profile too (local,
+ * like picking a profile in Settings; the config is not written). Never while editing,
+ * offline, or while the user is touching the deck.
  */
 export function createAutoSwitch(deps: AutoSwitchDeps) {
   const now = deps.now ?? Date.now;
@@ -113,20 +129,9 @@ export function createAutoSwitch(deps: AutoSwitchDeps) {
     if (s.ctx === before.ctx || !before.ctx || !s.ctx) return;
     const { config, draft, stale } = deps.config.getState();
     if (!config || draft || stale || !deps.enabled() || now() < pausedUntil) return;
-    const target = decideSwitch(
-      config,
-      deps.nav.getState().pageByProfile,
-      before.ctx.window,
-      s.ctx.window,
-    );
-    if (!target) return;
-    // The page first: if the profile switch loses a race with another phone doing the
-    // same, that phone's save brings the profile and this device already has the page.
-    deps.nav.getState().setPage(target.profileId, target.pageId);
-    if (target.profileId !== config.activeProfileId) {
-      const next = setActiveProfile(config, target.profileId);
-      if (next) deps.config.getState().quickSave(next);
-    }
+    if (deps.busy?.()) return;
+    const target = decideSwitch(config, deps.nav.getState(), before.ctx.window, s.ctx.window);
+    if (target) deps.nav.getState().setPage(target.profileId, target.pageId);
   };
 
   const off = deps.focus.subscribe(onFocus);

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Config } from '@controllerdeck/protocol';
@@ -25,13 +25,20 @@ const start: Config = {
 };
 
 let latest: Config = start;
-function Harness() {
+function Harness(props: { onClose?: () => void }) {
   const [draft, setDraft] = useState(start);
   const onDraft = (next: Config) => {
     latest = next;
     setDraft(next);
   };
-  return <RulesSheet draft={draft} onDraft={onDraft} currentPageId="h1" onClose={() => {}} />;
+  return (
+    <RulesSheet
+      draft={draft}
+      onDraft={onDraft}
+      currentPageId="h1"
+      onClose={props.onClose ?? (() => {})}
+    />
+  );
 }
 
 afterEach(cleanup);
@@ -77,5 +84,43 @@ describe('RulesSheet', () => {
 
     fireEvent.click(screen.getByLabelText('Delete rule 1'));
     expect(latest.contextRules).toEqual([]);
+  });
+
+  it('always offers a way out: a ✕ in the header and Done next to how saving works', () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    // Add a few rules so the list is long; the controls live outside the scrolling body.
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: /^Add rule/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Auto-switch rules' });
+    const done = screen.getByRole('button', { name: 'Done' });
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(dialog.contains(done) && dialog.contains(close)).toBe(true);
+    expect(done.closest('footer')).toBeTruthy();
+    expect(close.closest('header')).toBeTruthy();
+    expect(done.closest('footer')!.textContent).toMatch(/Save in the edit bar/);
+    fireEvent.click(done);
+    fireEvent.click(close);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps each rule card (and its fields) with its rule when reordering', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^Add rule/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Add rule/ }));
+    const [first, second] = screen.getAllByTestId('context-rule');
+    fireEvent.click(screen.getByLabelText('Move rule 1 down'));
+    const after = screen.getAllByTestId('context-rule');
+    expect(after[0]).toBe(second);
+    expect(after[1]).toBe(first);
+  });
+
+  it('shows why a slow title pattern is refused', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /^Add rule/ }));
+    fireEvent.change(screen.getAllByLabelText('Title pattern (optional)')[0]!, {
+      target: { value: '(a+)+$' },
+    });
+    expect(screen.getByRole('alert').textContent).toMatch(/Nested repeats/);
   });
 });

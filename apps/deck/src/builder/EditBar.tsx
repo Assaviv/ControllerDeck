@@ -51,7 +51,8 @@ export function EditBar(props: {
           <LayoutGrid className="h-5 w-5" /> Pages
         </button>
         {(props.pageCount ?? 1) > 1 && (
-          <div className="flex min-w-0 items-center gap-1 land:justify-between">
+          // Landscape rail (narrow): the page name gets its own line above the arrows.
+          <div className="flex min-w-0 items-center gap-1 land:flex-wrap land:justify-between land:gap-0">
             <button
               aria-label="Previous page"
               className="rounded-lg p-2 disabled:opacity-30"
@@ -60,7 +61,10 @@ export function EditBar(props: {
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <span className="min-w-0 truncate text-sm" data-testid="edit-page-name">
+            <span
+              className="min-w-0 truncate text-sm land:order-first land:line-clamp-2 land:w-full land:text-center land:break-words land:whitespace-normal"
+              data-testid="edit-page-name"
+            >
               {props.pageName}{' '}
               <span className="text-slate-500 tabular-nums">
                 {props.pageNum}/{props.pageCount}

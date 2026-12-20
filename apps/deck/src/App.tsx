@@ -4,10 +4,17 @@ import { loadSettings, useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
 import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
-import { Grid, type PageTarget } from './ui/Grid';
-import { PageDeck } from './ui/PageDeck';
-import { activePages, navStore, pageIndex, profileOfPage, useNav } from './state/nav';
-import { setActiveProfile } from './builder/pages';
+import { Grid, isTileDragging, type PageTarget } from './ui/Grid';
+import { isDeckPressed, PageDeck } from './ui/PageDeck';
+import {
+  activePages,
+  followEditSessions,
+  navStore,
+  pageIndex,
+  profileOfPage,
+  useNav,
+  viewedProfile,
+} from './state/nav';
 import { SettingsSheet } from './ui/SettingsSheet';
 import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
@@ -23,20 +30,22 @@ import { createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
 import { replacePage } from './builder/layout';
-import type { Config } from '@controllerdeck/protocol';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 const configStore = initConfigSync(socket);
 initPromptSync(socket);
 initCatalogSync(socket);
 initFocusSync(socket);
+// Discarding an edit puts back the page this device showed before editing.
+followEditSessions(configStore, navStore);
 // Context rules: show the page for the PC's focused app. Settings are read per event, so
-// the toggle applies at once.
+// the toggle applies at once. Never while a finger is on the deck (swipe, tile drag).
 const autoSwitch = createAutoSwitch({
   focus: focusStore,
   config: configStore,
   nav: navStore,
   enabled: () => loadSettings().autoSwitch,
+  busy: () => isDeckPressed() || isTileDragging(),
 });
 
 export function App() {
@@ -48,9 +57,13 @@ export function App() {
   const stale = useConfig((s) => s.stale);
   const edit = useConfig((s) => s.edit);
   const quickSave = useConfig((s) => s.quickSave);
+  const navProfileId = useNav((s) => s.profileId);
   const pageByProfile = useNav((s) => s.pageByProfile);
-  const pages = activePages(config);
-  const index = pageIndex(config, pageByProfile);
+  const nav = { profileId: navProfileId, pageByProfile };
+  // What this phone shows: its own profile and page (local, never written to the PC).
+  const profile = viewedProfile(config, nav);
+  const pages = activePages(config, nav);
+  const index = pageIndex(config, nav);
   const page = pages[index];
   const canEdit = auth.phase === 'ready' && !stale && !!page;
 
@@ -62,27 +75,28 @@ export function App() {
     };
   }, []);
 
-  const showPage = (profileId: string, pageId: string) =>
-    navStore.getState().setPage(profileId, pageId);
-
-  /** Switches the active profile (saved in the config, so it survives a reload). */
-  const switchProfile = (c: Config, profileId: string): boolean => {
-    if (c.activeProfileId === profileId) return true;
-    const next = setActiveProfile(c, profileId);
-    return !!next && quickSave(next);
+  /** A manual switch: show it, and hold auto-switch off for a while (only if it changed). */
+  const go = (profileId: string, pageId?: string) => {
+    const store = navStore.getState();
+    const samePage = !pageId || store.pageByProfile[profileId] === pageId;
+    if (profile?.id === profileId && samePage) return;
+    autoSwitch.noteManual();
+    if (pageId) store.setPage(profileId, pageId);
+    else store.setProfile(profileId);
   };
 
-  /** A `flow.page` button: go to the page (and its profile), or to a profile. */
+  /** A `flow.page` button: go to the page (and its profile), or to a profile. Page wins. */
   const navigate = (t: PageTarget): boolean => {
     if (!config) return false;
-    autoSwitch.noteManual();
     if (t.pageId) {
       const owner = profileOfPage(config, t.pageId);
-      if (!owner || !switchProfile(config, owner)) return false;
-      showPage(owner, t.pageId);
+      if (!owner) return false;
+      go(owner, t.pageId);
       return true;
     }
-    return !!t.profileId && switchProfile(config, t.profileId);
+    if (!t.profileId || !config.profiles.some((p) => p.id === t.profileId)) return false;
+    go(t.profileId);
+    return true;
   };
 
   useEffect(() => setVibrationEnabled(settings.vibration), [settings.vibration]);
@@ -106,11 +120,7 @@ export function App() {
             <PageDeck
               pages={pages}
               index={index}
-              onIndex={(i) => {
-                if (!config) return;
-                autoSwitch.noteManual();
-                showPage(config.activeProfileId, pages[i]!.id);
-              }}
+              onIndex={(i) => profile && go(profile.id, pages[i]!.id)}
               render={(p) => (
                 <Grid
                   page={p}
@@ -132,12 +142,9 @@ export function App() {
         <SettingsSheet
           conn={conn}
           profiles={config?.profiles.map((p) => ({ id: p.id, name: p.name })) ?? []}
-          activeProfileId={config?.activeProfileId}
-          onProfile={
-            config && !stale && auth.phase === 'ready'
-              ? (id) => switchProfile(config, id)
-              : undefined
-          }
+          activeProfileId={profile?.id}
+          // Local to this phone, so it works offline too (from the cached config).
+          onProfile={config ? (id) => go(id) : undefined}
           settings={settings}
           update={update}
           onClose={() => setShowSettings(false)}

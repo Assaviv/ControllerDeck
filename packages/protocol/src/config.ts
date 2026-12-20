@@ -93,14 +93,65 @@ export const Profile = z.strictObject({
   pages: z.array(Page).min(1).max(MAX_PAGES_PER_PROFILE),
 });
 
-/** True when `src` is a valid JS regular expression (rules are matched with the `i` flag). */
-function compiles(src: string): boolean {
+/** Is there a repeat (`*`, `+`, `{n,}`, `{n,m}` with m > 1) starting at `src[i]`? */
+function repeatAt(src: string, i: number): boolean {
+  const c = src[i];
+  if (c === '*' || c === '+') return true;
+  if (c !== '{') return false;
+  const m = /^\{(\d+)(,(\d*))?\}/.exec(src.slice(i));
+  if (!m) return false;
+  if (m[2] === undefined) return Number(m[1]) > 1;
+  return m[3] === '' || Number(m[3]) > 1;
+}
+
+/**
+ * Why a title pattern is refused, or undefined when it is fine. Besides not compiling, the
+ * obviously catastrophic shapes are refused: a repeated group that itself contains a repeat
+ * (`(a+)+`, `(x*)*`, `(.*)*`, `(?:ab+){2,}`) and back-references. They can take seconds or
+ * more on a long title, and the deck matches on every focus change (the deck also only
+ * matches a title's first 256 characters). Not a full ReDoS proof; it catches the classics.
+ */
+export function titleRegexProblem(src: string): string | undefined {
   try {
     new RegExp(src, 'i');
-    return true;
   } catch {
-    return false;
+    return 'The title pattern is not a valid regular expression';
   }
+  // One entry per open group: does it contain a repeat?
+  const groups: boolean[] = [];
+  let inClass = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\\') {
+      const n = src[i + 1] ?? '';
+      if (!inClass && (/[1-9]/.test(n) || n === 'k')) {
+        return 'Back-references (like \\1) are not allowed in a title pattern';
+      }
+      i++; // the escaped character is a literal (or a class like \d)
+      if (!inClass && groups.length && repeatAt(src, i + 1)) groups[groups.length - 1] = true;
+      continue;
+    }
+    if (inClass) {
+      if (c === ']') {
+        inClass = false;
+        if (groups.length && repeatAt(src, i + 1)) groups[groups.length - 1] = true;
+      }
+      continue;
+    }
+    if (c === '[') inClass = true;
+    else if (c === '(') groups.push(false);
+    else if (c === ')') {
+      const inner = groups.pop() ?? false;
+      const repeated = repeatAt(src, i + 1);
+      if (inner && repeated) {
+        return 'Nested repeats like (a+)+ can freeze the deck; simplify the title pattern';
+      }
+      if (groups.length && (inner || repeated)) groups[groups.length - 1] = true;
+    } else if (groups.length && c !== '?' && repeatAt(src, i + 1)) {
+      groups[groups.length - 1] = true;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -116,7 +167,10 @@ export const ContextRule = z.strictObject({
         .string()
         .min(1)
         .max(256)
-        .refine(compiles, { message: 'The title pattern is not a valid regular expression' })
+        .superRefine((src, ctx) => {
+          const problem = titleRegexProblem(src);
+          if (problem) ctx.addIssue({ code: 'custom', message: problem });
+        })
         .optional(),
     })
     .refine((m) => m.wmClass !== undefined || m.titleRegex !== undefined, {

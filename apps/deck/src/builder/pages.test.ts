@@ -3,15 +3,16 @@ import { Config as ConfigSchema, type Config } from '@controllerdeck/protocol';
 import {
   addPage,
   addProfile,
+  brokenPageLinks,
   deletePage,
   deleteProfile,
   duplicatePage,
   duplicateProfile,
   movePage,
-  renamePage,
   renameProfile,
   setActiveProfile,
 } from './pages';
+import { invalidTiles } from './validate';
 
 const cfg = (): Config => ({
   version: 1,
@@ -58,11 +59,6 @@ describe('pages', () => {
     expect(r.config.profiles[0]!.pages[2]!.id).toBe(r.pageId);
   });
 
-  it('renames, refusing empty names', () => {
-    expect(names(valid(renamePage(cfg(), 'p2', ' Media ')))).toEqual(['Main', 'Media']);
-    expect(renamePage(cfg(), 'p2', '  ')).toBeNull();
-  });
-
   it('moves pages and stops at the ends', () => {
     expect(names(valid(movePage(cfg(), 'p2', -1)))).toEqual(['More', 'Main']);
     expect(movePage(cfg(), 'p1', -1)).toBeNull();
@@ -101,14 +97,57 @@ describe('profiles', () => {
     expect(setActiveProfile(c, 'nope')).toBeNull();
   });
 
-  it('duplicates with fresh ids and points page links at the copies', () => {
-    const r = duplicateProfile(cfg(), 'dev')!;
+  it('duplicates with fresh ids and points page and profile links at the copies', () => {
+    const base = cfg();
+    const other = addProfile(base)!;
+    // A second button on Main: opens the Dev profile itself, and one opens the other profile.
+    const main = other.config.profiles[0]!.pages[0]!;
+    main.tiles.push(
+      {
+        id: 'self',
+        type: 'button',
+        pos: { x: 1, y: 0, w: 1, h: 1 },
+        props: {},
+        action: { connector: 'flow.page', params: { profileId: 'dev' } },
+      },
+      {
+        id: 'away',
+        type: 'button',
+        pos: { x: 0, y: 1, w: 1, h: 1 },
+        props: {},
+        action: { connector: 'flow.page', params: { profileId: other.profileId } },
+      },
+    );
+    const r = duplicateProfile(other.config, 'dev')!;
     const c = valid(r.config);
     const copy = c.profiles[1]!;
+    expect(copy.id).toBe(r.profileId);
     expect(copy.name).toBe('Dev copy');
-    const [main, more] = copy.pages;
-    expect(main!.id).not.toBe('p1');
-    expect(main!.tiles[0]!.action!.params).toEqual({ pageId: more!.id });
+    const [cMain, cMore] = copy.pages;
+    expect(cMain!.id).not.toBe('p1');
+    expect(cMain!.tiles.map((t) => t.action!.params)).toEqual([
+      { pageId: cMore!.id },
+      { profileId: r.profileId },
+      { profileId: other.profileId },
+    ]);
+  });
+
+  it('flags "Go to page" buttons whose page or profile was deleted', () => {
+    const c = valid(deletePage(cfg(), 'p2'));
+    expect(brokenPageLinks(c)).toEqual(
+      new Map([['go', expect.stringMatching(/page that was deleted/)]]),
+    );
+    expect(brokenPageLinks(cfg()).size).toBe(0);
+    // The editor's Save check reports it (before even looking the connector up).
+    expect(invalidTiles(c, () => undefined).get('go')).toMatch(/page that was deleted/);
+    const r = addProfile(cfg())!;
+    const toProfile = structuredClone(r.config);
+    toProfile.profiles[0]!.pages[0]!.tiles[0]!.action!.params = { profileId: r.profileId };
+    const gone = valid(deleteProfile(toProfile, r.profileId));
+    expect(brokenPageLinks(gone).get('go')).toMatch(/profile that was deleted/);
+    // A valid page wins over a dangling profile: nothing to fix.
+    toProfile.profiles[0]!.pages[0]!.tiles[0]!.action!.params = { pageId: 'p2', profileId: 'zz' };
+    expect(brokenPageLinks(toProfile).size).toBe(0);
   });
 
   it('deletes a profile, activating a neighbour, but never the last one', () => {

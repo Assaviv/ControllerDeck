@@ -9,10 +9,10 @@ import { GridEditor } from './GridEditor';
 import { PageSettingsSheet } from './PageSettingsSheet';
 import { PagesSheet } from './PagesSheet';
 import { RulesSheet } from './RulesSheet';
-import { activePages, navStore, useNav } from '../state/nav';
+import { activePages, navStore, shownPage, useNav, viewedProfile } from '../state/nav';
 import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
-import { addTile, currentPage, removeTile, replacePage, type Cell } from './layout';
+import { addTile, removeTile, replacePage, type Cell } from './layout';
 import { useLongPress } from './useLongPress';
 
 type SheetState =
@@ -32,9 +32,13 @@ function Editor() {
   const saveError = useConfig((s) => s.saveError);
   const connectors = useCatalog((s) => s.connectors);
   const byId = useCatalog((s) => s.byId);
+  const navProfileId = useNav((s) => s.profileId);
   const pageByProfile = useNav((s) => s.pageByProfile);
-  const page = currentPage(draft, draft ? pageByProfile[draft.activeProfileId] : undefined);
-  const pages = activePages(draft);
+  // The editor edits what this phone shows: its own profile and page.
+  const nav = { profileId: navProfileId, pageByProfile };
+  const profile = viewedProfile(draft, nav);
+  const page = shownPage(draft, nav);
+  const pages = activePages(draft, nav);
   const showPage = (profileId: string, pageId: string) =>
     navStore.getState().setPage(profileId, pageId);
   // Tiles whose action settings are invalid block Save (only known once the catalog is in).
@@ -43,7 +47,7 @@ function Editor() {
     [draft, connectors, byId],
   );
   const server = serverTileError(saveError);
-  if (!draft || !page) return null;
+  if (!draft || !page || !profile) return null;
   const marked = new Set(invalid.keys());
   if (server) marked.add(server.tileId);
   const selected = sheet?.kind === 'tile' ? page.tiles.find((t) => t.id === sheet.id) : undefined;
@@ -93,7 +97,7 @@ function Editor() {
           const next = pages[pages.indexOf(page) + d];
           if (next) {
             setSheet(null);
-            showPage(draft.activeProfileId, next.id);
+            showPage(profile.id, next.id);
           }
         }}
         notice={notice}
@@ -111,8 +115,10 @@ function Editor() {
         <PagesSheet
           draft={draft}
           onDraft={setDraft}
+          profileId={profile.id}
           currentPageId={page.id}
           onShowPage={showPage}
+          onShowProfile={(id) => navStore.getState().setProfile(id)}
           onPageSettings={() => setSheet({ kind: 'page' })}
           onRules={() => setSheet({ kind: 'rules' })}
           onClose={() => setSheet(null)}

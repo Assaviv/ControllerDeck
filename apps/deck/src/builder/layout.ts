@@ -175,12 +175,6 @@ export function clampSize(pos: TilePos, cols: number, rows: number) {
 
 // ---------- Config helpers ----------
 
-/** The page being shown/edited: `pageId` in the active profile, else its first page. */
-export function currentPage(config: Config | null, pageId?: string): Page | undefined {
-  const profile = config?.profiles.find((p) => p.id === config.activeProfileId);
-  return profile?.pages.find((p) => p.id === pageId) ?? profile?.pages[0];
-}
-
 /** Returns a new config with page `pageId` replaced by `next`. */
 export function replacePage(config: Config, pageId: string, next: Page): Config {
   return {

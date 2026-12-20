@@ -18,8 +18,9 @@ export interface ConfigState {
 
   edit(): void;
   /**
-   * Saves a small change made outside edit mode (reordering on the deck): shown at once,
-   * put to the PC, and rolled back if the PC refuses it. False when it can't be sent.
+   * Saves a small change made outside edit mode (reordering tiles on the deck): shown at
+   * once, put to the PC, and rolled back if the PC refuses it. False when it can't be sent.
+   * Never used for navigation: which profile / page a device shows is local (state/nav).
    */
   quickSave(next: Config): boolean;
   setDraft(next: Config): void;
@@ -119,8 +120,11 @@ export function createConfigStore(deps: ConfigDeps) {
             const wasQuick = beforeQuick !== null;
             beforeQuick = null;
             set({ savingRev: null });
-            if (wasQuick) set({ config: msg.current });
-            else {
+            if (wasQuick) {
+              // The PC's current config replaces the refused reorder: cache it like any live one.
+              deps.cache?.(msg.current);
+              set({ config: msg.current });
+            } else {
               live(msg.current);
               set({ changedElsewhere: true });
             }

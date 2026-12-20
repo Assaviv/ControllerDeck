@@ -11,6 +11,11 @@ export interface FocusState {
   popup: WindowInfo | null;
   receive(msg: ServerMessage): void;
   dismiss(): void;
+  /**
+   * The connection dropped: forget the context, so the first one after reconnecting counts
+   * as a fresh start (no popup, no auto-switch) rather than a focus change.
+   */
+  reset(): void;
 }
 
 /** A different window got focus (not just a title change in the same window). */
@@ -47,13 +52,27 @@ export function createFocusStore() {
       }
     },
     dismiss: () => set({ popup: null }),
+    reset: () => {
+      if (timer) clearTimeout(timer);
+      set({ ctx: null, popup: null });
+    },
   }));
 }
 
 export const focusStore = createFocusStore();
 
-export function initFocusSync(socket: { onMessage(fn: (m: ServerMessage) => void): () => void }) {
-  return socket.onMessage((m) => focusStore.getState().receive(m));
+export function initFocusSync(socket: {
+  onMessage(fn: (m: ServerMessage) => void): () => void;
+  onState(fn: (s: string) => void): () => void;
+}) {
+  const offMsg = socket.onMessage((m) => focusStore.getState().receive(m));
+  const offState = socket.onState((st) => {
+    if (st !== 'open') focusStore.getState().reset();
+  });
+  return () => {
+    offMsg();
+    offState();
+  };
 }
 
 export function useFocus<T>(sel: (s: FocusState) => T): T {

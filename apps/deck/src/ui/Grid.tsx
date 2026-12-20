@@ -1,4 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -195,7 +203,18 @@ export function Grid({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const suppressClick = useRef(false);
+  /** This grid started the current drag (the flag is module-wide: one drag at a time). */
+  const draggingHere = useRef(false);
   const reorder = !!onReorder && !disabled;
+
+  // Unmounting mid-drag (a profile or page change) never fires onDragEnd: without this the
+  // flag would stay set and block page swipes and auto-switch until the next drag.
+  useEffect(
+    () => () => {
+      if (draggingHere.current) dragging = false;
+    },
+    [],
+  );
 
   // Long-press to pick a tile up (a quick tap still presses it), like a phone home screen.
   const sensors = useSensors(
@@ -244,6 +263,7 @@ export function Grid({
 
   const end = (commit: boolean) => {
     dragging = false;
+    draggingHere.current = false;
     if (commit && preview) onReorder?.(preview);
     setActiveId(null);
     setOverId(null);
@@ -257,6 +277,7 @@ export function Grid({
       sensors={sensors}
       onDragStart={(e) => {
         dragging = true;
+        draggingHere.current = true;
         haptics.tap();
         setActiveId(String(e.active.id));
       }}

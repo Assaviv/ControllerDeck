@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Config } from './index.js';
+import { Config, titleRegexProblem } from './index.js';
 
 function config(tiles: unknown[], grid = { cols: 4, rows: 6 }) {
   return {
@@ -65,6 +65,36 @@ describe('Config', () => {
     expect(Config.safeParse(rule('Visual Studio Code$')).success).toBe(true);
     expect(Config.safeParse(rule('([unclosed')).success).toBe(false);
     expect(Config.safeParse(rule('x'.repeat(257))).success).toBe(false);
+    expect(Config.safeParse(rule('(a+)+$')).success).toBe(false);
+  });
+
+  it('refuses catastrophic title patterns: nested repeats and back-references', () => {
+    for (const bad of [
+      '(a+)+$',
+      '(x*)*',
+      '(x+)*',
+      '(.*)*',
+      '(?:ab+){2,}',
+      '((a)+)+',
+      '(\\d+)+',
+      '(a)\\1',
+    ]) {
+      expect(titleRegexProblem(bad), bad).toBeDefined();
+    }
+    for (const ok of [
+      '^GitHub',
+      '(a|b)+c',
+      '(ab)+',
+      'a+b*',
+      '(x?)+',
+      '[(+]+',
+      '\\(a+\\)+',
+      '(a{1})+',
+    ]) {
+      expect(titleRegexProblem(ok), ok).toBeUndefined();
+    }
+    expect(titleRegexProblem('(a+)+$')).toMatch(/Nested repeats/);
+    expect(titleRegexProblem('(a)\\1')).toMatch(/Back-references/);
   });
 
   it('rejects unknown fields', () => {

@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createStore } from 'zustand';
 import type { ClientMessage, Config, ContextRule, WindowInfo } from '@controllerdeck/protocol';
 import { createConfigStore } from './config';
 import { createFocusStore } from './focus';
-import type { NavState } from './nav';
+import { createNavStore } from './nav';
 import {
   appKeyOf,
   badRegex,
@@ -66,11 +65,37 @@ describe('ruleMatches', () => {
   });
 
   it('never matches with an invalid pattern or no fields', () => {
-    expect(badRegex('([')).toBe(true);
-    expect(badRegex('ok')).toBe(false);
-    expect(badRegex(undefined)).toBe(false);
+    expect(badRegex('([')).toMatch(/not a valid regular expression/);
+    expect(badRegex('ok')).toBeUndefined();
+    expect(badRegex(undefined)).toBeUndefined();
     expect(ruleMatches({ match: { titleRegex: '([' }, pageId: 'x' }, win())).toBe(false);
     expect(ruleMatches({ match: {}, pageId: 'x' }, win())).toBe(false);
+  });
+});
+
+describe('slow patterns', () => {
+  it('refuses (a+)+$ and never runs it', () => {
+    expect(badRegex('(a+)+$')).toMatch(/Nested repeats/);
+    const title = 'a'.repeat(1024) + '!';
+    const t0 = performance.now();
+    expect(ruleMatches({ match: { titleRegex: '(a+)+$' }, pageId: 'x' }, win({ title }))).toBe(
+      false,
+    );
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it('matches a 1024-character title quickly, on its first 256 characters', () => {
+    const title = 'a'.repeat(1024);
+    const t0 = performance.now();
+    // Quadratic-ish backtracking: fine on 256 characters, the cap keeps it that way.
+    expect(ruleMatches({ match: { titleRegex: '.*.*x' }, pageId: 'x' }, win({ title }))).toBe(
+      false,
+    );
+    expect(ruleMatches({ match: { titleRegex: '^a+$' }, pageId: 'x' }, win({ title }))).toBe(true);
+    expect(
+      ruleMatches({ match: { titleRegex: 'b$' }, pageId: 'x' }, win({ title: title + 'b' })),
+    ).toBe(false);
+    expect(performance.now() - t0).toBeLessThan(50);
   });
 });
 
@@ -98,21 +123,34 @@ describe('decideSwitch', () => {
     { match: { wmClass: 'firefox' }, pageId: 'h2' },
   ]);
 
+  const none = { profileId: null, pageByProfile: {} };
+
   it('targets the rule page and its profile when focus moves to a matching window', () => {
-    expect(decideSwitch(c, {}, firefox, win())).toEqual({ profileId: 'dev', pageId: 'd1' });
-    expect(decideSwitch(c, {}, win(), firefox)).toEqual({ profileId: 'home', pageId: 'h2' });
+    expect(decideSwitch(c, none, firefox, win())).toEqual({ profileId: 'dev', pageId: 'd1' });
+    expect(decideSwitch(c, none, win(), firefox)).toEqual({ profileId: 'home', pageId: 'h2' });
   });
 
   it('ignores title changes in the same window, no-match windows and the page already shown', () => {
-    expect(decideSwitch(c, {}, win(), win({ title: 'other.ts' }))).toBeNull();
-    expect(decideSwitch(c, {}, win(), win({ id: '9', wmClass: 'gimp', appId: null }))).toBeNull();
-    expect(decideSwitch(c, { home: 'h2' }, win(), firefox)).toBeNull();
-    expect(decideSwitch(c, {}, win(), null)).toBeNull();
+    expect(decideSwitch(c, none, win(), win({ title: 'other.ts' }))).toBeNull();
+    expect(decideSwitch(c, none, win(), win({ id: '9', wmClass: 'gimp', appId: null }))).toBeNull();
+    expect(
+      decideSwitch(c, { profileId: null, pageByProfile: { home: 'h2' } }, win(), firefox),
+    ).toBeNull();
+    expect(decideSwitch(c, none, win(), null)).toBeNull();
+  });
+
+  it("compares with this device's own profile, not the config default", () => {
+    // Showing Dev locally: Home's remembered page h2 is not on screen, so switch.
+    const onDev = { profileId: 'dev', pageByProfile: { home: 'h2' } };
+    expect(decideSwitch(c, onDev, win(), firefox)).toEqual({ profileId: 'home', pageId: 'h2' });
+    expect(
+      decideSwitch(c, { profileId: 'dev', pageByProfile: { dev: 'd1' } }, firefox, win()),
+    ).toBeNull();
   });
 });
 
 describe('createAutoSwitch', () => {
-  function setup(rules: ContextRule[], enabled = true) {
+  function setup(rules: ContextRule[], enabled = true, busy = () => false) {
     const sent: ClientMessage[] = [];
     const cfg = createConfigStore({
       send: (m) => {
@@ -122,16 +160,14 @@ describe('createAutoSwitch', () => {
     });
     cfg.getState().receive({ type: 'config', config: config(rules) });
     const focus = createFocusStore();
-    const nav = createStore<NavState>()((set, get) => ({
-      pageByProfile: {},
-      setPage: (p, g) => set({ pageByProfile: { ...get().pageByProfile, [p]: g } }),
-    }));
+    const nav = createNavStore();
     let t = 1000;
     const auto = createAutoSwitch({
       focus,
       config: cfg,
       nav,
       enabled: () => enabled,
+      busy,
       now: () => t,
     });
     const focusOn = (w: WindowInfo | null) =>
@@ -139,7 +175,7 @@ describe('createAutoSwitch', () => {
     return { sent, cfg, nav, auto, focusOn, tick: (ms: number) => (t += ms) };
   }
 
-  it('switches the page (and the profile through a save) when focus moves', () => {
+  it('switches the page and the profile locally when focus moves, never writing the config', () => {
     vi.useFakeTimers(); // the focus popup timer
     const s = setup([
       { match: { wmClass: 'firefox' }, pageId: 'h2' },
@@ -151,9 +187,33 @@ describe('createAutoSwitch', () => {
     expect(s.nav.getState().pageByProfile).toEqual({ home: 'h2' });
     expect(s.sent).toEqual([]);
     s.focusOn(win());
-    expect(s.nav.getState().pageByProfile.dev).toBe('d1');
-    expect(s.sent).toMatchObject([{ type: 'config.put', config: { activeProfileId: 'dev' } }]);
-    expect(s.cfg.getState().config?.activeProfileId).toBe('dev');
+    expect(s.nav.getState()).toMatchObject({ profileId: 'dev', pageByProfile: { dev: 'd1' } });
+    expect(s.sent).toEqual([]);
+    expect(s.cfg.getState().config?.activeProfileId).toBe('home');
+    vi.useRealTimers();
+  });
+
+  it('still switches while a tile reorder is being saved (no dependency on quickSave)', () => {
+    vi.useFakeTimers();
+    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }]);
+    s.focusOn(firefox);
+    expect(s.cfg.getState().quickSave({ ...s.cfg.getState().config! })).toBe(true);
+    s.focusOn(win());
+    expect(s.nav.getState().profileId).toBe('dev');
+    vi.useRealTimers();
+  });
+
+  it('waits while a finger is on the deck (swipe or tile drag)', () => {
+    vi.useFakeTimers();
+    let pressed = true;
+    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }], true, () => pressed);
+    s.focusOn(firefox);
+    s.focusOn(win());
+    expect(s.nav.getState().profileId).toBeNull();
+    pressed = false;
+    s.focusOn(firefox);
+    s.focusOn(win());
+    expect(s.nav.getState().profileId).toBe('dev');
     vi.useRealTimers();
   });
 

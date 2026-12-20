@@ -9,7 +9,10 @@ vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }
 const { initConfigSync } = await import('../state/config');
 const { initCatalogSync } = await import('../state/catalog');
 const { EditableDeck } = await import('./EditableDeck');
-const { currentPage } = await import('./layout');
+const { shownPage } = await import('../state/nav');
+// No local pick: the default profile's first page.
+const currentPage = (c: Parameters<typeof shownPage>[0]) =>
+  shownPage(c, { profileId: null, pageByProfile: {} });
 
 const config: Config = {
   version: 1,

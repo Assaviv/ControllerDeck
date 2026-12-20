@@ -165,3 +165,24 @@ describe('flow.page buttons', () => {
     cleanup();
   });
 });
+
+describe('long-press drag', () => {
+  it('clears the "tile dragging" flag when the grid unmounts mid-drag', async () => {
+    const { isTileDragging } = await import('./Grid');
+    act(() => deliver({ type: 'config', config }));
+    vi.useFakeTimers();
+    const page = config.profiles[0]!.pages[0]!;
+    const { unmount } = render(<Grid page={page} onReorder={() => {}} />);
+    fireEvent.mouseDown(screen.getByText('Go').closest('button')!, {
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    });
+    act(() => vi.advanceTimersByTime(500)); // past the 400ms long-press
+    expect(isTileDragging()).toBe(true);
+    // A profile / page switch replaces the grid before the finger lifts.
+    unmount();
+    expect(isTileDragging()).toBe(false);
+    vi.useRealTimers();
+  });
+});

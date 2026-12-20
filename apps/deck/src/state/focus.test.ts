@@ -55,3 +55,16 @@ describe('focus store', () => {
     vi.useRealTimers();
   });
 });
+
+describe('reset (disconnect)', () => {
+  it('forgets the context so the first one after reconnecting is not a focus change', () => {
+    vi.useFakeTimers();
+    const store = createFocusStore();
+    store.getState().receive(ctx(win()));
+    store.getState().reset();
+    expect(store.getState()).toMatchObject({ ctx: null, popup: null });
+    store.getState().receive(ctx(win({ id: '2', wmClass: 'firefox', appId: null })));
+    expect(store.getState().popup).toBeNull();
+    vi.useRealTimers();
+  });
+});

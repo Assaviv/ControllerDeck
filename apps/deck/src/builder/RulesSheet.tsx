@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { nanoid } from 'nanoid';
 import { ArrowDown, ArrowUp, Crosshair, Plus, Trash2 } from 'lucide-react';
 import { ContextRule, type Config, type WindowInfo } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
@@ -12,8 +14,8 @@ const labelCls = 'text-xs font-medium tracking-wide text-slate-400 uppercase';
 /** Why a rule can't be saved, in words, or undefined when it is fine. */
 function problem(rule: ContextRule): string | undefined {
   if (!rule.match.wmClass && !rule.match.titleRegex) return 'Needs an app or a title pattern.';
-  if (badRegex(rule.match.titleRegex))
-    return 'The title pattern is not a valid regular expression.';
+  const regex = badRegex(rule.match.titleRegex);
+  if (regex) return `${regex}.`;
   const parsed = ContextRule.safeParse(rule);
   return parsed.success ? undefined : parsed.error.issues[0]?.message;
 }
@@ -27,12 +29,16 @@ function RuleCard(props: {
   /** This rule is the one the focused window matches now. */
   active: boolean;
   onChange: (next: Config | null) => void;
+  onMove: (delta: -1 | 1) => void;
+  onDelete: () => void;
+  /** Stable id for this rule's form fields (survives reordering). */
+  uid: string;
 }) {
   const { rule, index: i, draft } = props;
   const set = (r: ContextRule) => props.onChange(updateRule(draft, i, r));
   const err = problem(rule);
-  const regexBad = badRegex(rule.match.titleRegex);
-  const id = `rule-${i}`;
+  const regexBad = !!badRegex(rule.match.titleRegex);
+  const id = `rule-${props.uid}`;
   return (
     <li
       className={`rounded-2xl bg-slate-800/50 p-3 ring-1 ${props.active ? 'ring-emerald-500/70' : 'ring-slate-700/60'}`}
@@ -113,7 +119,7 @@ function RuleCard(props: {
             aria-label={`Move rule ${i + 1} up`}
             className={iconBtn}
             disabled={i === 0}
-            onClick={() => props.onChange(moveRule(draft, i, -1))}
+            onClick={() => props.onMove(-1)}
           >
             <ArrowUp className="h-5 w-5" />
           </button>
@@ -121,14 +127,14 @@ function RuleCard(props: {
             aria-label={`Move rule ${i + 1} down`}
             className={iconBtn}
             disabled={i === props.count - 1}
-            onClick={() => props.onChange(moveRule(draft, i, 1))}
+            onClick={() => props.onMove(1)}
           >
             <ArrowDown className="h-5 w-5" />
           </button>
           <button
             aria-label={`Delete rule ${i + 1}`}
             className={`${iconBtn} text-rose-300`}
-            onClick={() => props.onChange(deleteRule(draft, i))}
+            onClick={props.onDelete}
           >
             <Trash2 className="h-5 w-5" />
           </button>
@@ -147,7 +153,8 @@ function RuleCard(props: {
 
 /**
  * Edit mode: context rules ("when VS Code is focused, show page Dev"). First match wins, so
- * the order matters. Changes go to the draft; Save in the edit bar writes them.
+ * the order matters. Changes go to the draft; Save in the edit bar writes them, which the
+ * pinned footer says next to its Done button (Done just returns to the editor).
  */
 export function RulesSheet(props: {
   draft: Config;
@@ -161,9 +168,40 @@ export function RulesSheet(props: {
   const win = ctx?.window ?? null;
   const apply = (next: Config | null) => next && props.onDraft(next);
   const live = matchRule(draft.contextRules, win);
+  const rules = draft.contextRules;
+
+  // Rules have no id in the config. Client-side keys follow them through add / move /
+  // delete, so React keeps each card (and the focused field) with its rule. Anything else
+  // that changes the count (a deleted page dropping its rules) just starts fresh keys.
+  const [keys, setKeys] = useState(() => rules.map(() => nanoid()));
+  if (keys.length !== rules.length) setKeys(rules.map(() => nanoid()));
+  const withKeys = (next: Config | null, update: (k: string[]) => string[]) => {
+    if (!next) return;
+    setKeys((k) => update([...k]));
+    apply(next);
+  };
 
   return (
-    <Sheet title="Auto-switch rules" onClose={props.onClose} wide>
+    <Sheet
+      title="Auto-switch rules"
+      onClose={props.onClose}
+      wide
+      footer={
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-slate-400">
+            Changes are kept in this edit. Tap{' '}
+            <span className="font-medium text-slate-200">Save</span> in the edit bar to store them
+            on the PC.
+          </p>
+          <button
+            className="shrink-0 rounded-xl bg-sky-600 px-6 py-3 font-medium"
+            onClick={props.onClose}
+          >
+            Done
+          </button>
+        </div>
+      }
+    >
       <p className="mb-3 text-sm text-slate-400">
         When the PC focuses a matching window, the deck shows the page. The first matching rule
         wins. Turn it off for this device in Settings.
@@ -178,21 +216,28 @@ export function RulesSheet(props: {
               ? `${shortAppName(win)} (${appKeyOf(win) || 'no app id'})`
               : 'no window'}
       </p>
-      {draft.contextRules.length === 0 ? (
+      {rules.length === 0 ? (
         <p className="rounded-xl bg-slate-800/50 p-4 text-center text-slate-400">No rules yet.</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {draft.contextRules.map((rule, i) => (
+          {rules.map((rule, i) => (
             <RuleCard
-              // Rules have no id; the index is their identity (and their priority).
-              key={i}
+              key={keys[i] ?? i}
+              uid={keys[i] ?? String(i)}
               rule={rule}
               index={i}
-              count={draft.contextRules.length}
+              count={rules.length}
               draft={draft}
               window={win}
               active={rule === live}
               onChange={apply}
+              onMove={(d) =>
+                withKeys(moveRule(draft, i, d), (k) => {
+                  [k[i], k[i + d]] = [k[i + d]!, k[i]!];
+                  return k;
+                })
+              }
+              onDelete={() => withKeys(deleteRule(draft, i), (k) => k.filter((_, j) => j !== i))}
             />
           ))}
         </ul>
@@ -202,11 +247,12 @@ export function RulesSheet(props: {
         onClick={() => {
           const app = win ? appKeyOf(win) : '';
           // Prefilled from the focused window, so "focus the app, add a rule" is one tap.
-          apply(
+          withKeys(
             addRule(draft, {
               match: app ? { wmClass: app } : {},
               pageId: props.currentPageId,
             }),
+            (k) => [...k, nanoid()],
           );
         }}
       >

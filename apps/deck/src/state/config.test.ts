@@ -111,7 +111,10 @@ describe('deck config store', () => {
   });
 
   it('grid edit flow: edit → move a tile → discard restores the saved layout', async () => {
-    const { moveTile, currentPage, replacePage } = await import('../builder/layout');
+    const { moveTile, replacePage } = await import('../builder/layout');
+    const { shownPage } = await import('./nav');
+    const currentPage = (c: Parameters<typeof shownPage>[0]) =>
+      shownPage(c, { profileId: null, pageByProfile: {} });
     const { s, send } = setup();
     s().receive({ type: 'config', config: base(1) });
     s().edit();
@@ -179,12 +182,13 @@ describe('quickSave (reorder on the deck)', () => {
     expect(s().quickSave(base(1, 'Again'))).toBe(false);
   });
 
-  it('on a conflict shows the PC version without the "changed elsewhere" banner', () => {
-    const { s } = setup();
+  it('on a conflict shows (and caches) the PC version without the "changed elsewhere" banner', () => {
+    const { s, cache } = setup();
     s().receive({ type: 'config', config: base(1) });
     s().quickSave(base(1, 'Moved'));
     s().receive({ type: 'config.conflict', current: base(5, 'Theirs') });
     expect(s().config?.rev).toBe(5);
+    expect(cache).toHaveBeenLastCalledWith(base(5, 'Theirs'));
     expect(s().changedElsewhere).toBe(false);
   });
 });

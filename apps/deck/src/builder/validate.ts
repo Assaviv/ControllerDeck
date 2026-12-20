@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CatalogEntry, Config } from '@controllerdeck/protocol';
 import { comboError } from './keys';
+import { brokenPageLinks } from './pages';
 
 // Client-side checks of a tile action against its connector's JSON Schema (from the
 // catalog), for instant inline errors. zod 4 builds the validator from the schema, so the
@@ -144,13 +145,22 @@ export function validateParams(
   return errors;
 }
 
-/** The first problem of each tile in the draft that has an action, by tile id. */
+/**
+ * The first problem of each tile in the draft that has an action, by tile id. Includes
+ * "Go to page" buttons whose page / profile was deleted.
+ */
 export function invalidTiles(config: Config | null, lookup: Lookup): Map<string, string> {
   const out = new Map<string, string>();
+  const broken = config ? brokenPageLinks(config) : new Map<string, string>();
   for (const profile of config?.profiles ?? []) {
     for (const page of profile.pages) {
       for (const tile of page.tiles) {
         if (!tile.action) continue;
+        const link = broken.get(tile.id);
+        if (link) {
+          out.set(tile.id, link);
+          continue;
+        }
         const entry = lookup(tile.action.connector);
         if (!entry) {
           out.set(tile.id, 'This action is not available on the PC');
