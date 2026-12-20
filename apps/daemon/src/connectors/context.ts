@@ -36,5 +36,8 @@ export function createContext(deps: ContextDeps): ConnectorContext {
       (async () => {
         throw new Error('prompt_unavailable');
       }),
+    runStep: async () => {
+      throw new Error('steps_unavailable');
+    },
   };
 }

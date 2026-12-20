@@ -10,6 +10,7 @@ import {
   type OptionItem as OptionItemT,
 } from '@controllerdeck/protocol';
 import {
+  ConnectorError,
   isConnector,
   type Connector,
   type ConnectorContext,
@@ -81,13 +82,39 @@ export class ConnectorRegistry {
     return [...this.byId.values()];
   }
 
-  /** Looks the connector up and parses its params. */
-  parse(connector: string, params: unknown): ParseResult {
+  /**
+   * Looks the connector up and parses its params, then runs its `validate` hook (nested
+   * steps are validated recursively, `depth` levels down).
+   */
+  parse(connector: string, params: unknown, depth = 0): ParseResult {
     const c = this.byId.get(connector);
     if (!c) return { ok: false, error: 'unknown_connector' };
     const r = c.params.safeParse(params);
     if (!r.success) return { ok: false, error: formatIssue(r.error) };
+    if (c.validate) {
+      const error = c.validate(r.data, {
+        depth,
+        validate: (id, p) => {
+          const nested = this.parse(id, p, depth + 1);
+          return nested.ok ? { ok: true } : { ok: false, error: nested.error };
+        },
+      });
+      if (error !== undefined) return { ok: false, error: clip(error) };
+    }
     return { ok: true, connector: c, params: r.data };
+  }
+
+  /** Returns `ctx` with `runStep` bound to this registry, for connectors that run others. */
+  withSteps(ctx: ConnectorContext): ConnectorContext {
+    const bound: ConnectorContext = {
+      ...ctx,
+      runStep: async (id, params) => {
+        const r = this.parse(id, params);
+        if (!r.ok) throw new ConnectorError(r.error);
+        await r.connector.run(r.params, bound);
+      },
+    };
+    return bound;
   }
 
   /** `ActionValidator` for the config store: `validator = registry.validateAction`. */

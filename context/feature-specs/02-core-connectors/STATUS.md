@@ -9,7 +9,7 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | ⬜ Not started | |
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | ⬜ Not started | |
-| 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ⬜ Not started | |
+| 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | 🟨 Code + tests done (branch `feat/core-connectors-06`); waiting for the manual test from the phone (needs 03's terminal connector + real ydotoold) | |
 | 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | ⬜ Not started | |
 
 02–07 each add separate files under `apps/daemon/src/connectors/`, so they can run in parallel after 01.
@@ -31,6 +31,12 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 
 - **Keys (02):** `connectors/keys/keymap.ts` (friendly names → Linux event codes, case-insensitive, US layout; `parseCombo`, `comboArgs`, `keyCode`) and `connectors/keys/ydotool.ts`, the shared helper for keys, clipboard and the 05/05 trackpad: `sendCombo(ctx, 'Ctrl+Shift+T' | codes[])`, `typeText(ctx, text)` (stdin via `ydotool type --file -`), `runYdotool(ctx, args, {input?, timeoutMs?})` for anything else (mouse). Each checks the socket first (`$YDOTOOL_SOCKET`, else `$XDG_RUNTIME_DIR/.ydotool_socket`) and throws `ConnectorError('ydotoold not running')` if it isn't a socket; a missing binary becomes `ydotool not installed`. `YDOTOOL_SOCKET` is always passed in `env`. Combos: 1–6 keys joined by `+`, no repeats, pressed in order and released in reverse.
 - **Install (02):** `scripts/install.sh` (idempotent; asks for sudo only for dnf, udev, `usermod`, `modprobe`) + `scripts/systemd/ydotoold.service` (user unit, `--socket-path=%t/.ydotool_socket --socket-perm=0600`). If the user was just added to `input`, the unit is enabled but not started until the next login.
+
+- **Sequence (06):** `flow.sequence` = `{steps: Array<{connector, params?} | {delayMs: 0–10000}> (1–20), stopOnError = true}`; steps field has `x-widget: 'sequence'` and its JSON Schema is `items.anyOf[action, delay]`. Step numbers are 1-based and count delays.
+  - **Nested validation** uses a new optional connector hook, `validate(params, scope) => string | undefined`, run by `registry.parse()` after the zod schema. `scope.validate(connector, params)` validates a nested action one level deeper (`scope.depth`, 0 = the tile's own action). So `invoke` and `registry.validateAction` (config store) both reject a bad nested step before anything runs. A sequence at depth ≥ 2 is rejected (`sequences can be nested only 2 deep`). Errors: `step 3: invalid_params: combo: …`, `step 1: step 2: …` when nested.
+  - **Running steps:** `ctx.runStep(connector, params)` is on `ConnectorContext`; `registry.withSteps(ctx)` binds it (the invoker always does). It re-parses the step through the registry and runs it with the same ctx (so 02/04's `promptOnPhone` reaches the same phone). `createContext()` alone gives a `runStep` that throws `steps_unavailable`.
+  - **Errors:** `step 3: ydotoold not running`; a non-`ConnectorError` step error is logged and shown as `step N: failed`. With `stopOnError:false` all steps run and the failures are joined with `; ` (max 200 chars).
+  - **Busy lock** is in the invoker, not the connector: a connector with `singleFlight: true` runs once at a time per key; a second press gets `ok:false, error:'busy'` (the deck can do a short vibration). The key is `action:<connector>:<JSON params>` for now, since tile invokes aren't resolved yet. **03/01: key it by `tile:<tileId>` when tile invokes land** (marked `shortcut:` in `invoke.ts`). Nested sequences run through `runStep` and don't touch the lock.
 
 ## Adding a connector (for 02–07)
 1. Create `apps/daemon/src/connectors/<area>-<action>.connector.ts` (or `<area>/<action>.connector.ts`).

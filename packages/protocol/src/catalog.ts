@@ -8,7 +8,7 @@ const reqId = z.string().min(1).max(64);
  * UI hints a plain JSON Schema can't express. Set on a zod field with `.meta({ widget })`;
  * the catalog's JSON Schema carries it as `"x-widget"`.
  */
-export const Widget = z.enum(['app-picker', 'script-picker', 'key-combo', 'folder']);
+export const Widget = z.enum(['app-picker', 'script-picker', 'key-combo', 'folder', 'sequence']);
 
 /** Short, safe identifier: `[a-z][a-z0-9.-]*`, used for icons and categories. */
 const token = z
