@@ -1,5 +1,6 @@
 import { buildServer } from './server.js';
 import { configDir, ensureConfigDir } from './paths.js';
+import { AdbWatcher } from './adb/watcher.js';
 
 // The host is deliberately not configurable: the daemon must never listen on the LAN.
 const HOST = '127.0.0.1';
@@ -22,8 +23,11 @@ async function main() {
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
   });
 
+  const adb = new AdbWatcher({ port, log: app.log.child({ module: 'adb' }) });
+
   const shutdown = async (signal: string) => {
     app.log.info({ signal }, 'shutting down');
+    await adb.stop();
     await app.close();
     process.exit(0);
   };
@@ -31,6 +35,7 @@ async function main() {
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
   await app.listen({ host: HOST, port });
+  adb.start();
 }
 
 main().catch((err) => {
