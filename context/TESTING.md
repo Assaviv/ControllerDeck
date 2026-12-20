@@ -1,6 +1,6 @@
 # ControllerDeck — manual test guide
 
-One guide for everything that is built so far on the `integration` branch (features 01, 02, 03/01–03, 04/01–03).
+One guide for everything that is built so far (features 01, 02, 03/01–05, 04/01–03, plus the colourful deck).
 Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
 
 Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch `main`).
@@ -228,10 +228,34 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [ ] Phone: long-press the empty deck background (600ms) or Settings → **Edit layout** → edit mode. PC browser: the **Edit** button in the header.
 - [ ] Drag a tile to an empty cell (touch: hold ~200ms then drag) → it snaps to the grid. Dropping on an occupied cell is refused (the tile shakes, error vibration).
 - [ ] Resize from the bottom-right handle → green outline = fits, red = refused.
-- [ ] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → menu with Delete.
-- [ ] Tap an empty "+" cell → add a Button tile (it has no action yet; the action picker is 03/05).
+- [ ] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → the tile inspector (03/04) opens; **Delete** is at its bottom.
+- [ ] Tap an empty "+" cell → add a Button tile (no action yet, greyed out on the deck until you pick one in the inspector).
 - [ ] Page settings: change columns/rows; shrinking below existing tiles is refused and lists them.
 - [ ] **Discard** restores the layout; **Save** writes it (the other client updates). Tiles don't fire while editing.
+
+### Colourful deck (no setup needed)
+- [ ] Open the deck: every button has its own vivid colour from what it does (no config change): Web/search blue (GitHub search graphite, YouTube red, Stack Overflow orange), keys violet, apps green, terminal teal, Claude Code coral, VS Code blue, media pink, volume/mic cyan, lock rose, screenshot purple, brightness amber, clipboard lime, scripts gold (dark text), windows indigo, sequences rainbow. Tiles without an action stay grey and dim.
+- [ ] Tap a button: it shrinks and brightens while pressed. On success a white ring pulses around it; on failure a red ring and a short shake; while a slow action runs it gently "breathes". In every case it keeps its colour.
+- [ ] Portrait and landscape both look right (colours, glow, labels readable on yellow/lime).
+
+### 03/04–05 Build a tile in the UI (tile inspector + action picker)
+Start: phone in the deck, paired. Long-press empty background (or Settings → **Edit layout**; PC browser: **Edit**).
+
+1. **Inspector basics** — tap any tile → the "Edit button" sheet slides up (PC browser ≥1024px wide: a panel on the right, the grid stays usable).
+   - [ ] Change **Label** → the preview at the top and the tile behind update while you type.
+   - [ ] **Icon** → Choose an icon → search `terminal`, `search`, `play` (each is found) → tap one. **Emoji** tab → tap 🚀. "No icon" clears it.
+   - [ ] **Colour** → tap pink: the tile turns pink. **Automatic (by action)** brings the action colour back. "Other" opens a colour picker.
+   - [ ] **Size** → Bigger width/height: grows unless another tile or the grid edge is in the way (then the + is disabled and "Another button is in the way" shows).
+   - [ ] **Done** closes the sheet; **Save** in the bottom bar stores everything; **Discard** undoes all of it.
+2. **Key combo** — "+" on an empty cell → Button → tap the new tile → **Choose an action** → **Keys** → **Key combo** → tap **Ctrl** and **Shift** → Key: **T** → the preview shows `Ctrl+Shift+T` → **Test on the PC** (with a browser focused on the PC a tab reopens; the button says "It worked!" or shows the error) → **Done** → **Save** → back in the deck, tap the tile.
+   - [ ] PC browser only: **Record from my keyboard** → press e.g. Alt+Left → the combo is filled in. (Chrome keeps a few shortcuts like Ctrl+T/Ctrl+W for itself; pick those with the chips.)
+3. **App picker** — Choose an action → **Apps** → **Launch app** → the list of installed apps loads (search box when long; apps show a letter badge, see notes) → tap Firefox → Test → Save.
+4. **Folder** — **Terminal** → **New terminal** → **Browse** → you start in `~`; tap folders to go in, ↑ to go up → **Use this folder** → the field shows `~/…` → Test opens a terminal there. Typing a folder that does not exist and saving → "Not saved: … Folder does not exist", the tile gets a red outline and the inspector shows "The PC refused this button".
+5. **Validation** — **Web** → **Open URL** → the URL field says "Required" and **Save** is disabled (the bar explains which button needs fixing). Type `abc` → "Enter a full web address…". Type `https://example.com` → errors gone, Save enabled.
+6. **Script picker** — **Scripts** → **Run script** → lists the files in `~/.config/controllerdeck/scripts` (with none: "No scripts found in ~/.config/controllerdeck/scripts…").
+7. **Sequence of 3 steps** — **Flow** → **Sequence** ("Add at least one step") → **Add action** → Keys → Key combo → Ctrl + L → **Add wait** → 250 ms → **Add action** → Keys → **Type text** → `hello` → move step 3 up with ↑ → Test (focus a browser on the PC first: it selects the address bar and types hello) → Save. Tap the tile on the deck: same result.
+8. **Every connector** — open each category once and check every action shows a sensible form (Media → Media control lists running players; Windows → Focus app lists open windows; System → Volume "Step" accepts 1–20 only).
+- [ ] After Save, the other client (PC browser / phone) shows the new tile within a second.
 
 ### 04/01–02 GNOME extension + active-window context
 - [ ] `gnome-extensions info controllerdeck@local` → `State: ACTIVE`.

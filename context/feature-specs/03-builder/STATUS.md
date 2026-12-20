@@ -5,10 +5,10 @@ The editing screens that make the deck programmable. They work on the phone (lon
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Config store](01-config-store.md) | Protocol + Daemon | 01-skeleton | ✅ Done | `integration` |
-| 02 | [Config sync](02-config-sync.md) | Protocol + Daemon + Deck | 01 | 🟨 Implemented, tests green; phone check pending | `integration` |
-| 03 | [Grid editor](03-grid-editor.md) | Deck | 02 | 🟨 Implemented, tests green; touch/mouse check on phone + PC pending | `integration` |
-| 04 | [Tile inspector](04-tile-inspector.md) | Deck | 03 | ⬜ Not started | |
-| 05 | [Action picker + schema forms](05-action-picker-schema-forms.md) | Deck | 04, 02-core-connectors/01 | ⬜ Not started | |
+| 02 | [Config sync](02-config-sync.md) | Protocol + Daemon + Deck | 01 | ✅ Done (live sync confirmed on the phone) | `main` |
+| 03 | [Grid editor](03-grid-editor.md) | Deck | 02 | ✅ Done (confirmed on the phone) | `main` |
+| 04 | [Tile inspector](04-tile-inspector.md) | Deck | 03 | 🟨 Implemented, tests green; phone/PC check pending | `feat/builder-04-05` |
+| 05 | [Action picker + schema forms](05-action-picker-schema-forms.md) | Deck + Daemon | 04, 02-core-connectors/01 | 🟨 Implemented, tests green; phone/PC check pending | `feat/builder-04-05` |
 | 06 | [Profiles, pages, starter profile](06-profiles-pages-starter.md) | Deck + Daemon | 03 | ⬜ Not started | |
 | 07 | [PC layout + devices + import/export](07-pc-layout-and-devices.md) | Deck + Daemon | 04 | ⬜ Not started | |
 
@@ -19,7 +19,8 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 ## Key decisions
 - **The config lives on the PC** (`~/.config/controllerdeck/config.json`). Clients hold a copy and send whole-config `put`s with an optimistic `rev`. It is a single-user tool, so there is no merge logic.
 - **The same React app runs in two modes**: deck (play) and edit. The layout adapts to the screen: phone = bottom sheets, PC = side panels.
-- **Forms are generated from JSON Schema** (catalog), plus a small set of custom widgets (`app-picker`, `script-picker`, `key-combo`, `folder`, `sequence`).
+- **Forms are generated from JSON Schema** (catalog), plus a small set of custom widgets (`app-picker`, `script-picker`, `key-combo`, `folder`, `sequence`). Client validation uses zod 4's `z.fromJSONSchema` on the same schema (no Ajv).
+- **Tile colours are automatic** (`apps/deck/src/ui/colors.ts`): from the connector (and a few params), unless the tile has its own `color`. Feedback flashes keep the colour.
 - **Tiles reference actions by value** (`{connector, params}`), and the phone invokes by `tileId`. The daemon resolves the action from its own config, so the phone can't run anything it didn't save through validation.
 - Every `config.put` is validated with zod, and each tile action against its connector's schema, before it is saved.
 

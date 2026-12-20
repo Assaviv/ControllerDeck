@@ -4,16 +4,26 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 
 | # | Feature | Milestone goal | Depends on | Status |
 |---|---|---|---|---|
-| 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | 🟨 Code and tests done; on-phone checks pending |
+| 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | ✅ Done (USB, pairing, full-screen, vibration, keep-awake confirmed on the phone) |
 | 02 | [Core connectors](feature-specs/02-core-connectors/STATUS.md) | Keys, apps, terminal, Claude Code, search, media, sequence | 01 | 🟨 All 7 sub-features built and merged; manual desktop/phone checks pending |
-| 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 merged (config store, sync, grid editor); 04–07 not started |
-| 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors); 04 context rules not started |
+| 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 done; 04 tile inspector + 05 action picker/forms built on `feat/builder-04-05` (tests green, phone check pending); 06–07 not started |
+| 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules not started |
 | 05 | [Add-ons](feature-specs/05-addons/STATUS.md) | Status tiles, Claude Code hooks, sliders, trackpad, keyboard, folders | 03 | ⬜ Not started |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
 ## Integration
 Everything built so far is merged on the local **`integration`** branch (worktree `../ControllerDeck-integration`; not merged into `main`, not pushed): 01 skeleton, 02/01–07, 03/01–03, 04/01–03, plus follow-ups (sequence busy lock by tile id, result output sheet + per-connector invoke timeouts on the deck, systemd unit bound to the GNOME session, lowercase-kebab connector ids in the docs). Manual test guide: [TESTING.md](TESTING.md).
+
+## Confirmed on the real phone (by the user)
+- USB connection over `adb reverse` and pairing.
+- Phone app: full-screen, vibration, screen stays awake.
+- Buttons fill the screen (auto-fit play grid), in both portrait and landscape.
+- Config live sync between the PC and the phone.
+- The grid editor (03/03).
+- Window tracking: the focused-app line, fed by the GNOME extension (04/01–02).
+
+Not yet confirmed: the tile inspector and action picker (03/04–05) and the colourful deck, all on `feat/builder-04-05` — see [TESTING.md](TESTING.md) "Colourful deck" and "03/04–05 Build a tile in the UI".
 
 ## Fixed decisions
 - **Android only.** The phone connects over a USB cable through `adb reverse`, and the daemon binds to `127.0.0.1:7420` only.
