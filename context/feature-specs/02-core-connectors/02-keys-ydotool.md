@@ -23,5 +23,5 @@ Send key combos and type text into the focused window on Wayland. This covers Ba
 ## Check When Done
 - [ ] An `Alt+Left` tile navigates back in Firefox/Chrome. A `Ctrl+Shift+T` tile reopens a tab.
 - [ ] `keys.type` with "hello world" types it into gedit.
-- [ ] An invalid combo (`Ctrl+Banana`) is rejected by validation.
+- [x] An invalid combo (`Ctrl+Banana`) is rejected by validation.
 - [ ] Running the install script a second time is harmless.
