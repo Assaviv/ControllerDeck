@@ -19,10 +19,10 @@
             { "id": "terminal", "type": "button", "pos": { "x": 2, "y": 0, "w": 1, "h": 1 }, "label": "Terminal", "icon": "terminal",
               "props": {}, "action": { "connector": "terminal.new", "params": {} } },
             { "id": "claude", "type": "button", "pos": { "x": 3, "y": 0, "w": 1, "h": 1 }, "label": "Claude", "icon": "bot",
-              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/ControllerDeck" } } },
+              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/Controller/ControllerDeck" } } },
 
             { "id": "vscode", "type": "button", "pos": { "x": 0, "y": 1, "w": 1, "h": 1 }, "label": "VS Code", "icon": "code",
-              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/ControllerDeck" } } },
+              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/Controller/ControllerDeck" } } },
             { "id": "search", "type": "button", "pos": { "x": 1, "y": 1, "w": 1, "h": 1 }, "label": "Search", "icon": "search",
               "props": {}, "action": { "connector": "web.search", "params": { "engine": "google" } } },
             { "id": "github", "type": "button", "pos": { "x": 2, "y": 1, "w": 1, "h": 1 }, "label": "GitHub", "icon": "globe",
@@ -59,7 +59,7 @@
 
             { "id": "devserver", "type": "button", "pos": { "x": 0, "y": 5, "w": 2, "h": 1 }, "label": "Terminal → pnpm -v", "icon": "list-ordered",
               "props": {}, "action": { "connector": "flow.sequence", "params": { "steps": [
-                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/Controller/ControllerDeck" } },
                 { "delayMs": 1000 },
                 { "connector": "keys.type", "params": { "text": "corepack pnpm -v" } },
                 { "connector": "keys.combo", "params": { "combo": "Enter" } }

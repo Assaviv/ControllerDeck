@@ -20,7 +20,7 @@ beforeAll(async () => {
   tmp = await mkdtemp(join(tmpdir(), 'cd-example-'));
   // Folder fields must exist under $HOME: give the test a fake home with the same layout.
   process.env.HOME = join(tmp, 'home');
-  await mkdir(join(tmp, 'home/Repositories/ControllerDeck'), { recursive: true });
+  await mkdir(join(tmp, 'home/Repositories/Controller/ControllerDeck'), { recursive: true });
 });
 
 afterAll(async () => {

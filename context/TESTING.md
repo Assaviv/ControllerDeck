@@ -3,7 +3,7 @@
 One guide for everything that is built so far on the `integration` branch (features 01, 02, 03/01–03, 04/01–03).
 Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
 
-Work in the integration checkout: `cd ~/Repositories/ControllerDeck-integration` (or check out the `integration` branch).
+Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch `main`).
 
 ---
 
@@ -51,7 +51,7 @@ As a service instead (optional):
 
 ```bash
 cp scripts/systemd/controllerdeck.service ~/.config/systemd/user/
-# edit ExecStart if the repo isn't at ~/Repositories/ControllerDeck (the unit points at the main checkout)
+# edit ExecStart if the repo isn't at ~/Repositories/Controller/ControllerDeck (the unit points at the main checkout)
 systemctl --user daemon-reload && systemctl --user enable --now controllerdeck
 journalctl --user -u controllerdeck -f
 ```
@@ -78,7 +78,7 @@ chmod +x ~/.config/controllerdeck/scripts/hello.sh
 
 Then paste this into `~/.config/controllerdeck/config.json` (back up yours first: `cp ~/.config/controllerdeck/config.json{,.bak}`). The daemon watches the file: a running phone updates within about a second. An invalid hand edit is ignored with a warning in the daemon log; an invalid file at startup is moved aside to `config.invalid-<time>.json` and the default config is used.
 
-The folder fields (`~/Repositories/ControllerDeck`, `~/Repositories`) must exist under your home. "Focus Code" uses VS Code's desktop id `com.microsoft.VSCode.desktop`.
+The folder fields (`~/Repositories/Controller/ControllerDeck`, `~/Repositories`) must exist under your home. "Focus Code" uses VS Code's desktop id `com.microsoft.VSCode.desktop`.
 This exact JSON is checked by `apps/daemon/src/config/example-config.test.ts` against the real schema and connector registry (a copy is in `context/examples/config.json`).
 
 <!-- example-config -->
@@ -104,10 +104,10 @@ This exact JSON is checked by `apps/daemon/src/config/example-config.test.ts` ag
             { "id": "terminal", "type": "button", "pos": { "x": 2, "y": 0, "w": 1, "h": 1 }, "label": "Terminal", "icon": "terminal",
               "props": {}, "action": { "connector": "terminal.new", "params": {} } },
             { "id": "claude", "type": "button", "pos": { "x": 3, "y": 0, "w": 1, "h": 1 }, "label": "Claude", "icon": "bot",
-              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/ControllerDeck" } } },
+              "props": {}, "action": { "connector": "claude.open", "params": { "project": "~/Repositories/Controller/ControllerDeck" } } },
 
             { "id": "vscode", "type": "button", "pos": { "x": 0, "y": 1, "w": 1, "h": 1 }, "label": "VS Code", "icon": "code",
-              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/ControllerDeck" } } },
+              "props": {}, "action": { "connector": "dev.open-in-vscode", "params": { "folder": "~/Repositories/Controller/ControllerDeck" } } },
             { "id": "search", "type": "button", "pos": { "x": 1, "y": 1, "w": 1, "h": 1 }, "label": "Search", "icon": "search",
               "props": {}, "action": { "connector": "web.search", "params": { "engine": "google" } } },
             { "id": "github", "type": "button", "pos": { "x": 2, "y": 1, "w": 1, "h": 1 }, "label": "GitHub", "icon": "globe",
@@ -144,7 +144,7 @@ This exact JSON is checked by `apps/daemon/src/config/example-config.test.ts` ag
 
             { "id": "devserver", "type": "button", "pos": { "x": 0, "y": 5, "w": 2, "h": 1 }, "label": "Terminal → pnpm -v", "icon": "list-ordered",
               "props": {}, "action": { "connector": "flow.sequence", "params": { "steps": [
-                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+                { "connector": "terminal.new", "params": { "cwd": "~/Repositories/Controller/ControllerDeck" } },
                 { "delayMs": 1000 },
                 { "connector": "keys.type", "params": { "text": "corepack pnpm -v" } },
                 { "connector": "keys.combo", "params": { "combo": "Enter" } }
@@ -193,7 +193,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 
 ### 02/03 Apps, terminal, Claude Code, VS Code
 - [ ] **Terminal** → a new Ptyxis window in your home folder.
-- [ ] **Claude** → a terminal opens in `~/Repositories/ControllerDeck` running `claude`.
+- [ ] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
 - [ ] **VS Code** → VS Code opens the ControllerDeck folder.
 - [ ] **Repos** → Files opens `~/Repositories`.
 - [ ] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).

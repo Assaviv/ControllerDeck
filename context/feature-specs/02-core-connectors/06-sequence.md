@@ -5,7 +5,7 @@ One tile runs several connector steps in order, e.g. "open terminal → wait 500
 
 ```json
 { "connector": "flow.sequence", "params": { "steps": [
-  { "connector": "terminal.new", "params": { "cwd": "~/Repositories/ControllerDeck" } },
+  { "connector": "terminal.new", "params": { "cwd": "~/Repositories/Controller/ControllerDeck" } },
   { "delayMs": 800 },
   { "connector": "keys.type", "params": { "text": "pnpm dev" } },
   { "connector": "keys.combo", "params": { "combo": "Enter" } }

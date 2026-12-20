@@ -20,7 +20,7 @@ Requisite=graphical-session.target
 [Service]
 Type=simple
 # %h = home directory. Adjust if the repo lives elsewhere.
-ExecStart=/usr/bin/node %h/Repositories/ControllerDeck/apps/daemon/dist/main.js
+ExecStart=/usr/bin/node %h/Repositories/Controller/ControllerDeck/apps/daemon/dist/main.js
 Environment=NODE_ENV=production
 # A user unit gets systemd's minimal PATH, not your shell's. Connectors resolve their
 # binaries (claude, ptyxis, code) on PATH once at startup, so list the user dirs here:
