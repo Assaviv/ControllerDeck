@@ -1,0 +1,14 @@
+let enabled = true;
+
+export function setVibrationEnabled(on: boolean): void {
+  enabled = on;
+}
+
+function vibrate(pattern: number | number[]): void {
+  if (enabled && 'vibrate' in navigator) navigator.vibrate(pattern);
+}
+
+/** Short tick, fired the moment a tile is pressed. */
+export const tap = () => vibrate(15);
+/** Distinct pattern when the PC reports a failure. */
+export const error = () => vibrate([40, 60, 40]);
