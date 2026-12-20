@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import type { Settings } from '../device/settings';
 
 function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
@@ -18,6 +19,8 @@ export function SettingsSheet(props: {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
   onClose: () => void;
+  /** Enters edit mode; undefined while editing is not possible (offline, pairing). */
+  onEdit?: () => void;
 }) {
   const { settings, update } = props;
   const toggleFullscreen = () => {
@@ -43,6 +46,13 @@ export function SettingsSheet(props: {
         />
         <button className="mt-2 w-full rounded-xl bg-slate-800 py-3" onClick={toggleFullscreen}>
           Toggle full screen
+        </button>
+        <button
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3 disabled:opacity-40"
+          disabled={!props.onEdit}
+          onClick={props.onEdit}
+        >
+          <Pencil className="h-5 w-5" /> Edit layout
         </button>
       </div>
     </div>

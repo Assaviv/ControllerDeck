@@ -1,0 +1,102 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ClientMessage, Config, ServerMessage } from '@controllerdeck/protocol';
+
+vi.mock('../net/socket', () => ({ socket: { invokeTile: vi.fn() } }));
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
+
+const { initConfigSync } = await import('../state/config');
+const { EditableDeck } = await import('./EditableDeck');
+const { currentPage } = await import('./layout');
+
+const config: Config = {
+  version: 1,
+  rev: 7,
+  activeProfileId: 'p',
+  profiles: [
+    {
+      id: 'p',
+      name: 'P',
+      pages: [
+        {
+          id: 'main',
+          name: 'Main',
+          grid: { cols: 2, rows: 2 },
+          tiles: [
+            { id: 't', type: 'button', pos: { x: 0, y: 0, w: 1, h: 1 }, label: 'Go', props: {} },
+          ],
+        },
+      ],
+    },
+  ],
+  contextRules: [],
+  settings: {},
+};
+
+const sent: ClientMessage[] = [];
+let deliver: (m: ServerMessage) => void = () => {};
+const store = initConfigSync({
+  send: (m) => {
+    sent.push(m);
+    return true;
+  },
+  onMessage: (fn) => {
+    deliver = fn;
+    return () => {};
+  },
+  onState: () => () => {},
+});
+
+afterEach(cleanup);
+
+describe('EditableDeck', () => {
+  it('adds a tile with "+", deletes one from the tile menu, page settings refuse a cut-off, saves', () => {
+    act(() => deliver({ type: 'config', config }));
+    act(() => store.getState().edit());
+    render(<EditableDeck canEdit>play</EditableDeck>);
+
+    // 3 empty cells in a 2×2 grid with one tile.
+    expect(screen.getAllByRole('button', { name: /Add tile at/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Add tile at column 2, row 1' }));
+    fireEvent.click(screen.getByRole('button', { name: /Button/ }));
+    const tiles = currentPage(store.getState().draft)!.tiles;
+    expect(tiles).toHaveLength(2);
+    expect(tiles[1]).toMatchObject({ type: 'button', pos: { x: 1, y: 0, w: 1, h: 1 } });
+    expect(tiles[1]!.id).toMatch(/^[A-Za-z0-9_-]{10,}$/);
+
+    // Tap the original tile → menu → Delete.
+    fireEvent.click(screen.getByLabelText('Tile Go'));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete tile' }));
+    expect(currentPage(store.getState().draft)!.tiles.map((t) => t.id)).toEqual([tiles[1]!.id]);
+
+    // Growing the page is always allowed.
+    fireEvent.click(screen.getByRole('button', { name: /Page/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(currentPage(store.getState().draft)!.grid).toEqual({ cols: 3, rows: 2 });
+
+    act(() => {
+      store.getState().save();
+    });
+    const put = sent.find((m) => m.type === 'config.put');
+    expect(put).toMatchObject({ type: 'config.put', expectedRev: 7 });
+  });
+
+  it('page settings list the tiles that block shrinking', () => {
+    const wide: Config = structuredClone(config);
+    wide.rev = 8;
+    wide.profiles[0]!.pages[0]!.grid = { cols: 3, rows: 2 };
+    wide.profiles[0]!.pages[0]!.tiles[0]!.pos.x = 2;
+    act(() => store.getState().discard());
+    act(() => deliver({ type: 'config.updated', config: wide }));
+    act(() => store.getState().edit());
+    render(<EditableDeck canEdit>play</EditableDeck>);
+    fireEvent.click(screen.getByRole('button', { name: /Page/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer columns' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Go \(column 3, row 1\)/);
+    expect((screen.getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});

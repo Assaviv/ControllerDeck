@@ -3,6 +3,7 @@ import type { Page, Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
 import { iconFor } from './icons';
+import { isEditing } from '../state/config';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -18,6 +19,7 @@ function Button({ tile, disabled }: { tile: Tile; disabled: boolean }) {
   const icon = iconFor(tile.icon);
 
   const press = async () => {
+    if (isEditing()) return;
     haptics.tap();
     setFlash('busy');
     let ok: boolean;

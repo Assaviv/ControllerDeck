@@ -109,4 +109,46 @@ describe('deck config store', () => {
     s().disconnected();
     expect(s().stale).toBe(true);
   });
+
+  it('grid edit flow: edit → move a tile → discard restores the saved layout', async () => {
+    const { moveTile, currentPage, replacePage } = await import('../builder/layout');
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().edit();
+    const page = currentPage(s().draft)!;
+    s().setDraft(replacePage(s().draft!, page.id, moveTile(page, 't', { x: 2, y: 3 })!));
+    expect(currentPage(s().draft)!.tiles[0]!.pos).toMatchObject({ x: 2, y: 3 });
+    expect(currentPage(s().config)!.tiles[0]!.pos).toMatchObject({ x: 0, y: 0 });
+    s().discard();
+    expect(s().draft).toBeNull();
+    expect(currentPage(s().config)!.tiles[0]!.pos).toMatchObject({ x: 0, y: 0 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('save validates the draft locally and refuses an overlapping layout', () => {
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().edit();
+    const bad = base(1);
+    bad.profiles[0]!.pages[0]!.tiles.push({
+      id: 'u',
+      type: 'button',
+      pos: { x: 0, y: 0, w: 1, h: 1 },
+      props: {},
+    });
+    s().setDraft(bad);
+    expect(s().save()).toBe(false);
+    expect(s().saveError).toMatch(/overlaps/);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('save while disconnected reports it and keeps the draft', () => {
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().edit();
+    send.mockReturnValue(false);
+    expect(s().save()).toBe(false);
+    expect(s().saveError).toMatch(/not connected/);
+    expect(s().draft).not.toBeNull();
+  });
 });

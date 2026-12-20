@@ -11,16 +11,11 @@ import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
 import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
-import type { Config, Page } from '@controllerdeck/protocol';
+import { EditableDeck, EditButton } from './builder/EditableDeck';
+import { currentPage } from './builder/layout';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 initConfigSync(socket);
-
-/** The page to show: the active profile's first page (page navigation arrives with 03/06). */
-function currentPage(config: Config | null): Page | undefined {
-  const profile = config?.profiles.find((p) => p.id === config.activeProfileId);
-  return profile?.pages[0];
-}
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
@@ -29,7 +24,9 @@ export function App() {
   const auth = useAuth();
   const config = useConfig((s) => s.config);
   const stale = useConfig((s) => s.stale);
+  const edit = useConfig((s) => s.edit);
   const page = currentPage(config);
+  const canEdit = auth.phase === 'ready' && !stale && !!page;
 
   useEffect(() => {
     const off = socket.onState(setConn);
@@ -46,6 +43,8 @@ export function App() {
     <div className="flex h-full flex-col">
       <header className="flex items-center justify-between px-4 pt-3">
         <ConnectionBadge state={conn} />
+        <span className="flex-1" />
+        <EditButton canEdit={canEdit} />
         <button aria-label="Settings" className="p-2" onClick={() => setShowSettings(true)}>
           <Gear className="h-6 w-6" />
         </button>
@@ -56,13 +55,27 @@ export function App() {
           <PairingScreen {...auth} connected={conn === 'open'} />
         ) : page ? (
           // Offline or before the live config arrives: the cached grid, greyed out.
-          <Grid page={page} disabled={auth.phase !== 'ready' || stale} />
+          <EditableDeck canEdit={canEdit}>
+            <Grid page={page} disabled={auth.phase !== 'ready' || stale} />
+          </EditableDeck>
         ) : (
           <p className="p-6 text-center text-slate-400">Loading…</p>
         )}
       </main>
       {showSettings && (
-        <SettingsSheet settings={settings} update={update} onClose={() => setShowSettings(false)} />
+        <SettingsSheet
+          settings={settings}
+          update={update}
+          onClose={() => setShowSettings(false)}
+          onEdit={
+            canEdit
+              ? () => {
+                  edit();
+                  setShowSettings(false);
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   );
