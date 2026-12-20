@@ -5,12 +5,12 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Connector framework + catalog](01-connector-framework.md) | Protocol + Daemon | 01-skeleton | ✅ Done (branch `feat/core-connectors`, not merged) | |
-| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | ⬜ Not started | |
+| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | 🟨 Code + tests done (branch `feat/core-connectors-02`); waiting for the manual test on real ydotoold | |
 | 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | 🟨 Code + tests done (branch `feat/core-connectors-03`); manual check on the desktop pending | |
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | 🟨 Code + tests done (branch `feat/core-connectors-04`, not merged); phone check pending | |
-| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | ⬜ Not started | |
+| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
 | 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ⬜ Not started | |
-| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | ⬜ Not started | |
+| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
 
 02–07 each add separate files under `apps/daemon/src/connectors/`, so they can run in parallel after 01.
 
@@ -36,6 +36,12 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - **03 – folders (`connectors/files/home-folder.ts`):** `homeFolder(label)` is a zod field (`x-widget: folder`) that accepts an absolute path or `~/…`, realpaths it, and requires an existing directory under realpath(`$HOME`); it outputs the real path. `resolveHomeFolder()` is the plain function.
 - **03 – long-lived GUI processes go through `launchDetached()` (`connectors/util/detached.ts`):** `systemd-run --user --collect --quiet -- <abs cmd> …`. `ctx.exec` waits and kills after 10s, and a child left in the daemon's cgroup dies on unit restart; ptyxis started cold becomes the primary instance and would block. `gtk-launch` and `gio open` don't need it (GIO puts the app in its own scope).
 - **03 – binaries are resolved once at startup** with `findOnPath()` (`connectors/util/which.ts`) and run by absolute path. `claude` also falls back to `~/.local/bin`; the systemd unit now sets `Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:…`.
+- **Ids are lowercase (05/07):** `ConnectorId` is `^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$`, so the spec names `audio.micMute` / `clipboard.toPhone` became `audio.mic-mute` / `clipboard.to-phone`.
+- **Connector output (07):** `run` may return `{ output: string }`; `invoke` puts it in the new optional `result.output` (protocol, max 64 KiB). Used by `clipboard.to-phone` (clipboard text) and `scripts.run` (first 4 KB of stdout). The deck does not show it yet: it needs a result sheet with "copy on phone" (`navigator.clipboard.writeText`), and its 5s `INVOKE_TIMEOUT_MS` is shorter than the 60s script timeout.
+- **Screenshot + paste use 02's keys (07):** `system.screenshot` tries `org.gnome.Shell.Screenshot` via `gdbus` and falls back to `sendCombo('Print' | 'Shift+Print')`; `clipboard.paste` is `wl-copy` (stdin) + `sendCombo('Ctrl+V' | 'Ctrl+Shift+V')`. This branch merges `feat/core-connectors-02` for that.
+- **`execTool()` (05):** `src/system/tools.ts` wraps `ctx.exec`; a missing binary (ENOENT) becomes `ConnectorError('<cmd> is not installed')`.
+- **Keys (02):** `connectors/keys/keymap.ts` (friendly names → Linux event codes, case-insensitive, US layout; `parseCombo`, `comboArgs`, `keyCode`) and `connectors/keys/ydotool.ts`, the shared helper for keys, clipboard and the 05/05 trackpad: `sendCombo(ctx, 'Ctrl+Shift+T' | codes[])`, `typeText(ctx, text)` (stdin via `ydotool type --file -`), `runYdotool(ctx, args, {input?, timeoutMs?})` for anything else (mouse). Each checks the socket first (`$YDOTOOL_SOCKET`, else `$XDG_RUNTIME_DIR/.ydotool_socket`) and throws `ConnectorError('ydotoold not running')` if it isn't a socket; a missing binary becomes `ydotool not installed`. `YDOTOOL_SOCKET` is always passed in `env`. Combos: 1–6 keys joined by `+`, no repeats, pressed in order and released in reverse.
+- **Install (02):** `scripts/install.sh` (idempotent; asks for sudo only for dnf, udev, `usermod`, `modprobe`) + `scripts/systemd/ydotoold.service` (user unit, `--socket-path=%t/.ydotool_socket --socket-perm=0600`). If the user was just added to `input`, the unit is enabled but not started until the next login.
 
 ## Adding a connector (for 02–07)
 1. Create `apps/daemon/src/connectors/<area>-<action>.connector.ts` (or `<area>/<action>.connector.ts`).

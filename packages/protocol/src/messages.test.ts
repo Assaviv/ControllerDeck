@@ -44,6 +44,13 @@ describe('ClientMessage', () => {
 describe('ServerMessage', () => {
   it('accepts result and rejects extra fields', () => {
     expect(ServerMessage.safeParse({ type: 'result', reqId: 'r', ok: true }).success).toBe(true);
+    expect(
+      ServerMessage.safeParse({ type: 'result', reqId: 'r', ok: true, output: 'hi' }).success,
+    ).toBe(true);
+    expect(
+      ServerMessage.safeParse({ type: 'result', reqId: 'r', ok: true, output: 'x'.repeat(65537) })
+        .success,
+    ).toBe(false);
     expect(ServerMessage.safeParse({ type: 'result', reqId: 'r', ok: true, x: 1 }).success).toBe(
       false,
     );

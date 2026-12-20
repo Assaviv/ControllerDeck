@@ -47,8 +47,8 @@ export function createInvoker(opts: InvokerOptions) {
   const take = createRateLimiter(opts.capacity, opts.perSecond, opts.now);
 
   const invoke = async (msg: Invoke, socket: WebSocket): Promise<void> => {
-    const reply = (ok: boolean, error?: string) =>
-      send(socket, { type: 'result', reqId: msg.reqId, ok, error });
+    const reply = (ok: boolean, error?: string, output?: string) =>
+      send(socket, { type: 'result', reqId: msg.reqId, ok, error, output });
 
     if (!take(socket)) return reply(false, 'rate_limited');
     let action: { connector: string; params: unknown };
@@ -68,8 +68,8 @@ export function createInvoker(opts: InvokerOptions) {
     if (!parsed.ok) return reply(false, parsed.error);
     const ctx = opts.makeCtx(socket);
     try {
-      await parsed.connector.run(parsed.params, ctx);
-      reply(true);
+      const r = await parsed.connector.run(parsed.params, ctx);
+      reply(true, undefined, r?.output?.slice(0, 65536));
     } catch (err) {
       // The stack stays in the log; the phone gets a short string.
       if (!(err instanceof ConnectorError && err.message === CANCELLED)) {

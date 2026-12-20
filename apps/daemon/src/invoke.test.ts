@@ -45,11 +45,21 @@ const picker = defineConnector({
   run: async () => {},
 });
 
+const echo = defineConnector({
+  id: 'test.echo',
+  title: 'Echo',
+  category: 'Test',
+  icon: 'text',
+  description: 'Returns output',
+  params: z.strictObject({ n: z.int() }),
+  run: async ({ n }) => ({ output: 'y'.repeat(n) }),
+});
+
 function setup(
   opts: { now?: () => number; resolveTile?: (id: string) => TileAction | undefined } = {},
 ) {
   const run = vi.fn().mockResolvedValue({ stdout: '', exitCode: 0 });
-  const registry = new ConnectorRegistry([webOpen, failing, picker]);
+  const registry = new ConnectorRegistry([webOpen, failing, picker, echo]);
   const invoker = createInvoker({
     registry,
     makeCtx: () => createContext({ log, run }),
@@ -72,6 +82,15 @@ describe('invoke', () => {
     await invoke(inv({ url: 'https://www.google.com' }), socket);
     expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {});
     expect(sent).toEqual([{ type: 'result', reqId: 'r', ok: true }]);
+  });
+
+  it('passes a connector output back in the result, capped at 64 KiB', async () => {
+    const { invoke } = setup();
+    const { socket, sent } = fakeSocket();
+    await invoke(inv({ n: 3 }, 'test.echo'), socket);
+    expect(sent[0]).toEqual({ type: 'result', reqId: 'r', ok: true, output: 'yyy' });
+    await invoke(inv({ n: 70_000 }, 'test.echo'), socket);
+    expect((sent[1]!.output as string).length).toBe(65536);
   });
 
   it('treats missing params as {}', async () => {

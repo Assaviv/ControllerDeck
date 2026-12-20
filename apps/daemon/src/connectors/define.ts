@@ -46,8 +46,15 @@ export interface ConnectorDef<P extends z.ZodType = z.ZodType> {
   params: P;
   /** Picker data for fields, so the builder never asks for a raw path or id. */
   options?: Partial<Record<FieldOf<P>, OptionsProvider>>;
-  /** Throw `ConnectorError` for a message the phone should show; anything else → `failed`. */
-  run: (params: z.output<P>, ctx: ConnectorContext) => Promise<void>;
+  /**
+   * Throw `ConnectorError` for a message the phone should show; anything else → `failed`.
+   * Return `{ output }` to send text back to the deck in the `result` (max 64 KiB).
+   */
+  run: (params: z.output<P>, ctx: ConnectorContext) => Promise<RunResult | void>;
+}
+
+export interface RunResult {
+  output?: string;
 }
 
 const BRAND = Symbol.for('controllerdeck.connector');
