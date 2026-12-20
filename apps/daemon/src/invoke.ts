@@ -45,6 +45,8 @@ const userMessage = (err: unknown) =>
  */
 export function createInvoker(opts: InvokerOptions) {
   const take = createRateLimiter(opts.capacity, opts.perSecond, opts.now);
+  // `singleFlight` connectors (flow.sequence) that are running, by tile.
+  const running = new Set<string>();
 
   const invoke = async (msg: Invoke, socket: WebSocket): Promise<void> => {
     const reply = (ok: boolean, error?: string, output?: string) =>
@@ -66,7 +68,16 @@ export function createInvoker(opts: InvokerOptions) {
     // Re-validated even for saved tiles: the registry may have changed since the save.
     const parsed = opts.registry.parse(action.connector, action.params);
     if (!parsed.ok) return reply(false, parsed.error);
-    const ctx = opts.makeCtx(socket);
+    // One run per tile. Until 03/01 resolves tiles, a tile is identified by its action.
+    // shortcut: when tile invokes land, key this by `tile:${msg.tileId}` instead.
+    const lockKey = parsed.connector.singleFlight
+      ? `action:${msg.connector}:${JSON.stringify(msg.params ?? {})}`
+      : undefined;
+    if (lockKey !== undefined) {
+      if (running.has(lockKey)) return reply(false, 'busy');
+      running.add(lockKey);
+    }
+    const ctx = opts.registry.withSteps(opts.makeCtx(socket));
     try {
       const r = await parsed.connector.run(parsed.params, ctx);
       reply(true, undefined, r?.output?.slice(0, 65536));
@@ -76,6 +87,8 @@ export function createInvoker(opts: InvokerOptions) {
         ctx.log.warn({ err, connector: parsed.connector.id }, 'connector failed');
       }
       reply(false, userMessage(err));
+    } finally {
+      if (lockKey !== undefined) running.delete(lockKey);
     }
   };
 

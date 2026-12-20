@@ -16,6 +16,6 @@ One tile runs several connector steps in order, e.g. "open terminal → wait 500
 - None.
 
 ## Check When Done
-- [ ] The example sequence above works from the phone.
-- [ ] A sequence with an invalid step fails before running anything.
-- [ ] Depth and step limits are enforced (tested).
+- [ ] The example sequence above works from the phone. (Tested with mocks; manual test needs 03's terminal connector and a running ydotoold.)
+- [x] A sequence with an invalid step fails before running anything.
+- [x] Depth and step limits are enforced (tested).

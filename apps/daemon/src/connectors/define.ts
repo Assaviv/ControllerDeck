@@ -23,7 +23,21 @@ export interface ConnectorContext {
    * as neutral (no error vibration): just let it propagate.
    */
   promptOnPhone(title: string, opts?: { placeholder?: string }): Promise<string>;
+  /**
+   * Runs another connector with this same ctx (used by `flow.sequence`). Params are parsed
+   * through the registry first; a bad step throws `ConnectorError`. Bound by
+   * `registry.withSteps(ctx)`; outside it, it throws `steps_unavailable`.
+   */
+  runStep(connector: string, params: unknown): Promise<void>;
   log: FastifyBaseLogger;
+}
+
+/** Handed to `ConnectorDef.validate`: checks a nested action one level deeper. */
+export interface ValidationScope {
+  /** Nesting depth of the connector being validated: 0 = the tile's own action. */
+  depth: number;
+  /** Validates a nested `{connector, params}` through the registry (recursively). */
+  validate(connector: string, params: unknown): { ok: true } | { ok: false; error: string };
 }
 
 /** Returns the choices for one picker field. */
@@ -46,6 +60,17 @@ export interface ConnectorDef<P extends z.ZodType = z.ZodType> {
   params: P;
   /** Picker data for fields, so the builder never asks for a raw path or id. */
   options?: Partial<Record<FieldOf<P>, OptionsProvider>>;
+  /**
+   * Extra checks that need the registry (e.g. `flow.sequence`'s steps). Runs after the zod
+   * schema inside `registry.parse`, so `invoke` and `validateAction` both get it. Return an
+   * error string to reject.
+   */
+  validate?: (params: z.output<P>, scope: ValidationScope) => string | undefined;
+  /**
+   * One run at a time per tile: a second press while it runs gets `ok:false, 'busy'`.
+   * Enforced by the invoker (keyed by tile id, or connector + params for direct invokes).
+   */
+  singleFlight?: boolean;
   /**
    * Throw `ConnectorError` for a message the phone should show; anything else → `failed`.
    * Return `{ output }` to send text back to the deck in the `result` (max 64 KiB).
