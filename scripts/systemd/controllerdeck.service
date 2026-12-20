@@ -1,0 +1,20 @@
+# ControllerDeck daemon (systemd *user* unit).
+# Not installed automatically: scripts/install.sh (a later feature) copies it to
+# ~/.config/systemd/user/ and fills in the repo path. Manual install:
+#   cp scripts/systemd/controllerdeck.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now controllerdeck
+[Unit]
+Description=ControllerDeck daemon (phone stream deck over USB)
+After=graphical-session.target
+
+[Service]
+Type=simple
+# %h = home directory. Adjust if the repo lives elsewhere.
+ExecStart=/usr/bin/node %h/Repositories/ControllerDeck/apps/daemon/dist/main.js
+Environment=NODE_ENV=production
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
