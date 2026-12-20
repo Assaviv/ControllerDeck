@@ -4,7 +4,7 @@
 An installable, full-screen deck app. It keeps the screen awake, vibrates on press and reconnects by itself.
 
 ## Implementation
-1. `apps/deck/`: Vite + React + TS. Styling with Tailwind. `vite-plugin-pwa`, whose manifest sets `name`, `display: fullscreen`, `orientation: portrait` (configurable later), `theme_color`, and icons (192/512 plus maskable). The service worker precaches the app shell.
+1. `apps/deck/`: Vite + React + TS. Styling with Tailwind. `vite-plugin-pwa`, whose manifest sets `name`, `display: fullscreen`, `orientation: any` (portrait and landscape; changed from portrait on 2026-12-20), `theme_color`, and icons (192/512 plus maskable). The service worker precaches the app shell.
 2. `src/net/socket.ts`: a WebSocket client with reconnect (exponential backoff capped at 5s, and an immediate retry on `visibilitychange` → visible) and a typed `send(msg: ClientMessage)`.
    - The `invoke` helper returns a promise that settles on the `result` with the same `reqId`, or rejects after a 5s timeout.
 3. `src/ui/ConnectionBadge.tsx`: shows connected, connecting or "plug in the cable".

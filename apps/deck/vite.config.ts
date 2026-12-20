@@ -19,7 +19,7 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'fullscreen',
-        orientation: 'portrait',
+        orientation: 'any',
         theme_color: '#0f172a',
         background_color: '#0f172a',
         icons: [
