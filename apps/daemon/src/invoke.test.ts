@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
-import { connectors } from './connectors/index.js';
+import { z } from 'zod';
+import { ConnectorError, defineConnector } from './connectors/define.js';
+import { createContext } from './connectors/context.js';
+import { ConnectorRegistry } from './connectors/registry.js';
+import { webOpen } from './connectors/web-open.connector.js';
 import { createInvoker } from './invoke.js';
 
 function fakeSocket() {
@@ -13,11 +17,42 @@ function fakeSocket() {
   return { socket, sent };
 }
 
+const log = { info: vi.fn(), warn: vi.fn() } as never;
+
+const failing = defineConnector({
+  id: 'test.fail',
+  title: 'Fail',
+  category: 'Test',
+  icon: 'x',
+  description: 'Throws',
+  params: z.strictObject({ friendly: z.boolean() }),
+  run: async ({ friendly }) => {
+    throw friendly ? new ConnectorError('ydotoold not running') : new Error('secret stack');
+  },
+});
+
+const picker = defineConnector({
+  id: 'test.pick',
+  title: 'Pick',
+  category: 'Test',
+  icon: 'list',
+  description: 'Has options',
+  params: z.strictObject({ app: z.string().meta({ widget: 'app-picker' }) }),
+  options: {
+    app: async () => [{ value: 'firefox.desktop', label: 'Firefox' }],
+  },
+  run: async () => {},
+});
+
 function setup(opts: { now?: () => number } = {}) {
-  const run = vi.fn().mockResolvedValue({});
-  const log = { warn: vi.fn() };
-  const invoke = createInvoker({ connectors, ctx: { run, log } as never, ...opts });
-  return { invoke, run };
+  const run = vi.fn().mockResolvedValue({ stdout: '', exitCode: 0 });
+  const registry = new ConnectorRegistry([webOpen, failing, picker]);
+  const invoker = createInvoker({
+    registry,
+    makeCtx: () => createContext({ log, run }),
+    ...opts,
+  });
+  return { invoke: invoker.invoke, options: invoker.options, run };
 }
 
 const inv = (params: Record<string, unknown>, connector = 'web.open', reqId = 'r') => ({
@@ -28,12 +63,22 @@ const inv = (params: Record<string, unknown>, connector = 'web.open', reqId = 'r
 });
 
 describe('invoke', () => {
-  it('runs web.open and replies ok', async () => {
+  it('runs web.open through the framework and replies ok', async () => {
     const { invoke, run } = setup();
     const { socket, sent } = fakeSocket();
     await invoke(inv({ url: 'https://www.google.com' }), socket);
-    expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com']);
+    expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {});
     expect(sent).toEqual([{ type: 'result', reqId: 'r', ok: true }]);
+  });
+
+  it('treats missing params as {}', async () => {
+    const { invoke } = setup();
+    const { socket, sent } = fakeSocket();
+    await invoke({ type: 'invoke', reqId: 'r', connector: 'web.open' }, socket);
+    expect(sent[0]).toMatchObject({
+      ok: false,
+      error: 'invalid_params: url: Invalid input: expected string, received undefined',
+    });
   });
 
   it.each(['file:///etc/passwd', 'javascript:alert(1)'])('refuses %s', async (url) => {
@@ -41,7 +86,8 @@ describe('invoke', () => {
     const { socket, sent } = fakeSocket();
     await invoke(inv({ url }), socket);
     expect(run).not.toHaveBeenCalled();
-    expect(sent).toEqual([{ type: 'result', reqId: 'r', ok: false, error: 'invalid_params' }]);
+    expect(sent[0]).toMatchObject({ ok: false });
+    expect(sent[0]!.error).toMatch(/^invalid_params: url: /);
   });
 
   it('refuses unknown connectors', async () => {
@@ -51,12 +97,35 @@ describe('invoke', () => {
     expect(sent[0]).toMatchObject({ ok: false, error: 'unknown_connector' });
   });
 
-  it('reports a failing command as ok:false', async () => {
+  it('answers tile invokes with tile_actions_unavailable until 03/01', async () => {
+    const { invoke, run } = setup();
+    const { socket, sent } = fakeSocket();
+    await invoke({ type: 'invoke', reqId: 'r', tileId: 't1' }, socket);
+    expect(run).not.toHaveBeenCalled();
+    expect(sent[0]).toEqual({
+      type: 'result',
+      reqId: 'r',
+      ok: false,
+      error: 'tile_actions_unavailable',
+    });
+  });
+
+  it('reports a failing command as ok:false "failed" without leaking the message', async () => {
     const { invoke, run } = setup();
     run.mockRejectedValueOnce(new Error('gio: not found'));
     const { socket, sent } = fakeSocket();
     await invoke(inv({ url: 'https://a.b' }), socket);
     expect(sent[0]).toMatchObject({ ok: false, error: 'failed' });
+
+    await invoke(inv({ friendly: false }, 'test.fail'), socket);
+    expect(sent[1]).toMatchObject({ ok: false, error: 'failed' });
+  });
+
+  it('passes ConnectorError messages through', async () => {
+    const { invoke } = setup();
+    const { socket, sent } = fakeSocket();
+    await invoke(inv({ friendly: true }, 'test.fail'), socket);
+    expect(sent[0]).toMatchObject({ ok: false, error: 'ydotoold not running' });
   });
 
   it('rate-limits to 20 invokes per second per socket', async () => {
@@ -77,5 +146,38 @@ describe('invoke', () => {
     t += 100; // 2 tokens
     await invoke(inv({ url: 'https://a.b' }), a.socket);
     expect(a.sent[21]).toMatchObject({ ok: true });
+  });
+});
+
+describe('catalog.options', () => {
+  const opt = (connector: string, field: string) => ({
+    type: 'catalog.options' as const,
+    reqId: 'o1',
+    connector,
+    field,
+  });
+
+  it('round-trips an options provider', async () => {
+    const { options } = setup();
+    const { socket, sent } = fakeSocket();
+    await options(opt('test.pick', 'app'), socket);
+    expect(sent).toEqual([
+      {
+        type: 'catalog.options.result',
+        reqId: 'o1',
+        items: [{ value: 'firefox.desktop', label: 'Firefox' }],
+      },
+    ]);
+  });
+
+  it.each([
+    ['test.pick', 'nope', 'unknown_field'],
+    ['test.pick', 'toString', 'unknown_field'],
+    ['nope.nope', 'app', 'unknown_connector'],
+  ])('%s/%s → %s', async (connector, field, error) => {
+    const { options } = setup();
+    const { socket, sent } = fakeSocket();
+    await options(opt(connector, field), socket);
+    expect(sent[0]).toMatchObject({ items: [], error });
   });
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 
 // All messages are strict objects: unknown fields are rejected, not stripped.
 
@@ -28,13 +29,24 @@ export const PairConfirm = z.strictObject({
   code: z.string().regex(/^\d{6}$/),
 });
 
-export const Invoke = z.strictObject({
-  type: z.literal('invoke'),
-  reqId,
-  connector: ConnectorId,
-  params: z.record(z.string(), z.unknown()).default({}),
-  // TODO feature 03: `invoke{reqId, tileId}` variant once tiles live in the config.
-});
+/**
+ * Run an action: either a catalog connector with params (`params` defaults to `{}` on the
+ * daemon), or a tile by id (the daemon resolves its action from the config, 03/01).
+ */
+export const Invoke = z
+  .strictObject({
+    type: z.literal('invoke'),
+    reqId,
+    connector: ConnectorId.optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+    tileId: z.string().min(1).max(64).optional(),
+  })
+  .refine((m) => (m.connector === undefined) !== (m.tileId === undefined), {
+    message: 'Exactly one of connector or tileId',
+  })
+  .refine((m) => m.tileId === undefined || m.params === undefined, {
+    message: 'params are not allowed with tileId',
+  });
 
 // TODO feature 05: input.pointer, input.scroll, input.text, slider.set
 // TODO feature 03: config.get, config.put
@@ -44,6 +56,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   PairRequest,
   PairConfirm,
   Invoke,
+  CatalogOptions,
 ]);
 
 // ---------- Server → Client ----------
@@ -104,7 +117,6 @@ export const Context = z.strictObject({
 
 // TODO feature 05: state.patch
 // TODO feature 03: config.updated
-// TODO feature 02: catalog
 
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
@@ -113,6 +125,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Result,
   ErrorMessage,
   Context,
+  Catalog,
+  CatalogOptionsResult,
 ]);
 
 export type Hello = z.infer<typeof Hello>;

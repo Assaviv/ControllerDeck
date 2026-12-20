@@ -11,8 +11,7 @@ import { PairingManager } from './auth/pairing.js';
 import { notifyPairingCode } from './auth/notify.js';
 import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
-import { connectors } from './connectors/index.js';
-import { run } from './exec.js';
+import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
 
@@ -21,6 +20,7 @@ declare module 'fastify' {
     deck: ConnectionContext & {
       revokeDevice: (deviceId: string) => Promise<boolean>;
       context: ContextStore;
+      registry: ConnectorRegistry;
     };
   }
 }
@@ -35,6 +35,8 @@ export interface ServerOptions {
   logger?: FastifyServerOptions['logger'];
   /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
   context?: ContextStore;
+  /** Defaults to every `*.connector.ts` under `src/connectors/`. */
+  registry?: ConnectorRegistry;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -52,18 +54,29 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
+  const context = opts.context ?? new ContextStore();
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  const registry = opts.registry ?? (await loadRegistry());
+  const connectorLog = app.log.child({ module: 'connectors' });
+  const invoker = createInvoker({
+    registry,
+    makeCtx: () => createContext({ log: connectorLog }),
+  });
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
     sockets: new Map(),
     log: app.log,
-    invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
+    invoke: invoker.invoke,
+    catalogOptions: invoker.options,
+    // Right after hello.ok: the catalog, then the current active-window context.
+    onAuthenticated: (socket) => {
+      invoker.catalog(socket);
+      send(socket, context.message());
+    },
   };
 
-  // `context`: sent right after hello.ok, then broadcast to authenticated sockets on change.
-  const context = opts.context ?? new ContextStore();
-  ctx.onAuthenticated = (socket) => send(socket, context.message());
+  // `context` is also broadcast to authenticated sockets on change.
   const broadcastContext = (msg: ReturnType<ContextStore['message']>) => {
     for (const set of ctx.sockets.values()) for (const s of set) send(s, msg);
   };
@@ -75,6 +88,7 @@ export async function buildServer(opts: ServerOptions) {
   app.decorate('deck', {
     ...ctx,
     context,
+    registry,
     revokeDevice: (id: string) => revokeDevice(ctx, id),
   });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

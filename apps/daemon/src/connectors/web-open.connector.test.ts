@@ -1,15 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0 }) }));
+// Mock execa so no browser ever opens.
+vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { run } = await import('../exec.js');
-const { webOpen } = await import('./web-open.js');
+const { createContext } = await import('./context.js');
+const { webOpen } = await import('./web-open.connector.js');
 
-const ctx = { run, log: { warn: vi.fn() } } as never;
+const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never });
 
 describe('web.open', () => {
-  it('spawns gio with an argv array and no shell option', async () => {
+  it('spawns gio with an argv array and shell:false', async () => {
     await webOpen.run({ url: 'https://www.google.com' }, ctx);
     expect(execa).toHaveBeenCalledTimes(1);
     const [file, args, options] = vi.mocked(execa).mock.calls[0] as unknown as [
@@ -19,8 +20,8 @@ describe('web.open', () => {
     ];
     expect(file).toBe('gio');
     expect(args).toEqual(['open', 'https://www.google.com']);
-    expect(Array.isArray(args)).toBe(true);
-    expect(options).not.toHaveProperty('shell');
+    expect(options.shell).toBe(false);
+    expect(options.timeout).toBe(10_000);
   });
 
   it.each(['https://example.com/a?b=c', 'http://localhost:3000/'])('accepts %s', (url) => {

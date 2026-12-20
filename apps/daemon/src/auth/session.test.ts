@@ -67,7 +67,12 @@ describe('pairing + token auth over the socket', () => {
     const d = await connect(port);
     d.send({ type: 'hello', v: 1, token });
     expect(await d.next()).toEqual({ type: 'hello.ok', deviceId: ok.deviceId });
-    // Current context follows hello.ok right away.
+    // The catalog follows hello.ok, then the current context.
+    const catalog = await d.next();
+    expect(catalog.type).toBe('catalog');
+    expect(catalog.connectors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 'web.open' })]),
+    );
     expect(await d.next()).toEqual({ type: 'context', shellAvailable: false, window: null });
     // Context changes are broadcast to authenticated sockets.
     const win = { id: '1', wmClass: 'Code', appId: 'code.desktop', title: 'x', workspace: 0 };
@@ -75,7 +80,21 @@ describe('pairing + token auth over the socket', () => {
     expect(await d.next()).toEqual({ type: 'context', shellAvailable: true, window: win });
     // Authenticated: invoke now reaches the app layer instead of closing the socket.
     d.send({ type: 'invoke', reqId: 'r1', connector: 'nope.nope', params: {} });
-    expect(await d.next()).toMatchObject({ type: 'result', reqId: 'r1', ok: false });
+    expect(await d.next()).toEqual({
+      type: 'result',
+      reqId: 'r1',
+      ok: false,
+      error: 'unknown_connector',
+    });
+    d.send({ type: 'invoke', reqId: 'r2', tileId: 't1' });
+    expect(await d.next()).toMatchObject({ reqId: 'r2', error: 'tile_actions_unavailable' });
+    d.send({ type: 'catalog.options', reqId: 'r3', connector: 'web.open', field: 'url' });
+    expect(await d.next()).toEqual({
+      type: 'catalog.options.result',
+      reqId: 'r3',
+      items: [],
+      error: 'unknown_field',
+    });
 
     expect(await app.deck.revokeDevice(ok.deviceId as string)).toBe(true);
     expect(await d.closed).toBe(4401);

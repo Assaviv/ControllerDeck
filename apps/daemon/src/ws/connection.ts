@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
-import { ClientMessage, type Invoke } from '@controllerdeck/protocol';
+import { ClientMessage, type CatalogOptions, type Invoke } from '@controllerdeck/protocol';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
 
@@ -33,6 +33,10 @@ export function parseFrame(
 export interface ConnectionContext extends AuthContext {
   /** Handles an `invoke` from an authenticated socket. */
   invoke: (msg: Invoke, socket: WebSocket, session: Session) => Promise<void>;
+  /** Handles `catalog.options` from an authenticated socket. */
+  catalogOptions: (msg: CatalogOptions, socket: WebSocket) => Promise<void>;
+  /** Called right after a socket authenticates (`hello.ok`): sends the catalog. */
+  onAuthenticated: (socket: WebSocket) => void;
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -45,8 +49,12 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
     queue = queue
       .then(async () => {
         if (socket.readyState !== socket.OPEN) return;
+        const wasAuthed = session.deviceId !== null;
         const forApp = await session.handle(msg);
-        if (forApp && msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+        if (!wasAuthed && session.deviceId !== null) ctx.onAuthenticated(socket);
+        if (!forApp) return;
+        if (msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+        else if (msg.type === 'catalog.options') await ctx.catalogOptions(msg, socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');
