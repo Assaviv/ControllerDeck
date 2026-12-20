@@ -32,7 +32,8 @@ export class Session {
         msg.type === 'invoke' ||
         msg.type === 'catalog.options' ||
         msg.type === 'config.get' ||
-        msg.type === 'config.put'
+        msg.type === 'config.put' ||
+        msg.type === 'prompt.response'
       ) {
         return true;
       }

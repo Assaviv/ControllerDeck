@@ -14,12 +14,15 @@ import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { ConfigStore } from './config/store.js';
 import { createConfigSync } from './ws/config-sync.js';
+import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
     deck: ConnectionContext & {
       revokeDevice: (deviceId: string) => Promise<boolean>;
       registry: ConnectorRegistry;
+      /** Pending prompt-on-phone requests (02/04). */
+      prompts: PromptBroker;
     };
     /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
@@ -36,6 +39,8 @@ export interface ServerOptions {
   logger?: FastifyServerOptions['logger'];
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
   registry?: ConnectorRegistry;
+  /** Prompt-on-phone timeout; defaults to 60s. */
+  promptTimeoutMs?: number;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -67,9 +72,14 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', () => config.close());
 
   const connectorLog = app.log.child({ module: 'connectors' });
+  const prompts = createPromptBroker({ timeoutMs: opts.promptTimeoutMs });
   const invoker = createInvoker({
     registry,
-    makeCtx: () => createContext({ log: connectorLog }),
+    makeCtx: (socket) =>
+      createContext({
+        log: connectorLog,
+        promptOnPhone: (title, o) => prompts.ask(socket, title, o?.placeholder),
+      }),
     resolveTile: (tileId) => config.resolveTileAction(tileId),
   });
 
@@ -85,10 +95,12 @@ export async function buildServer(opts: ServerOptions) {
     catalogOptions: invoker.options,
     onAuthenticated: invoker.catalog,
     config: configSync,
+    promptResponse: prompts.respond,
   };
   app.decorate('deck', {
     ...ctx,
     registry,
+    prompts,
     revokeDevice: (id: string) => revokeDevice(ctx, id),
   });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

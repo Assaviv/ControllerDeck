@@ -17,6 +17,6 @@ Search tiles (Google, GitHub, docs, YouTube…) take the query either from the t
 - None new.
 
 ## Check When Done
-- [ ] A "Google" tile with no query opens the prompt. Typing "fastify websocket" opens the results on the PC.
-- [ ] A query containing `&`, `#` or Hebrew text arrives encoded correctly.
-- [ ] Cancelling the prompt does nothing on the PC.
+- [ ] A "Google" tile with no query opens the prompt. Typing "fastify websocket" opens the results on the PC. (Covered by a server test with `gio` mocked; manual phone check pending.)
+- [x] A query containing `&`, `#` or Hebrew text arrives encoded correctly. (Unit + real-WebSocket tests; still worth a look on the phone.)
+- [ ] Cancelling the prompt does nothing on the PC. (Covered by tests: `cancelled` result, no `gio` call; manual phone check pending.)

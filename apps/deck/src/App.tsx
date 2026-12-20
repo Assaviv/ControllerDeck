@@ -11,10 +11,13 @@ import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
 import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
+import { initPromptSync } from './state/prompt';
+import { PromptSheet } from './ui/PromptSheet';
 import type { Config, Page } from '@controllerdeck/protocol';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
 initConfigSync(socket);
+initPromptSync(socket);
 
 /** The page to show: the active profile's first page (page navigation arrives with 03/06). */
 function currentPage(config: Config | null): Page | undefined {
@@ -64,6 +67,7 @@ export function App() {
       {showSettings && (
         <SettingsSheet settings={settings} update={update} onClose={() => setShowSettings(false)} />
       )}
+      <PromptSheet />
     </div>
   );
 }

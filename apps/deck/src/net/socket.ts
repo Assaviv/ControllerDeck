@@ -6,6 +6,8 @@ type Pending = { resolve: (r: Result) => void; reject: (e: Error) => void; timer
 
 const MAX_BACKOFF_MS = 5000;
 const INVOKE_TIMEOUT_MS = 5000;
+/** The daemon waits 60s for a prompt answer; give the waiting invoke a little longer. */
+const PROMPT_WAIT_MS = 65_000;
 
 /** One WebSocket to the daemon, reconnecting forever with capped exponential backoff. */
 export class DeckSocket {
@@ -111,6 +113,7 @@ export class DeckSocket {
     const parsed = ServerMessage.safeParse(json);
     if (!parsed.success) return;
     const msg = parsed.data;
+    if (msg.type === 'prompt.request') this.extendPending(PROMPT_WAIT_MS);
     if (msg.type === 'result') {
       const p = this.pending.get(msg.reqId);
       if (p) {
@@ -120,6 +123,17 @@ export class DeckSocket {
       }
     }
     this.messageListeners.forEach((fn) => fn(msg));
+  }
+
+  /** A prompt is open: the invoke behind it may take up to `ms` now. */
+  private extendPending(ms: number): void {
+    for (const [id, p] of this.pending) {
+      window.clearTimeout(p.timer);
+      p.timer = window.setTimeout(() => {
+        this.pending.delete(id);
+        p.reject(new Error('timeout'));
+      }, ms);
+    }
   }
 
   private setState(s: ConnState): void {

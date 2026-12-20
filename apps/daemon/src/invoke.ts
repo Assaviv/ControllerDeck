@@ -1,6 +1,6 @@
 import type { WebSocket } from 'ws';
 import type { CatalogOptions, Invoke, TileAction } from '@controllerdeck/protocol';
-import { ConnectorError, type ConnectorContext } from './connectors/define.js';
+import { CANCELLED, ConnectorError, type ConnectorContext } from './connectors/define.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import { send } from './ws/send.js';
 
@@ -72,7 +72,9 @@ export function createInvoker(opts: InvokerOptions) {
       reply(true);
     } catch (err) {
       // The stack stays in the log; the phone gets a short string.
-      ctx.log.warn({ err, connector: parsed.connector.id }, 'connector failed');
+      if (!(err instanceof ConnectorError && err.message === CANCELLED)) {
+        ctx.log.warn({ err, connector: parsed.connector.id }, 'connector failed');
+      }
       reply(false, userMessage(err));
     }
   };

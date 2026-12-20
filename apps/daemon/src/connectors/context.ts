@@ -1,12 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { run as defaultRun, type Runner } from '../exec.js';
-import type { ConnectorContext } from './define.js';
+import { ConnectorError, type ConnectorContext } from './define.js';
 
 export interface ContextDeps {
   log: FastifyBaseLogger;
   /** Override for tests; defaults to the guarded `exec.run`. */
   run?: Runner;
-  /** Wired by 02/04 to the invoking socket. */
+  /** Bound to the invoking socket by `server.ts`; absent → `prompt_unavailable`. */
   promptOnPhone?: ConnectorContext['promptOnPhone'];
 }
 
@@ -34,7 +34,7 @@ export function createContext(deps: ContextDeps): ConnectorContext {
     promptOnPhone:
       deps.promptOnPhone ??
       (async () => {
-        throw new Error('prompt_unavailable');
+        throw new ConnectorError('prompt_unavailable');
       }),
   };
 }

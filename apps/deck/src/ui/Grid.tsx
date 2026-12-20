@@ -3,6 +3,7 @@ import type { Page, Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
 import { iconFor } from './icons';
+import { isNeutral } from '../state/prompt';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -22,7 +23,10 @@ function Button({ tile, disabled }: { tile: Tile; disabled: boolean }) {
     setFlash('busy');
     let ok: boolean;
     try {
-      ok = (await socket.invokeTile(tile.id)).ok;
+      const r = await socket.invokeTile(tile.id);
+      // A cancelled prompt: back to idle, no error vibration.
+      if (isNeutral(r)) return setFlash('idle');
+      ok = r.ok;
     } catch {
       ok = false;
     }

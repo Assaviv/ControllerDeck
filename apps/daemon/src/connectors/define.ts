@@ -18,10 +18,11 @@ export interface ConnectorContext {
   /** Shows a desktop notification. */
   notify(text: string): Promise<void>;
   /**
-   * Asks the phone that invoked for a line of text. Resolves to null when cancelled.
-   * Stub until 02/04 wires it to the invoking socket: it throws `prompt_unavailable`.
+   * Asks the phone that invoked for a line of text (max 2000 chars). Waits up to 60s.
+   * Cancel, timeout or disconnect throw `ConnectorError('cancelled')`, which the deck shows
+   * as neutral (no error vibration): just let it propagate.
    */
-  promptOnPhone(title: string, opts?: { placeholder?: string }): Promise<string | null>;
+  promptOnPhone(title: string, opts?: { placeholder?: string }): Promise<string>;
   log: FastifyBaseLogger;
 }
 
@@ -63,6 +64,9 @@ export function defineConnector<P extends z.ZodType>(def: ConnectorDef<P>): Conn
 export function isConnector(value: unknown): value is Connector {
   return typeof value === 'object' && value !== null && BRAND in value;
 }
+
+/** The user cancelled (or ignored) a prompt. The deck treats this error as neutral. */
+export const CANCELLED = 'cancelled';
 
 /** An error whose message is safe and useful to show on the phone (max 200 chars). */
 export class ConnectorError extends Error {

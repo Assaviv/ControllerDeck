@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ConnectorId } from './ids.js';
 import { Config } from './config.js';
 import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
+import { PromptRequest, PromptResponse } from './prompt.js';
 
 export { ConnectorId };
 
@@ -68,6 +69,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   ConfigGet,
   ConfigPut,
   CatalogOptions,
+  PromptResponse,
 ]);
 
 // ---------- Server → Client ----------
@@ -142,6 +144,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   ConfigUpdated,
   Catalog,
   CatalogOptionsResult,
+  PromptRequest,
 ]);
 
 export type Hello = z.infer<typeof Hello>;

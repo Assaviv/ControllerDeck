@@ -1,6 +1,11 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
-import { ClientMessage, type CatalogOptions, type Invoke } from '@controllerdeck/protocol';
+import {
+  ClientMessage,
+  type CatalogOptions,
+  type Invoke,
+  type PromptResponse,
+} from '@controllerdeck/protocol';
 import type { ConfigSync } from './config-sync.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
@@ -40,6 +45,8 @@ export interface ConnectionContext extends AuthContext {
   catalogOptions: (msg: CatalogOptions, socket: WebSocket) => Promise<void>;
   /** Called right after a socket authenticates (`hello.ok`): sends the catalog. */
   onAuthenticated: (socket: WebSocket) => void;
+  /** `prompt.response` from an authenticated socket (02/04). */
+  promptResponse?: (msg: PromptResponse, socket: WebSocket) => void;
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -49,6 +56,11 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
   socket.on('message', (raw, isBinary) => {
     const msg = parseFrame(socket, raw, isBinary, ctx.log);
     if (!msg) return;
+    // The invoke waiting on this answer holds the queue, so answers skip it (authed only).
+    if (msg.type === 'prompt.response' && session.deviceId !== null) {
+      ctx.promptResponse?.(msg, socket);
+      return;
+    }
     queue = queue
       .then(async () => {
         if (socket.readyState !== socket.OPEN) return;
@@ -60,6 +72,7 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         else if (msg.type === 'catalog.options') await ctx.catalogOptions(msg, socket);
         else if (msg.type === 'config.get') ctx.config.get(socket);
         else if (msg.type === 'config.put') await ctx.config.put(msg, socket);
+        else if (msg.type === 'prompt.response') ctx.promptResponse?.(msg, socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');

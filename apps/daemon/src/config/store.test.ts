@@ -9,6 +9,7 @@ import { ConfigStore, type StoreLog } from './store.js';
 
 const validateAction = validatorFromConnectors({
   'web.open': { params: z.strictObject({ url: z.url({ protocol: /^https?$/ }) }) },
+  'web.search': { params: z.strictObject({ engine: z.string(), query: z.string().optional() }) },
 });
 
 let dir: string;

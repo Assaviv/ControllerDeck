@@ -10,6 +10,8 @@ describe('ClientMessage', () => {
     { type: 'invoke', reqId: 'r1', connector: 'web.open', params: { url: 'https://x.y' } },
     { type: 'invoke', reqId: 'r1', tileId: 't1' },
     { type: 'catalog.options', reqId: 'r1', connector: 'apps.launch', field: 'app' },
+    { type: 'prompt.response', promptId: 'p1', text: 'שלום & #' },
+    { type: 'prompt.response', promptId: 'p1', text: null },
   ])('accepts %o', (msg) => {
     expect(ClientMessage.safeParse(msg).success).toBe(true);
   });
@@ -31,6 +33,9 @@ describe('ClientMessage', () => {
     ['invoke tile with params', { type: 'invoke', reqId: 'r', tileId: 't', params: {} }],
     ['empty device name', { type: 'pair.request', deviceName: '  ' }],
     ['not an object', 'hello'],
+    ['prompt text over 2000', { type: 'prompt.response', promptId: 'p', text: 'x'.repeat(2001) }],
+    ['prompt without text', { type: 'prompt.response', promptId: 'p' }],
+    ['prompt empty id', { type: 'prompt.response', promptId: '', text: 'x' }],
   ])('rejects %s', (_name, msg) => {
     expect(ClientMessage.safeParse(msg).success).toBe(false);
   });
@@ -42,6 +47,25 @@ describe('ServerMessage', () => {
     expect(ServerMessage.safeParse({ type: 'result', reqId: 'r', ok: true, x: 1 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('prompt.request', () => {
+  it('accepts a request with and without placeholder; rejects extra fields', () => {
+    expect(
+      ServerMessage.safeParse({
+        type: 'prompt.request',
+        promptId: 'p',
+        title: 'Search',
+        placeholder: 'q',
+      }).success,
+    ).toBe(true);
+    expect(
+      ServerMessage.safeParse({ type: 'prompt.request', promptId: 'p', title: 'S' }).success,
+    ).toBe(true);
+    expect(
+      ServerMessage.safeParse({ type: 'prompt.request', promptId: 'p', title: 'S', x: 1 }).success,
+    ).toBe(false);
   });
 });
 
