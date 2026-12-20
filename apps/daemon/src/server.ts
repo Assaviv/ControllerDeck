@@ -15,11 +15,12 @@ import { connectors } from './connectors/index.js';
 import { run } from './exec.js';
 import { ConfigStore } from './config/store.js';
 import { validatorFromConnectors } from './config/actions.js';
+import { createConfigSync } from './ws/config-sync.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
     deck: ConnectionContext & { revokeDevice: (deviceId: string) => Promise<boolean> };
-    /** The config file. 03/02 wires it to config.get/put and broadcasts its `change` events. */
+    /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
   }
 }
@@ -41,7 +42,8 @@ export async function buildServer(opts: ServerOptions) {
 
   // Register websocket first: its onRequest hook must run before our guard so that a
   // rejected upgrade still gets its raw socket destroyed after the 403.
-  await app.register(fastifyWebsocket, { options: { maxPayload: 64 * 1024 } });
+  // 1 MiB: a whole-config `config.put` can outgrow 64 KiB with many pages.
+  await app.register(fastifyWebsocket, { options: { maxPayload: 1024 * 1024 } });
   app.addHook('onRequest', hostOriginGuard(opts.port));
   app.addHook('onSend', async (_req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -61,12 +63,16 @@ export async function buildServer(opts: ServerOptions) {
   app.decorate('config', config);
   app.addHook('onClose', () => config.close());
 
+  const sockets: ConnectionContext['sockets'] = new Map();
+  const configSync = createConfigSync(config, sockets);
+  app.addHook('onClose', async () => configSync.close());
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
-    sockets: new Map(),
+    sockets,
     log: app.log,
     invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
+    config: configSync,
   };
   app.decorate('deck', { ...ctx, revokeDevice: (id: string) => revokeDevice(ctx, id) });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

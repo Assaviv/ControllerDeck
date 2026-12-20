@@ -1,14 +1,13 @@
 import { z } from 'zod';
+import { ConnectorId } from './ids.js';
+import { Config } from './config.js';
+
+export { ConnectorId };
 
 // All messages are strict objects: unknown fields are rejected, not stripped.
 
 const reqId = z.string().min(1).max(64);
 const deviceId = z.string().min(1).max(64);
-/** Connector ids look like `web.open`, `keys.combo`. */
-export const ConnectorId = z
-  .string()
-  .max(64)
-  .regex(/^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/);
 
 // ---------- Client → Server ----------
 
@@ -37,14 +36,26 @@ export const Invoke = z.strictObject({
   // `app.config.resolveTileAction(tileId)` (03/01) and answers ok:false for unknown tiles.
 });
 
+// ---------- Config sync (03/02). Whole-document replacement with an optimistic rev. ----------
+
+export const ConfigGet = z.strictObject({ type: z.literal('config.get') });
+
+export const ConfigPut = z.strictObject({
+  type: z.literal('config.put'),
+  /** Validated by the daemon (schema + every tile action) before it is saved. */
+  config: z.unknown(),
+  expectedRev: z.number().int().min(0),
+});
+
 // TODO feature 05: input.pointer, input.scroll, input.text, slider.set
-// TODO feature 03: config.get, config.put
 
 export const ClientMessage = z.discriminatedUnion('type', [
   Hello,
   PairRequest,
   PairConfirm,
   Invoke,
+  ConfigGet,
+  ConfigPut,
 ]);
 
 // ---------- Server → Client ----------
@@ -79,9 +90,32 @@ export const ErrorMessage = z.strictObject({
   message: z.string().max(200).optional(),
 });
 
+/** Reply to `config.get`. */
+export const ConfigMessage = z.strictObject({ type: z.literal('config'), config: Config });
+
+/** `config.put` was saved; `rev` is the new revision. */
+export const ConfigOk = z.strictObject({
+  type: z.literal('config.ok'),
+  rev: z.number().int().min(0),
+});
+
+/** `config.put` had a stale `expectedRev`. `current` is the config on the PC. */
+export const ConfigConflict = z.strictObject({
+  type: z.literal('config.conflict'),
+  current: Config,
+});
+
+/** `config.put` failed validation. Nothing was saved. */
+export const ConfigInvalid = z.strictObject({
+  type: z.literal('config.invalid'),
+  error: z.string().max(500),
+});
+
+/** Broadcast to every authenticated socket after a put or a hand edit of config.json. */
+export const ConfigUpdated = z.strictObject({ type: z.literal('config.updated'), config: Config });
+
 // TODO feature 05: state.patch
 // TODO feature 04: context
-// TODO feature 03: config.updated
 // TODO feature 02: catalog
 
 export const ServerMessage = z.discriminatedUnion('type', [
@@ -90,6 +124,11 @@ export const ServerMessage = z.discriminatedUnion('type', [
   AuthFailed,
   Result,
   ErrorMessage,
+  ConfigMessage,
+  ConfigOk,
+  ConfigConflict,
+  ConfigInvalid,
+  ConfigUpdated,
 ]);
 
 export type Hello = z.infer<typeof Hello>;
@@ -103,3 +142,10 @@ export type AuthFailed = z.infer<typeof AuthFailed>;
 export type Result = z.infer<typeof Result>;
 export type ErrorMessage = z.infer<typeof ErrorMessage>;
 export type ServerMessage = z.infer<typeof ServerMessage>;
+export type ConfigGet = z.infer<typeof ConfigGet>;
+export type ConfigPut = z.infer<typeof ConfigPut>;
+export type ConfigMessage = z.infer<typeof ConfigMessage>;
+export type ConfigOk = z.infer<typeof ConfigOk>;
+export type ConfigConflict = z.infer<typeof ConfigConflict>;
+export type ConfigInvalid = z.infer<typeof ConfigInvalid>;
+export type ConfigUpdated = z.infer<typeof ConfigUpdated>;

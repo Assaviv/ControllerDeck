@@ -39,3 +39,52 @@ describe('ServerMessage', () => {
     );
   });
 });
+
+describe('config sync messages', () => {
+  const config = {
+    version: 1,
+    rev: 2,
+    activeProfileId: 'p',
+    profiles: [
+      {
+        id: 'p',
+        name: 'P',
+        pages: [{ id: 'g', name: 'G', grid: { cols: 2, rows: 2 }, tiles: [] }],
+      },
+    ],
+    contextRules: [],
+    settings: {},
+  };
+
+  it.each([{ type: 'config.get' }, { type: 'config.put', config, expectedRev: 2 }])(
+    'client accepts %o',
+    (msg) => {
+      expect(ClientMessage.safeParse(msg).success).toBe(true);
+    },
+  );
+
+  it.each([
+    { type: 'config.get', extra: 1 },
+    { type: 'config.put', config },
+    { type: 'config.put', config, expectedRev: -1 },
+  ])('client rejects %o', (msg) => {
+    expect(ClientMessage.safeParse(msg).success).toBe(false);
+  });
+
+  it.each([
+    { type: 'config', config },
+    { type: 'config.ok', rev: 3 },
+    { type: 'config.conflict', current: config },
+    { type: 'config.invalid', error: 'nope' },
+    { type: 'config.updated', config },
+  ])('server accepts %o', (msg) => {
+    expect(ServerMessage.safeParse(msg).success).toBe(true);
+  });
+
+  it('server rejects a config.updated with an invalid config', () => {
+    expect(
+      ServerMessage.safeParse({ type: 'config.updated', config: { ...config, profiles: [] } })
+        .success,
+    ).toBe(false);
+  });
+});

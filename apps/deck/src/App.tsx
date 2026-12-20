@@ -7,15 +7,29 @@ import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
 import { Grid } from './ui/Grid';
 import { SettingsSheet } from './ui/SettingsSheet';
-import { TILES } from './ui/tiles';
 import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
+import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
+import { initConfigSync, useConfig } from './state/config';
+import type { Config, Page } from '@controllerdeck/protocol';
+
+// Before the first render, so `useConfig` has a store and the cached config starts loading.
+initConfigSync(socket);
+
+/** The page to show: the active profile's first page (page navigation arrives with 03/06). */
+function currentPage(config: Config | null): Page | undefined {
+  const profile = config?.profiles.find((p) => p.id === config.activeProfileId);
+  return profile?.pages[0];
+}
 
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
   const [settings, update] = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const auth = useAuth();
+  const config = useConfig((s) => s.config);
+  const stale = useConfig((s) => s.stale);
+  const page = currentPage(config);
 
   useEffect(() => {
     const off = socket.onState(setConn);
@@ -36,11 +50,15 @@ export function App() {
           <Gear className="h-6 w-6" />
         </button>
       </header>
-      <main className="flex-1">
+      <ChangedElsewhereBanner />
+      <main className="min-h-0 flex-1">
         {auth.phase === 'pairing' ? (
           <PairingScreen {...auth} connected={conn === 'open'} />
+        ) : page ? (
+          // Offline or before the live config arrives: the cached grid, greyed out.
+          <Grid page={page} disabled={auth.phase !== 'ready' || stale} />
         ) : (
-          <Grid tiles={TILES} disabled={auth.phase !== 'ready'} />
+          <p className="p-6 text-center text-slate-400">Loading…</p>
         )}
       </main>
       {showSettings && (

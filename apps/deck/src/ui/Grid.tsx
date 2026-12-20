@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { createElement, useState } from 'react';
+import type { Page, Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
-import type { TileDef } from './tiles';
+import { iconFor } from './icons';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -12,16 +13,19 @@ const FLASH_CLS: Record<Flash, string> = {
   err: 'bg-rose-600',
 };
 
-function Button({ tile, disabled }: { tile: TileDef; disabled: boolean }) {
+function Button({ tile, disabled }: { tile: Tile; disabled: boolean }) {
   const [flash, setFlash] = useState<Flash>('idle');
-  const Icon = tile.icon;
+  const icon = iconFor(tile.icon);
 
   const press = async () => {
     haptics.tap();
     setFlash('busy');
     let ok: boolean;
     try {
-      ok = (await socket.invoke(tile.action.connector, tile.action.params)).ok;
+      // TODO 03/02: switch to invoke{tileId} once 02-core-connectors/01 lands.
+      ok = tile.action
+        ? (await socket.invoke(tile.action.connector, tile.action.params)).ok
+        : false;
     } catch {
       ok = false;
     }
@@ -33,30 +37,32 @@ function Button({ tile, disabled }: { tile: TileDef; disabled: boolean }) {
   return (
     <button
       onClick={press}
-      disabled={disabled}
-      className={`flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl transition-colors duration-150 active:scale-95 disabled:opacity-40 ${FLASH_CLS[flash]}`}
+      disabled={disabled || !tile.action}
+      style={{
+        gridColumn: `${tile.pos.x + 1} / span ${tile.pos.w}`,
+        gridRow: `${tile.pos.y + 1} / span ${tile.pos.h}`,
+        ...(tile.color && flash === 'idle' ? { backgroundColor: tile.color } : {}),
+      }}
+      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl transition-colors duration-150 active:scale-95 disabled:opacity-40 ${FLASH_CLS[flash]}`}
     >
-      <Icon className="h-10 w-10" />
-      <span className="text-sm font-medium">{tile.label}</span>
+      {icon && createElement(icon, { className: 'h-10 w-10' })}
+      {tile.label && <span className="truncate px-1 text-sm font-medium">{tile.label}</span>}
     </button>
   );
 }
 
-export function Grid({
-  tiles,
-  cols = 3,
-  disabled = false,
-}: {
-  tiles: TileDef[];
-  cols?: number;
-  disabled?: boolean;
-}) {
+/** One config page. Tiles sit at their `pos`; empty cells stay empty. */
+export function Grid({ page, disabled = false }: { page: Page; disabled?: boolean }) {
+  const { cols, rows } = page.grid;
   return (
     <div
-      className="grid gap-3 p-3"
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
+      className="grid h-full gap-3 p-3"
+      style={{
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+      }}
     >
-      {tiles.map((t) => (
+      {page.tiles.map((t) => (
         <Button key={t.id} tile={t} disabled={disabled} />
       ))}
     </div>

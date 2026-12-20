@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ConnectorId } from './messages.js';
+import { ConnectorId } from './ids.js';
 
 // The config document stored on the PC (`~/.config/controllerdeck/config.json`).
 // Structure: profiles[] → pages[] → tiles[]. Every id is unique across the whole config,

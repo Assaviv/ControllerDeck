@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
 import { ClientMessage, type Invoke } from '@controllerdeck/protocol';
+import type { ConfigSync } from './config-sync.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
 
@@ -33,6 +34,8 @@ export function parseFrame(
 export interface ConnectionContext extends AuthContext {
   /** Handles an `invoke` from an authenticated socket. */
   invoke: (msg: Invoke, socket: WebSocket, session: Session) => Promise<void>;
+  /** `config.get` / `config.put` from an authenticated socket. */
+  config: Pick<ConfigSync, 'get' | 'put'>;
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -46,7 +49,10 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
       .then(async () => {
         if (socket.readyState !== socket.OPEN) return;
         const forApp = await session.handle(msg);
-        if (forApp && msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+        if (!forApp) return;
+        if (msg.type === 'invoke') await ctx.invoke(msg, socket, session);
+        else if (msg.type === 'config.get') ctx.config.get(socket);
+        else if (msg.type === 'config.put') await ctx.config.put(msg, socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');

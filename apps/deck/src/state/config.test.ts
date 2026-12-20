@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Config } from '@controllerdeck/protocol';
+import { createConfigStore } from './config';
+
+const base = (rev: number, label = 'Google'): Config => ({
+  version: 1,
+  rev,
+  activeProfileId: 'p',
+  profiles: [
+    {
+      id: 'p',
+      name: 'P',
+      pages: [
+        {
+          id: 'main',
+          name: 'Main',
+          grid: { cols: 4, rows: 6 },
+          tiles: [{ id: 't', type: 'button', pos: { x: 0, y: 0, w: 1, h: 1 }, label, props: {} }],
+        },
+      ],
+    },
+  ],
+  contextRules: [],
+  settings: {},
+});
+
+function setup() {
+  const send = vi.fn().mockReturnValue(true);
+  const cache = vi.fn();
+  const store = createConfigStore({ send, cache });
+  return { store, send, cache, s: () => store.getState() };
+}
+
+describe('deck config store', () => {
+  it('config.updated while not editing replaces the config and caches it', () => {
+    const { s, cache } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().receive({ type: 'config.updated', config: base(2, 'New') });
+    expect(s().config?.rev).toBe(2);
+    expect(s().config?.profiles[0]!.pages[0]!.tiles[0]!.label).toBe('New');
+    expect(s().changedElsewhere).toBe(false);
+    expect(s().stale).toBe(false);
+    expect(cache).toHaveBeenLastCalledWith(base(2, 'New'));
+  });
+
+  it('config.updated while editing keeps the draft and raises the banner flag', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().edit();
+    s().setDraft(base(1, 'My edit'));
+    s().receive({ type: 'config.updated', config: base(2, 'Elsewhere') });
+    expect(s().changedElsewhere).toBe(true);
+    expect(s().draft?.profiles[0]!.pages[0]!.tiles[0]!.label).toBe('My edit');
+    expect(s().config?.rev).toBe(2);
+    s().reload();
+    expect(s().draft).toBeNull();
+    expect(s().changedElsewhere).toBe(false);
+  });
+
+  it('save sends config.put with the draft rev; our own broadcast does not raise the banner', () => {
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(3) });
+    s().edit();
+    s().setDraft(base(3, 'Edited'));
+    expect(s().save()).toBe(true);
+    expect(send).toHaveBeenCalledWith({
+      type: 'config.put',
+      config: base(3, 'Edited'),
+      expectedRev: 3,
+    });
+    // The daemon broadcasts before it answers.
+    s().receive({ type: 'config.updated', config: base(4, 'Edited') });
+    expect(s().changedElsewhere).toBe(false);
+    s().receive({ type: 'config.ok', rev: 4 });
+    expect(s().draft).toBeNull();
+    expect(s().config?.rev).toBe(4);
+  });
+
+  it('config.conflict keeps the draft and raises the banner', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(3) });
+    s().edit();
+    s().save();
+    s().receive({ type: 'config.conflict', current: base(5, 'Theirs') });
+    expect(s().changedElsewhere).toBe(true);
+    expect(s().draft).not.toBeNull();
+    expect(s().config?.rev).toBe(5);
+    expect(s().savingRev).toBeNull();
+  });
+
+  it('config.invalid keeps the draft and exposes the error', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().edit();
+    s().save();
+    s().receive({ type: 'config.invalid', error: 'tile t: unknown connector' });
+    expect(s().draft).not.toBeNull();
+    expect(s().saveError).toBe('tile t: unknown connector');
+  });
+
+  it('a cached config renders stale until a live one arrives, and never overrides it', () => {
+    const { s } = setup();
+    s().hydrate(base(1, 'Cached'));
+    expect(s().config?.rev).toBe(1);
+    expect(s().stale).toBe(true);
+    s().receive({ type: 'config', config: base(2) });
+    s().hydrate(base(1, 'Cached'));
+    expect(s().config?.rev).toBe(2);
+    s().disconnected();
+    expect(s().stale).toBe(true);
+  });
+});

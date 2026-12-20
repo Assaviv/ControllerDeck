@@ -24,6 +24,7 @@ export function defaultConfig(): Config {
                 type: 'button',
                 pos: { x: 0, y: 0, w: 1, h: 1 },
                 label: 'Google',
+                icon: 'globe',
                 props: {},
                 action: { connector: 'web.open', params: { url: 'https://www.google.com' } },
               },
