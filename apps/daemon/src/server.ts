@@ -11,12 +11,14 @@ import { PairingManager } from './auth/pairing.js';
 import { notifyPairingCode } from './auth/notify.js';
 import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
-import { connectors } from './connectors/index.js';
-import { run } from './exec.js';
+import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
-    deck: ConnectionContext & { revokeDevice: (deviceId: string) => Promise<boolean> };
+    deck: ConnectionContext & {
+      revokeDevice: (deviceId: string) => Promise<boolean>;
+      registry: ConnectorRegistry;
+    };
   }
 }
 
@@ -28,6 +30,8 @@ export interface ServerOptions {
   /** Defaults to a `notify-send` notification. */
   notify?: (code: string) => Promise<void>;
   logger?: FastifyServerOptions['logger'];
+  /** Defaults to every `*.connector.ts` under `src/connectors/`. */
+  registry?: ConnectorRegistry;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -46,14 +50,26 @@ export async function buildServer(opts: ServerOptions) {
   });
 
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  const registry = opts.registry ?? (await loadRegistry());
+  const connectorLog = app.log.child({ module: 'connectors' });
+  const invoker = createInvoker({
+    registry,
+    makeCtx: () => createContext({ log: connectorLog }),
+  });
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
     sockets: new Map(),
     log: app.log,
-    invoke: createInvoker({ connectors, ctx: { run, log: app.log } }),
+    invoke: invoker.invoke,
+    catalogOptions: invoker.options,
+    onAuthenticated: invoker.catalog,
   };
-  app.decorate('deck', { ...ctx, revokeDevice: (id: string) => revokeDevice(ctx, id) });
+  app.decorate('deck', {
+    ...ctx,
+    registry,
+    revokeDevice: (id: string) => revokeDevice(ctx, id),
+  });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));
 
   const deckDir = opts.deckDir ?? defaultDeckDir;

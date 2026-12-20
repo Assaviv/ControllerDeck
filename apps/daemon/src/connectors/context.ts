@@ -1,0 +1,40 @@
+import type { FastifyBaseLogger } from 'fastify';
+import { run as defaultRun, type Runner } from '../exec.js';
+import type { ConnectorContext } from './define.js';
+
+export interface ContextDeps {
+  log: FastifyBaseLogger;
+  /** Override for tests; defaults to the guarded `exec.run`. */
+  run?: Runner;
+  /** Wired by 02/04 to the invoking socket. */
+  promptOnPhone?: ConnectorContext['promptOnPhone'];
+}
+
+/** Builds the `ctx` handed to a connector's `run` and options providers. */
+export function createContext(deps: ContextDeps): ConnectorContext {
+  const run = deps.run ?? defaultRun;
+  const log = deps.log;
+
+  const exec: ConnectorContext['exec'] = async (cmd, args, opts = {}) => {
+    // `input` is logged by length only: it may be a password typed via keys.type.
+    log.info({ cmd, args, input: opts.input?.length, cwd: opts.cwd }, 'exec');
+    return run(cmd, args, opts);
+  };
+
+  return {
+    exec,
+    log,
+    open: async (target) => {
+      if (target.startsWith('-')) throw new Error('open: target must not start with "-"');
+      await exec('gio', ['open', target]);
+    },
+    notify: async (text) => {
+      await exec('notify-send', ['-a', 'ControllerDeck', 'ControllerDeck', text]);
+    },
+    promptOnPhone:
+      deps.promptOnPhone ??
+      (async () => {
+        throw new Error('prompt_unavailable');
+      }),
+  };
+}

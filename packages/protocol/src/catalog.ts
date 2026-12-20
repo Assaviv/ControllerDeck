@@ -1,0 +1,65 @@
+import { z } from 'zod';
+
+// The connector catalog: what the builder (03/05) can choose from, and how to draw its forms.
+
+const reqId = z.string().min(1).max(64);
+
+/**
+ * UI hints a plain JSON Schema can't express. Set on a zod field with `.meta({ widget })`;
+ * the catalog's JSON Schema carries it as `"x-widget"`.
+ */
+export const Widget = z.enum(['app-picker', 'script-picker', 'key-combo', 'folder']);
+
+/** Short, safe identifier: `[a-z][a-z0-9.-]*`, used for icons and categories. */
+const token = z
+  .string()
+  .max(64)
+  .regex(/^[a-z][a-z0-9.-]*$/);
+
+export const CatalogEntry = z.strictObject({
+  id: z.string().max(64),
+  title: z.string().max(80),
+  category: z.string().max(40),
+  /** An icon name the deck knows (lucide-style, e.g. `globe`). */
+  icon: token,
+  description: z.string().max(300),
+  /** JSON Schema (draft 2020-12) for the connector's params, with `x-widget` hints. */
+  paramsSchema: z.record(z.string(), z.unknown()),
+  /** Param fields whose choices come from `catalog.options`. */
+  optionFields: z.array(z.string().max(64)),
+});
+
+export const OptionItem = z.strictObject({
+  value: z.string().max(512),
+  label: z.string().max(200),
+  icon: z.string().max(512).optional(),
+});
+
+/** S→C, sent right after `hello.ok`. */
+export const Catalog = z.strictObject({
+  type: z.literal('catalog'),
+  connectors: z.array(CatalogEntry),
+});
+
+/** C→S: the choices for one picker field (`apps.launch` → `app`). */
+export const CatalogOptions = z.strictObject({
+  type: z.literal('catalog.options'),
+  reqId,
+  connector: z.string().max(64),
+  field: z.string().min(1).max(64),
+});
+
+/** S→C answer to `catalog.options`. On failure `items` is empty and `error` says why. */
+export const CatalogOptionsResult = z.strictObject({
+  type: z.literal('catalog.options.result'),
+  reqId,
+  items: z.array(OptionItem).max(1000),
+  error: z.string().max(200).optional(),
+});
+
+export type Widget = z.infer<typeof Widget>;
+export type CatalogEntry = z.infer<typeof CatalogEntry>;
+export type OptionItem = z.infer<typeof OptionItem>;
+export type Catalog = z.infer<typeof Catalog>;
+export type CatalogOptions = z.infer<typeof CatalogOptions>;
+export type CatalogOptionsResult = z.infer<typeof CatalogOptionsResult>;

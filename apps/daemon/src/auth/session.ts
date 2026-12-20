@@ -28,7 +28,7 @@ export class Session {
   /** Handles auth messages. Returns true when the message is for the authenticated layer. */
   async handle(msg: ClientMessage): Promise<boolean> {
     if (this.deviceId) {
-      if (msg.type === 'invoke') return true;
+      if (msg.type === 'invoke' || msg.type === 'catalog.options') return true;
       // Already authenticated: hello/pair are no-ops.
       if (msg.type === 'hello') send(this.socket, { type: 'hello.ok', deviceId: this.deviceId });
       return false;

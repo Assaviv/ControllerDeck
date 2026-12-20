@@ -11,14 +11,17 @@ const httpUrl = z
     } catch {
       return false;
     }
-  }, 'Only http and https URLs are allowed');
+  }, 'Only http and https URLs are allowed')
+  .describe('URL');
 
 export const webOpen = defineConnector({
   id: 'web.open',
   title: 'Open URL',
   category: 'Web',
+  icon: 'globe',
+  description: 'Open a web page in the default browser.',
   params: z.strictObject({ url: httpUrl }),
   run: async ({ url }, ctx) => {
-    await ctx.run('gio', ['open', url]);
+    await ctx.open(url);
   },
 });
