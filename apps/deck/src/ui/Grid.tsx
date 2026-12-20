@@ -1,8 +1,9 @@
-import { createElement, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Page, Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
-import { iconFor } from './icons';
+import { TileIcon } from './icons';
+import { tileSurface } from './colors';
 import { isNeutral } from '../state/prompt';
 import { isEditing } from '../state/config';
 import { outputStore } from '../state/output';
@@ -11,11 +12,12 @@ import { autoFit, type Placed } from './autofit';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
+/** Feedback classes (index.css). The tile's own colour stays underneath in every state. */
 const FLASH_CLS: Record<Flash, string> = {
-  idle: 'bg-slate-800',
-  busy: 'bg-slate-700',
-  ok: 'bg-emerald-600',
-  err: 'bg-rose-600',
+  idle: '',
+  busy: 'deck-flash-busy',
+  ok: 'deck-flash-ok',
+  err: 'deck-flash-err',
 };
 
 function Button({
@@ -28,7 +30,7 @@ function Button({
   disabled: boolean;
 }) {
   const [flash, setFlash] = useState<Flash>('idle');
-  const icon = iconFor(tile.icon);
+  const surface = tileSurface(tile);
 
   const press = async () => {
     if (isEditing()) return;
@@ -56,12 +58,14 @@ function Button({
       style={{
         gridColumn: `${at.x + 1} / span ${at.w}`,
         gridRow: `${at.y + 1} / span ${at.h}`,
-        ...(tile.color && flash === 'idle' ? { backgroundColor: tile.color } : {}),
+        ...surface.style,
       }}
-      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl transition-colors duration-150 active:scale-95 disabled:opacity-40 ${FLASH_CLS[flash]}`}
+      data-flash={flash}
+      data-color={surface.base}
+      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 ${surface.text} ${FLASH_CLS[flash]}`}
     >
-      {icon && createElement(icon, { className: 'h-10 w-10' })}
-      {tile.label && <span className="truncate px-1 text-sm font-medium">{tile.label}</span>}
+      <TileIcon name={tile.icon} />
+      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
     </button>
   );
 }

@@ -16,3 +16,56 @@ button {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Tile feedback: the tile keeps its colour; success pulses a white ring, failure a red ring
+   plus a shake, busy breathes gently. */
+@keyframes deck-ok {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.95);
+    filter: brightness(1.35);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(255 255 255 / 0);
+    filter: brightness(1);
+  }
+}
+@keyframes deck-err {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+@keyframes deck-busy {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(0.75);
+  }
+}
+.deck-flash-ok {
+  animation: deck-ok 600ms ease-out;
+  outline: 4px solid rgb(255 255 255 / 0.9);
+  outline-offset: 2px;
+}
+.deck-flash-err {
+  animation: deck-err 400ms ease-in-out;
+  outline: 4px solid #ef4444;
+  outline-offset: 2px;
+}
+.deck-flash-busy {
+  animation: deck-busy 1s ease-in-out infinite;
+}

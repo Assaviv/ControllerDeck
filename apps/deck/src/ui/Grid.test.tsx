@@ -101,3 +101,26 @@ describe('result output', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('Grid colours', () => {
+  it('keeps the tile colour while flashing success and failure', async () => {
+    act(() => store.getState().discard());
+    act(() => deliver({ type: 'config.updated', config: { ...config, rev: 99 } }));
+    render(<Grid page={config.profiles[0]!.pages[0]!} />);
+    const btn = screen.getByRole('button', { name: 'Go' });
+    const bg = btn.style.backgroundImage;
+    expect(btn.getAttribute('data-color')).toBe('#3b82f6'); // web.open → blue
+    expect(bg).toMatch(/linear-gradient/);
+
+    invokeTile.mockResolvedValueOnce({ type: 'result', reqId: 'r', ok: true });
+    await act(async () => fireEvent.click(btn));
+    expect(btn.getAttribute('data-flash')).toBe('ok');
+    expect(btn.className).toMatch(/deck-flash-ok/);
+    expect(btn.style.backgroundImage).toBe(bg);
+
+    invokeTile.mockResolvedValueOnce({ type: 'result', reqId: 'r', ok: false, error: 'x' });
+    await act(async () => fireEvent.click(btn));
+    expect(btn.getAttribute('data-flash')).toBe('err');
+    expect(btn.style.backgroundImage).toBe(bg);
+  });
+});

@@ -1,4 +1,4 @@
-import { createElement, useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import {
   DndContext,
   MouseSensor,
@@ -17,7 +17,8 @@ import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Page, Tile, TilePos } from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
-import { iconFor } from '../ui/icons';
+import { TileIcon } from '../ui/icons';
+import { tileSurface } from '../ui/colors';
 import { fits, moveTile, removeTile, resizeTile, type Cell } from './layout';
 
 // Same padding and gap as the play grid (`p-3 gap-3`), so tiles don't jump between modes.
@@ -67,8 +68,15 @@ function shake(tileId: string) {
   );
 }
 
-function EditTile(props: { tile: Tile; dragging: boolean; onOpen: () => void }) {
-  const { tile, dragging } = props;
+function EditTile(props: {
+  tile: Tile;
+  dragging: boolean;
+  selected: boolean;
+  invalid: boolean;
+  onOpen: () => void;
+}) {
+  const { tile, dragging, selected, invalid } = props;
+  const surface = tileSurface(tile);
   const {
     setNodeRef: moveRef,
     attributes: moveAttrs,
@@ -80,7 +88,6 @@ function EditTile(props: { tile: Tile; dragging: boolean; onOpen: () => void }) 
     attributes: resizeAttrs,
     listeners: resizeListeners,
   } = useDraggable({ id: `resize:${tile.id}`, data: { kind: 'resize', tileId: tile.id } });
-  const icon = iconFor(tile.icon);
 
   return (
     <div
@@ -92,16 +99,26 @@ function EditTile(props: { tile: Tile; dragging: boolean; onOpen: () => void }) 
       onClick={props.onOpen}
       style={{
         ...area(tile.pos),
-        ...(tile.color ? { backgroundColor: tile.color } : {}),
+        ...surface.style,
         ...(t ? { transform: `translate3d(${t.x}px, ${t.y}px, 0)` } : {}),
         touchAction: 'manipulation',
       }}
-      className={`relative flex min-h-0 min-w-0 cursor-grab flex-col items-center justify-center gap-2 rounded-2xl bg-slate-800 outline-2 outline-dashed outline-sky-400/60 ${
-        dragging ? 'z-20 opacity-80 shadow-2xl' : 'z-10'
-      }`}
+      data-invalid={invalid || undefined}
+      className={`relative flex min-h-0 min-w-0 cursor-grab flex-col items-center justify-center gap-2 rounded-3xl ${surface.text} ${
+        invalid
+          ? 'outline-4 outline-rose-500'
+          : selected
+            ? 'outline-4 outline-white'
+            : 'outline-2 outline-dashed outline-white/50'
+      } ${dragging ? 'z-20 opacity-80 shadow-2xl' : 'z-10'}`}
     >
-      {icon && createElement(icon, { className: 'h-10 w-10' })}
-      {tile.label && <span className="truncate px-1 text-sm font-medium">{tile.label}</span>}
+      <TileIcon name={tile.icon} />
+      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
+      {invalid && (
+        <span className="absolute top-1 left-1 rounded-full bg-rose-600 px-2 text-xs font-bold text-white">
+          !
+        </span>
+      )}
       <div
         ref={resizeRef}
         {...resizeAttrs}
@@ -138,6 +155,10 @@ export function GridEditor(props: {
   onChange: (page: Page) => void;
   onAdd: (at: Cell) => void;
   onTileMenu: (tile: Tile) => void;
+  /** The tile open in the inspector (highlighted). */
+  selectedId?: string | null;
+  /** Tiles whose settings are invalid (red outline). */
+  invalidIds?: ReadonlySet<string>;
 }) {
   const { page, onChange } = props;
   const { cols, rows } = page.grid;
@@ -288,6 +309,8 @@ export function GridEditor(props: {
             key={t.id}
             tile={t}
             dragging={active?.tileId === t.id}
+            selected={props.selectedId === t.id}
+            invalid={props.invalidIds?.has(t.id) ?? false}
             onOpen={() => props.onTileMenu(t)}
           />
         ))}

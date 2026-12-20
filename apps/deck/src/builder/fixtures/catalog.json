@@ -1,0 +1,633 @@
+[
+  {
+    "id": "apps.launch",
+    "title": "Launch app",
+    "category": "Apps",
+    "icon": "app-window",
+    "description": "Start an installed application.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
+          "description": "App",
+          "x-widget": "app-picker"
+        }
+      },
+      "required": ["app"],
+      "additionalProperties": false
+    },
+    "optionFields": ["app"]
+  },
+  {
+    "id": "clipboard.to-phone",
+    "title": "Clipboard to phone",
+    "category": "Clipboard",
+    "icon": "clipboard-copy",
+    "description": "Send the PC's clipboard text to the phone.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "clipboard.paste",
+    "title": "Paste snippet",
+    "category": "Clipboard",
+    "icon": "clipboard-paste",
+    "description": "Put a text snippet on the clipboard and paste it into the focused window.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "description": "Text"
+        },
+        "pasteWith": {
+          "default": "Ctrl+V",
+          "description": "Paste keys (Ctrl+Shift+V for terminals)",
+          "type": "string",
+          "enum": ["Ctrl+V", "Ctrl+Shift+V"]
+        }
+      },
+      "required": ["text"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "claude.open",
+    "title": "Open Claude Code",
+    "category": "Dev",
+    "icon": "bot",
+    "description": "Start Claude Code in a project folder, in a new terminal window.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "project": {
+          "description": "Project folder",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "x-widget": "folder"
+        },
+        "args": {
+          "default": "",
+          "description": "Session",
+          "type": "string",
+          "enum": ["", "--continue", "--resume"]
+        }
+      },
+      "required": ["project"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "dev.open-in-vscode",
+    "title": "Open in VS Code",
+    "category": "Dev",
+    "icon": "code",
+    "description": "Open a folder in Visual Studio Code.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "folder": {
+          "description": "Folder",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "x-widget": "folder"
+        }
+      },
+      "required": ["folder"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "files.open-folder",
+    "title": "Open folder",
+    "category": "Files",
+    "icon": "folder-open",
+    "description": "Open a folder in your home directory in the file manager.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Folder",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "x-widget": "folder"
+        }
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "flow.sequence",
+    "title": "Sequence",
+    "category": "Flow",
+    "icon": "list-ordered",
+    "description": "Run several actions in order, with optional waits between them.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "steps": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "connector": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Action"
+                  },
+                  "params": {
+                    "default": {},
+                    "description": "Settings",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": ["connector"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "delayMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000,
+                    "description": "Wait (ms)"
+                  }
+                },
+                "required": ["delayMs"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "description": "Steps",
+          "x-widget": "sequence"
+        },
+        "stopOnError": {
+          "default": true,
+          "description": "Stop at the first failed step",
+          "type": "boolean"
+        }
+      },
+      "required": ["steps"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "keys.combo",
+    "title": "Key combo",
+    "category": "Keys",
+    "icon": "keyboard",
+    "description": "Press a keyboard shortcut in the focused window, e.g. Alt+Left for Back.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "combo": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Keys",
+          "x-widget": "key-combo"
+        }
+      },
+      "required": ["combo"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "keys.type",
+    "title": "Type text",
+    "category": "Keys",
+    "icon": "type",
+    "description": "Type text into the focused window (US layout).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Text"
+        }
+      },
+      "required": ["text"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "media.control",
+    "title": "Media control",
+    "category": "Media",
+    "icon": "play",
+    "description": "Play/pause, next, previous or stop the current media player (playerctl).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["play-pause", "next", "previous", "stop"],
+          "description": "Action"
+        },
+        "player": {
+          "description": "Player (empty = the active one)",
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][\\w.-]*$"
+        }
+      },
+      "required": ["action"],
+      "additionalProperties": false
+    },
+    "optionFields": ["player"]
+  },
+  {
+    "id": "audio.mic-mute",
+    "title": "Mute microphone",
+    "category": "Media",
+    "icon": "mic-off",
+    "description": "Toggle mute on the default microphone (wpctl).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "audio.volume",
+    "title": "Volume",
+    "category": "Media",
+    "icon": "volume-2",
+    "description": "Raise, lower, set or mute the system volume (wpctl).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["up", "down", "set", "mute-toggle"],
+          "description": "Mode"
+        },
+        "step": {
+          "default": 5,
+          "description": "Step (%)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "value": {
+          "description": "Volume (%) for \"set\"",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "scripts.run",
+    "title": "Run script",
+    "category": "Scripts",
+    "icon": "file-terminal",
+    "description": "Run one of your scripts from ~/.config/controllerdeck/scripts (no arguments).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "script": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[\\w.-]+$",
+          "description": "Script",
+          "x-widget": "script-picker"
+        }
+      },
+      "required": ["script"],
+      "additionalProperties": false
+    },
+    "optionFields": ["script"]
+  },
+  {
+    "id": "system.brightness",
+    "title": "Brightness",
+    "category": "System",
+    "icon": "sun",
+    "description": "Raise, lower or set the screen brightness (brightnessctl; laptops/backlights only).",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": ["up", "down", "set"],
+          "description": "Mode"
+        },
+        "value": {
+          "description": "Step or level (%)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": ["mode"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "system.lock",
+    "title": "Lock screen",
+    "category": "System",
+    "icon": "lock",
+    "description": "Lock the desktop session.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "system.notify",
+    "title": "Notification",
+    "category": "System",
+    "icon": "bell",
+    "description": "Show a desktop notification.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Title"
+        },
+        "body": {
+          "default": "",
+          "description": "Body",
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "required": ["title"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "system.screenshot",
+    "title": "Screenshot",
+    "category": "System",
+    "icon": "camera",
+    "description": "Take a screenshot of the whole screen, or open the GNOME screenshot tool.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "default": "interactive",
+          "description": "Mode",
+          "type": "string",
+          "enum": ["interactive", "screen"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "terminal.new",
+    "title": "New terminal",
+    "category": "Terminal",
+    "icon": "terminal",
+    "description": "Open a new terminal window, in a folder of your choice or your home folder.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "cwd": {
+          "description": "Folder",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "x-widget": "folder"
+        }
+      },
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "web.open",
+    "title": "Open URL",
+    "category": "Web",
+    "icon": "globe",
+    "description": "Open a web page in the default browser.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "format": "uri",
+          "description": "URL"
+        }
+      },
+      "required": ["url"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "web.search",
+    "title": "Web search",
+    "category": "Web",
+    "icon": "search",
+    "description": "Search the web. Leave the query empty to type it on the phone.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "engine": {
+          "default": "google",
+          "description": "Search engine",
+          "type": "string",
+          "enum": ["google", "github", "stackoverflow", "youtube", "mdn", "npm"]
+        },
+        "query": {
+          "description": "Query (empty: ask on the phone)",
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "window.cycle-app",
+    "title": "Cycle app's windows",
+    "category": "Windows",
+    "icon": "layers",
+    "description": "Go to the app's next window; focuses or launches it first if needed.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "description": "App",
+          "x-widget": "app-picker"
+        }
+      },
+      "required": ["app"],
+      "additionalProperties": false
+    },
+    "optionFields": ["app"]
+  },
+  {
+    "id": "window.move-to-workspace",
+    "title": "Move window to workspace",
+    "category": "Windows",
+    "icon": "move-right",
+    "description": "Move the active window to a workspace, optionally following it there.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Workspace"
+        },
+        "follow": {
+          "default": false,
+          "description": "Follow the window",
+          "type": "boolean"
+        }
+      },
+      "required": ["workspace"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "window.focus-app",
+    "title": "Switch to app",
+    "category": "Windows",
+    "icon": "app-window",
+    "description": "Bring an app to the front, or launch it if it is not running.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "description": "App",
+          "x-widget": "app-picker"
+        }
+      },
+      "required": ["app"],
+      "additionalProperties": false
+    },
+    "optionFields": ["app"]
+  },
+  {
+    "id": "window.switch-workspace",
+    "title": "Switch workspace",
+    "category": "Windows",
+    "icon": "columns-3",
+    "description": "Go to a workspace by number, or to the one on the left or right.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Workspace"
+        },
+        "direction": {
+          "description": "Direction",
+          "type": "string",
+          "enum": ["left", "right"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "optionFields": []
+  },
+  {
+    "id": "window.action",
+    "title": "Window action",
+    "category": "Windows",
+    "icon": "maximize",
+    "description": "Maximize, unmaximize, minimize, close or toggle fullscreen on the active window.",
+    "paramsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["maximize", "unmaximize", "minimize", "close", "fullscreen"],
+          "description": "Action"
+        }
+      },
+      "required": ["action"],
+      "additionalProperties": false
+    },
+    "optionFields": []
+  }
+]
