@@ -75,11 +75,12 @@ function fakeSocket() {
   return { socket, sent };
 }
 
-function setup() {
+function setup(tiles: Record<string, { connector: string; params: unknown }> = {}) {
   const invoker = createInvoker({
     registry,
     makeCtx: () => createContext({ log }),
     capacity: 1000,
+    resolveTile: (id) => tiles[id],
   });
   return invoker.invoke;
 }
@@ -324,6 +325,34 @@ describe('flow.sequence', () => {
     // Released once done (also after a failure).
     await invoke(seq({ steps: [{ connector: 'terminal.open' }] }, 'd'), socket);
     expect(sent[3]).toMatchObject({ reqId: 'd', ok: true });
+  });
+
+  it('locks tile invokes by tile id: two tiles with the same sequence run side by side', async () => {
+    const action = { connector: 'flow.sequence', params: { steps: [{ connector: 'test.slow' }] } };
+    const invoke = setup({ t1: action, t2: action });
+    const { socket, sent } = fakeSocket();
+    const tile = (tileId: string, reqId: string) => ({ type: 'invoke' as const, reqId, tileId });
+
+    const first = invoke(tile('t1', 'a'), socket);
+    await until(() => gate !== undefined);
+    const release1 = gate!;
+    gate = undefined;
+
+    // Same tile again → busy.
+    await invoke(tile('t1', 'b'), socket);
+    expect(sent).toEqual([{ type: 'result', reqId: 'b', ok: false, error: 'busy' }]);
+
+    // Another tile with the identical action is not blocked.
+    const second = invoke(tile('t2', 'c'), socket);
+    await until(() => gate !== undefined);
+    gate!();
+    gate = undefined;
+    await second;
+    expect(sent[1]).toMatchObject({ reqId: 'c', ok: true });
+
+    release1();
+    await first;
+    expect(sent[2]).toMatchObject({ reqId: 'a', ok: true });
   });
 
   it('runStep outside the invoker refuses to run', async () => {

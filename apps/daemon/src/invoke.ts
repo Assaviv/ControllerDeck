@@ -68,11 +68,12 @@ export function createInvoker(opts: InvokerOptions) {
     // Re-validated even for saved tiles: the registry may have changed since the save.
     const parsed = opts.registry.parse(action.connector, action.params);
     if (!parsed.ok) return reply(false, parsed.error);
-    // One run per tile. Until 03/01 resolves tiles, a tile is identified by its action.
-    // shortcut: when tile invokes land, key this by `tile:${msg.tileId}` instead.
-    const lockKey = parsed.connector.singleFlight
-      ? `action:${msg.connector}:${JSON.stringify(msg.params ?? {})}`
-      : undefined;
+    // One run per tile. Direct connector invokes (no tile) are keyed by their action.
+    const lockKey = !parsed.connector.singleFlight
+      ? undefined
+      : msg.tileId !== undefined
+        ? `tile:${msg.tileId}`
+        : `action:${action.connector}:${JSON.stringify(action.params)}`;
     if (lockKey !== undefined) {
       if (running.has(lockKey)) return reply(false, 'busy');
       running.add(lockKey);
