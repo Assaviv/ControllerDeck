@@ -1,0 +1,30 @@
+# 05 – Add-ons (tile types) — status
+
+Every tile type is an add-on: the user enables it and places it on the grid at any size. This feature adds the registry and the non-button tiles: live status, Claude Code status, sliders, trackpad, keyboard and folders.
+
+| # | Sub-feature | Layer | Depends on | Status | PR |
+|---|---|---|---|---|---|
+| 01 | [Tile add-on registry](01-tile-addon-registry.md) | Deck + Protocol | 03-builder/04 | ⬜ Not started | |
+| 02 | [Status tiles + providers](02-status-tiles.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
+| 03 | [Claude Code hooks](03-claude-code-hooks.md) | Daemon + install | 02 | ⬜ Not started | |
+| 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
+| 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | ⬜ Not started | |
+| 06 | [Folders + page-switch tiles](06-folders-pages.md) | Deck | 01 | ⬜ Not started | |
+
+02, 04, 05 and 06 can run in parallel after 01. 03 needs 02.
+
+Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
+
+## Key decisions
+- **Add-on = `{type, title, icon, defaultSize, minSize, propsSchema (zod), Render, Editor?, hasAction}`**, registered in `apps/deck/src/tiles/`. The built-in Button tile is migrated to this shape too.
+- The daemon knows the add-on **props schemas** (they live in the shared protocol package), so a config `put` validates the tile props as well.
+- **Enabled add-ons** are listed in `settings.enabledAddons`. Disabling one hides it from the add-tile sheet; existing tiles render as "disabled".
+- **High-rate input** (trackpad, sliders) is sent at most once per animation frame, and the daemon applies only the latest value (no queue).
+- Status data is **pull-subscribed**: tiles subscribe by key, and providers poll or listen only while someone is subscribed.
+
+## Out of scope, planned for
+- Third-party add-ons loaded at runtime. For now, all add-ons are in-repo modules.
+- Charts or history in status tiles (a CPU sparkline could come later).
+
+## Branches
+- Feature branch: `feat/addons`. Each sub-feature gets its own branch and a PR into it. One PR merges it into `main` at the end.
