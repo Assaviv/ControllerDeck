@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # ControllerDeck installer (first version). Idempotent: safe to run again.
 #   - installs ydotool (dnf)
-#   - udev rule: /dev/uinput writable by the `input` group
-#   - adds you to `input` (log out and back in afterwards)
+#   - udev rule: /dev/uinput writable by the user logged in at the screen
+#     (TAG+="uaccess": a per-user ACL from systemd-logind; no group membership,
+#     so no other program gets to read /dev/input/* keyboards)
 #   - installs + enables the ydotoold systemd *user* unit
 # Run as your normal user; it calls sudo only for the system steps.
 set -euo pipefail
@@ -15,9 +16,10 @@ fi
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 USER_NAME="$(id -un)"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-UDEV_RULE=/etc/udev/rules.d/80-uinput.rules
-UDEV_LINE='KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"'
-NEED_RELOGIN=0
+# Must sort before 73-seat-late.rules, which turns the uaccess tag into an ACL.
+UDEV_RULE=/etc/udev/rules.d/70-controllerdeck-uinput.rules
+UDEV_LINE='KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"'
+OLD_UDEV_RULE=/etc/udev/rules.d/80-uinput.rules
 UNIT_CHANGED=0
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -30,27 +32,30 @@ else
 fi
 
 step "udev rule ${UDEV_RULE}"
-if [[ -f ${UDEV_RULE} ]] && grep -qxF "${UDEV_LINE}" "${UDEV_RULE}"; then
-  echo "already present"
-else
-  echo "${UDEV_LINE}" | sudo tee "${UDEV_RULE}" >/dev/null
-  sudo udevadm control --reload-rules
-  sudo udevadm trigger --name-match=uinput || true
-  echo "written"
-fi
-# Make sure the module is loaded now and at boot.
+# Make sure the module is loaded now and at boot (before triggering udev).
 if [[ ! -f /etc/modules-load.d/uinput.conf ]]; then
   echo uinput | sudo tee /etc/modules-load.d/uinput.conf >/dev/null
 fi
 sudo modprobe uinput || true
-
-step "group input for ${USER_NAME}"
-if id -nG "${USER_NAME}" | tr ' ' '\n' | grep -qx input; then
-  echo "already a member"
+# An earlier draft of this script used a GROUP="input" rule; drop it if present.
+if [[ -f ${OLD_UDEV_RULE} ]] && grep -q 'GROUP="input"' "${OLD_UDEV_RULE}"; then
+  sudo rm -f "${OLD_UDEV_RULE}"
+  echo "removed old ${OLD_UDEV_RULE}"
+fi
+if [[ -f ${UDEV_RULE} ]] && grep -qxF "${UDEV_LINE}" "${UDEV_RULE}"; then
+  echo "already present"
 else
-  sudo usermod -aG input "${USER_NAME}"
-  NEED_RELOGIN=1
-  echo "added (log out and back in for it to apply)"
+  echo "${UDEV_LINE}" | sudo tee "${UDEV_RULE}" >/dev/null
+  echo "written"
+fi
+sudo udevadm control --reload-rules
+sudo udevadm trigger --action=change --name-match=uinput || true
+sudo udevadm settle || true
+if getfacl -p /dev/uinput 2>/dev/null | grep -q "^user:${USER_NAME}:rw"; then
+  echo "/dev/uinput: ${USER_NAME} has rw (uaccess ACL)"
+else
+  echo "warning: no uaccess ACL on /dev/uinput yet; it is applied for the user at the active seat." >&2
+  echo "         If key tiles report ydotoold errors, log out and back in once." >&2
 fi
 
 step "ydotoold user unit"
@@ -63,17 +68,9 @@ else
   echo "unit installed"
 fi
 systemctl --user daemon-reload
-if [[ ${NEED_RELOGIN} -eq 1 ]] || ! id -nG | tr ' ' '\n' | grep -qx input; then
-  # This session doesn't have the group yet: enable for next login, don't start now.
-  systemctl --user enable ydotoold.service
-  echo "enabled; it starts after you log out and back in"
-else
-  systemctl --user enable --now ydotoold.service
-  if [[ ${UNIT_CHANGED} -eq 1 ]]; then systemctl --user restart ydotoold.service; fi
-  echo "enabled and running: $(systemctl --user is-active ydotoold.service)"
-fi
+systemctl --user enable --now ydotoold.service
+if [[ ${UNIT_CHANGED} -eq 1 ]]; then systemctl --user restart ydotoold.service; fi
+echo "enabled: $(systemctl --user is-active ydotoold.service)"
 
 step "done"
-if [[ ${NEED_RELOGIN} -eq 1 ]]; then
-  echo "Log out and back in, then check: systemctl --user status ydotoold"
-fi
+echo "Check: systemctl --user status ydotoold"

@@ -1,6 +1,6 @@
 # ydotoold (systemd *user* unit) — the uinput daemon ControllerDeck's keys.* connectors use.
 # Installed by scripts/install.sh to ~/.config/systemd/user/ydotoold.service.
-# Needs write access to /dev/uinput: the udev rule in install.sh gives it to the `input` group.
+# Needs write access to /dev/uinput: the uaccess udev rule in install.sh gives it to the user at the active seat.
 [Unit]
 Description=ydotoold (virtual input device for ControllerDeck)
 Documentation=man:ydotoold(8)

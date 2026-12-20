@@ -6,7 +6,7 @@ Send key combos and type text into the focused window on Wayland. This covers Ba
 ## Implementation
 1. `scripts/install.sh` (first version, idempotent):
    - `sudo dnf install ydotool`
-   - The udev rule `/etc/udev/rules.d/80-uinput.rules`: `KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"`, then add the user to `input`.
+   - The udev rule `/etc/udev/rules.d/70-controllerdeck-uinput.rules`: `KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"`. systemd-logind gives the user at the active seat an ACL on `/dev/uinput`. No `input` group membership: that group can read every keyboard (`/dev/input/*`), so any process of the user could keylog. (Changed from the first draft's group rule on 2026-12-20.)
    - A user unit `ydotoold.service` with `--socket-path=$XDG_RUNTIME_DIR/.ydotool_socket`, enabled with `systemctl --user enable --now`.
 2. `src/connectors/keys/keymap.ts`: map from friendly names (`Ctrl`, `Alt`, `Shift`, `Super`, `A`–`Z`, `F1`–`F12`, `Left`, `Enter`, …) to Linux input event codes.
 3. `keys.combo`: params `{ combo: string }` with `.meta({widget:'key-combo'})`, validated against the keymap (e.g. `Ctrl+Shift+T`). The run step presses the keys in order and releases them in reverse (`ydotool key 29:1 42:1 20:1 20:0 42:0 29:0`), with `YDOTOOL_SOCKET` set.

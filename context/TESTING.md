@@ -17,10 +17,11 @@ corepack pnpm install && corepack pnpm -r build
 sudo dnf install playerctl
 sudo dnf install brightnessctl      # optional
 
-# ydotool for key combos / typing / paste: installs ydotool, a udev rule for /dev/uinput,
-# adds you to the `input` group and enables the ydotoold user unit. Safe to re-run.
+# ydotool for key combos / typing / paste: installs ydotool, a udev "uaccess" rule that lets
+# only the user at the screen write /dev/uinput (no group membership), and starts the ydotoold
+# user unit. Safe to re-run.
 scripts/install.sh
-# → if it says "log out and back in", do that, then: systemctl --user status ydotoold
+# → then check: systemctl --user status ydotoold   (should be active)
 
 # GNOME extension (window connectors + active-window context)
 scripts/install-extension.sh
@@ -249,7 +250,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 | Symptom | Fix |
 |---|---|
 | `pnpm: command not found` | Use `corepack pnpm …` (corepack ships with Node 22). Don't install pnpm globally. |
-| Key tiles (Back/Forward/Sequence/Paste sig) flash red, log says `ydotoold not running` | `systemctl --user status ydotoold`. If it's inactive: `systemctl --user enable --now ydotoold`. If it fails with permission denied on `/dev/uinput`, you're not in the `input` group in this session yet: log out and back in (check with `id -nG`). Re-run `scripts/install.sh` if the udev rule is missing. |
+| Key tiles (Back/Forward/Sequence/Paste sig) flash red, log says `ydotoold not running` | `systemctl --user status ydotoold`. If it's inactive: `systemctl --user enable --now ydotoold`. If it fails with permission denied on `/dev/uinput`, check `getfacl /dev/uinput` lists `user:<you>:rw`. If not, re-run `scripts/install.sh`; if it still isn't there, log out and back in once (the ACL is applied to the user at the active seat). |
 | Log says `ydotool not installed` | `scripts/install.sh` (it runs `sudo dnf install ydotool`). |
 | Window tiles flash red, `GNOME extension not active`; the context line says "GNOME extension not available" | `gnome-extensions info controllerdeck@local`. If it's not listed: run `scripts/install-extension.sh` and **log out and back in**. If it's listed but disabled: `gnome-extensions enable controllerdeck@local`. Errors: `journalctl --user -b /usr/bin/gnome-shell \| grep -i controllerdeck`. |
 | Daemon won't start: `EADDRINUSE 127.0.0.1:7420` | Something already uses the port — usually another daemon (the systemd unit or an old terminal). `ss -ltnp 'sport = :7420'` shows the PID; stop it (`systemctl --user stop controllerdeck`, or Ctrl+C in the other terminal). |
