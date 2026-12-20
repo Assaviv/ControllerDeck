@@ -8,7 +8,7 @@ Everyday system actions, clipboard snippets, and the one controlled escape hatch
 2. `system.screenshot`: params `{ mode: enum[interactive, screen] }`. Call GNOME's `org.gnome.Shell.Screenshot` over D-Bus (`gdbus call`), or fall back to the `Print` key via ydotool (`Print` = screenshot UI, `Shift+Print` = full screen). GNOME usually denies that D-Bus API to non-allow-listed callers, so the key fallback is the normal path.
 3. `system.brightness`: params `{ mode: up|down|set, value? }` → `brightnessctl set 10%+` (skip it if the hardware is not supported).
 4. `system.notify`: params `{ title, body }` → `notify-send`.
-5. `clipboard.paste`: params `{ text }` → `wl-copy` with the text on stdin, then `keys.combo Ctrl+V`.
+5. `clipboard.paste`: params `{ text, pasteWith: Ctrl+V | Ctrl+Shift+V (terminals), default Ctrl+V }` → `wl-copy` with the text on stdin, then `sendCombo` from `keys/ydotool.ts` (02/02).
 6. `clipboard.to-phone` (ids can't be camelCase) → `wl-paste --no-newline --type text` (capped at 64 KB) is sent to the deck in the new optional `result.output` field (protocol `Result.output`, max 64 KiB; connectors return `{ output }` from `run`). The deck shows it and offers "copy on phone" (`navigator.clipboard.writeText`).
 7. `scripts.run`: params `{ script }` with `.meta({widget:'script-picker'})`.
    - The options list the executable regular files directly in `~/.config/controllerdeck/scripts/`.

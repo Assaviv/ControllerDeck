@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ConnectorError, defineConnector, type ConnectorContext } from '../define.js';
+import { defineConnector, type ConnectorContext } from '../define.js';
+import { sendCombo } from '../keys/ydotool.js';
 
 const DEST = ['--session', '--dest', 'org.gnome.Shell.Screenshot'];
 const PATH = ['--object-path', '/org/gnome/Shell/Screenshot'];
@@ -25,13 +26,6 @@ async function viaDbus(mode: 'interactive' | 'screen', ctx: ConnectorContext): P
   }
 }
 
-/** Key fallback; set by `fallbackKeys` so the keys helper can be swapped in tests. */
-export const fallbackKeys = {
-  press: async (_combo: string, _ctx: ConnectorContext): Promise<void> => {
-    throw new ConnectorError('screenshot failed (GNOME denied it and keys are unavailable)');
-  },
-};
-
 export const systemScreenshot = defineConnector({
   id: 'system.screenshot',
   title: 'Screenshot',
@@ -44,6 +38,6 @@ export const systemScreenshot = defineConnector({
   run: async ({ mode }, ctx) => {
     if (await viaDbus(mode, ctx)) return;
     // GNOME: Print opens the screenshot UI, Shift+Print captures the full screen.
-    await fallbackKeys.press(mode === 'screen' ? 'Shift+Print' : 'Print', ctx);
+    await sendCombo(ctx, mode === 'screen' ? 'Shift+Print' : 'Print');
   },
 });

@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Mock execa (which also carries every gdbus D-Bus call): nothing locks, notifies,
 // screenshots, changes brightness or reads the clipboard.
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
+// No real key presses either.
+vi.mock('../keys/ydotool.js', () => ({ sendCombo: vi.fn().mockResolvedValue(undefined) }));
 
 const { execa } = await import('execa');
 const { createContext } = await import('../context.js');
 const { systemLock, systemBrightness, systemNotify } = await import('./system.connector.js');
-const { systemScreenshot, fallbackKeys } = await import('./screenshot.connector.js');
+const { systemScreenshot } = await import('./screenshot.connector.js');
+const { clipboardPaste } = await import('../clipboard/paste.connector.js');
+const { sendCombo } = await import('../keys/ydotool.js');
 const { clipboardToPhone, MAX_CLIPBOARD } = await import('../clipboard/to-phone.connector.js');
 
 const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never });
@@ -16,7 +20,10 @@ const argv = () =>
 const exitWith = (exitCode: number) =>
   vi.mocked(execa).mockRejectedValueOnce(Object.assign(new Error('exit'), { exitCode }));
 
-beforeEach(() => vi.mocked(execa).mockClear());
+beforeEach(() => {
+  vi.mocked(execa).mockClear();
+  vi.mocked(sendCombo).mockClear();
+});
 
 describe('system.lock', () => {
   it('runs loginctl lock-session', async () => {
@@ -102,9 +109,17 @@ describe('system.screenshot', () => {
 
   it('falls back to the Print key when GNOME denies the call', async () => {
     exitWith(1);
-    const press = vi.spyOn(fallbackKeys, 'press').mockResolvedValueOnce();
     await systemScreenshot.run({ mode: 'screen' }, ctx);
-    expect(press).toHaveBeenCalledWith('Shift+Print', ctx);
+    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Shift+Print');
+    exitWith(1);
+    await systemScreenshot.run({ mode: 'interactive' }, ctx);
+    expect(sendCombo).toHaveBeenLastCalledWith(ctx, 'Print');
+  });
+
+  it('does not press keys when D-Bus worked', async () => {
+    vi.mocked(execa).mockResolvedValueOnce({ exitCode: 0, stdout: "(true, '/x.png')" } as never);
+    await systemScreenshot.run({ mode: 'screen' }, ctx);
+    expect(sendCombo).not.toHaveBeenCalled();
   });
 });
 
@@ -125,4 +140,37 @@ describe('clipboard.to-phone', () => {
     exitWith(1);
     await expect(clipboardToPhone.run({}, ctx)).rejects.toThrow('clipboard has no text');
   });
+});
+
+describe('clipboard.paste', () => {
+  it('copies via wl-copy stdin, then presses Ctrl+V', async () => {
+    await clipboardPaste.run(clipboardPaste.params.parse({ text: 'secret snippet' }), ctx);
+    const [file, args, opts] = vi.mocked(execa).mock.calls[0] as unknown as [
+      string,
+      string[],
+      Record<string, unknown>,
+    ];
+    expect([file, args]).toEqual(['wl-copy', []]);
+    expect(opts.input).toBe('secret snippet');
+    expect(opts.shell).toBe(false);
+    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+V');
+  });
+
+  it('can paste with Ctrl+Shift+V for terminals', async () => {
+    await clipboardPaste.run({ text: 'ls', pasteWith: 'Ctrl+Shift+V' }, ctx);
+    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+Shift+V');
+  });
+
+  it('does not press keys if wl-copy fails', async () => {
+    vi.mocked(execa).mockRejectedValueOnce(Object.assign(new Error('spawn'), { code: 'ENOENT' }));
+    await expect(clipboardPaste.run({ text: 'x', pasteWith: 'Ctrl+V' }, ctx)).rejects.toThrow(
+      'wl-copy is not installed',
+    );
+    expect(sendCombo).not.toHaveBeenCalled();
+  });
+
+  it.each([{ text: '' }, { text: 'x'.repeat(65537) }, { text: 'x', pasteWith: 'Alt+F4' }])(
+    'rejects %j',
+    (p) => expect(clipboardPaste.params.safeParse(p).success).toBe(false),
+  );
 });

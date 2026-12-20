@@ -1,0 +1,24 @@
+import { z } from 'zod';
+import { defineConnector } from '../define.js';
+import { sendCombo } from '../keys/ydotool.js';
+import { execTool } from '../../system/tools.js';
+
+export const clipboardPaste = defineConnector({
+  id: 'clipboard.paste',
+  title: 'Paste snippet',
+  category: 'Clipboard',
+  icon: 'clipboard-paste',
+  description: 'Put a text snippet on the clipboard and paste it into the focused window.',
+  params: z.strictObject({
+    text: z.string().min(1).max(65536).describe('Text'),
+    pasteWith: z
+      .enum(['Ctrl+V', 'Ctrl+Shift+V'])
+      .default('Ctrl+V')
+      .describe('Paste keys (Ctrl+Shift+V for terminals)'),
+  }),
+  run: async ({ text, pasteWith }, ctx) => {
+    // Text on stdin, never in argv (it would show in `ps`).
+    await execTool(ctx, 'wl-copy', [], { input: text });
+    await sendCombo(ctx, pasteWith);
+  },
+});
