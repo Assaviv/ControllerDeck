@@ -1,11 +1,11 @@
 import { ServerMessage, type ClientMessage, type Result } from '@controllerdeck/protocol';
+import { DEFAULT_INVOKE_TIMEOUT_MS } from './timeouts';
 
 export type ConnState = 'connecting' | 'open' | 'closed';
 
 type Pending = { resolve: (r: Result) => void; reject: (e: Error) => void; timer: number };
 
 const MAX_BACKOFF_MS = 5000;
-const INVOKE_TIMEOUT_MS = 5000;
 /** The daemon waits 60s for a prompt answer; give the waiting invoke a little longer. */
 const PROMPT_WAIT_MS = 65_000;
 
@@ -50,18 +50,25 @@ export class DeckSocket {
     return true;
   }
 
-  /** Runs a saved tile. The daemon resolves its action from its own config. */
-  invokeTile(tileId: string): Promise<Result> {
-    return this.request((reqId) => ({ type: 'invoke', reqId, tileId }));
+  /**
+   * Runs a saved tile. The daemon resolves its action from its own config.
+   * `timeoutMs` comes from `invokeTimeoutMs(tile.action)` for long-running connectors.
+   */
+  invokeTile(tileId: string, timeoutMs = DEFAULT_INVOKE_TIMEOUT_MS): Promise<Result> {
+    return this.request((reqId) => ({ type: 'invoke', reqId, tileId }), timeoutMs);
   }
 
   /** Runs a catalog connector directly (builder "test" button, 03/05). */
-  invoke(connector: string, params: Record<string, unknown>): Promise<Result> {
-    return this.request((reqId) => ({ type: 'invoke', reqId, connector, params }));
+  invoke(
+    connector: string,
+    params: Record<string, unknown>,
+    timeoutMs = DEFAULT_INVOKE_TIMEOUT_MS,
+  ): Promise<Result> {
+    return this.request((reqId) => ({ type: 'invoke', reqId, connector, params }), timeoutMs);
   }
 
-  /** Sends a request and settles on the matching `result`, or rejects after 5s. */
-  private request(build: (reqId: string) => ClientMessage): Promise<Result> {
+  /** Sends a request and settles on the matching `result`, or rejects after `timeoutMs`. */
+  private request(build: (reqId: string) => ClientMessage, timeoutMs: number): Promise<Result> {
     const reqId = crypto.randomUUID();
     return new Promise<Result>((resolve, reject) => {
       if (!this.send(build(reqId))) {
@@ -71,7 +78,7 @@ export class DeckSocket {
       const timer = window.setTimeout(() => {
         this.pending.delete(reqId);
         reject(new Error('timeout'));
-      }, INVOKE_TIMEOUT_MS);
+      }, timeoutMs);
       this.pending.set(reqId, { resolve, reject, timer });
     });
   }

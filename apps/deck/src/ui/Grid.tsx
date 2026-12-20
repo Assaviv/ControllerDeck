@@ -5,6 +5,8 @@ import * as haptics from '../device/haptics';
 import { iconFor } from './icons';
 import { isNeutral } from '../state/prompt';
 import { isEditing } from '../state/config';
+import { outputStore } from '../state/output';
+import { invokeTimeoutMs } from '../net/timeouts';
 
 type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -25,10 +27,11 @@ function Button({ tile, disabled }: { tile: Tile; disabled: boolean }) {
     setFlash('busy');
     let ok: boolean;
     try {
-      const r = await socket.invokeTile(tile.id);
+      const r = await socket.invokeTile(tile.id, invokeTimeoutMs(tile.action));
       // A cancelled prompt: back to idle, no error vibration.
       if (isNeutral(r)) return setFlash('idle');
       ok = r.ok;
+      if (r.ok && r.output) outputStore.getState().show(r.output, tile.label || 'Output');
     } catch {
       ok = false;
     }

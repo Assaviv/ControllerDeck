@@ -13,6 +13,7 @@ import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
 import { PromptSheet } from './ui/PromptSheet';
+import { OutputSheet } from './ui/OutputSheet';
 import { ContextLine } from './ui/ContextLine';
 import { EditableDeck, EditButton } from './builder/EditableDeck';
 import { currentPage } from './builder/layout';
@@ -83,6 +84,7 @@ export function App() {
         />
       )}
       <PromptSheet />
+      <OutputSheet />
     </div>
   );
 }

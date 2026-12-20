@@ -9,6 +9,7 @@ vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }
 
 const { initConfigSync } = await import('../state/config');
 const { Grid } = await import('./Grid');
+const { OutputSheet } = await import('./OutputSheet');
 
 const config: Config = {
   version: 1,
@@ -65,6 +66,38 @@ describe('Grid while editing', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Go/ }));
     });
-    expect(invokeTile).toHaveBeenCalledWith('t');
+    expect(invokeTile).toHaveBeenCalledWith('t', 5000);
+  });
+});
+
+describe('result output', () => {
+  it('shows result.output in a sheet with a "Copy on phone" button', async () => {
+    store.getState().discard();
+    invokeTile.mockResolvedValueOnce({
+      type: 'result',
+      reqId: 'x',
+      ok: true,
+      output: 'hello\nworld',
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(
+      <>
+        <Grid page={config.profiles[0]!.pages[0]!} />
+        <OutputSheet />
+      </>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Go/ }));
+    });
+    const dialog = screen.getByRole('dialog', { name: 'Go' });
+    expect(dialog.querySelector('pre')?.textContent).toBe('hello\nworld');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy on phone' }));
+    });
+    expect(writeText).toHaveBeenCalledWith('hello\nworld');
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
