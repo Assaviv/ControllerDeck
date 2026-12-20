@@ -83,6 +83,8 @@ export const Result = z.strictObject({
   reqId,
   ok: z.boolean(),
   error: z.string().max(200).optional(),
+  /** Text for the deck to show (script stdout, clipboard text). Max 64 KiB. */
+  output: z.string().max(65536).optional(),
 });
 
 export const ErrorMessage = z.strictObject({

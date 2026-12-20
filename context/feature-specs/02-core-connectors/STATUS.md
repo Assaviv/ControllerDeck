@@ -10,7 +10,7 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
 | 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ⬜ Not started | |
-| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | ⬜ Not started | |
+| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | 🟨 Code + tests done, manual checks pending (branch `feat/core-connectors-05-07`) | |
 
 02–07 each add separate files under `apps/daemon/src/connectors/`, so they can run in parallel after 01.
 
@@ -28,6 +28,10 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - **Errors (01):** a connector throws `ConnectorError('ydotoold not running')` for a message the phone should show; any other error becomes `failed`, and the stack goes to the log only.
 - **`ctx` (01):** built per request by `createContext()` (so 02/04 can bind `promptOnPhone` to the invoking socket): `exec(cmd, args, {timeoutMs?, input?, cwd?, env?})` returns `{stdout, exitCode}`, `open(target)` (`gio open`, rejects `-…`), `notify(text)`, `promptOnPhone()` (throws `prompt_unavailable` until 02/04), `log`. `exec` always passes `shell:false` and throws on any option outside that allow-list, `shell` included, even through a cast. `input` is logged by length only.
 - **Protocol (01):** `catalog{connectors: CatalogEntry[]}` is sent right after `hello.ok`. `CatalogEntry` adds `optionFields` (fields that have an options provider). `catalog.options{reqId, connector, field}` → `catalog.options.result{reqId, items, error?}`, sharing the per-socket rate limit with `invoke`. `invoke` is one strict object with exactly one of `connector` (+ optional `params`, treated as `{}`) or `tileId`; tile invokes answer `ok:false, error:'tile_actions_unavailable'` until 03/01 fills the extension point in `invoke.ts`. `tileTypes` from the PLAN's catalog message is not added yet (05/x).
+
+- **Ids are lowercase (05/07):** `ConnectorId` is `^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$`, so the spec names `audio.micMute` / `clipboard.toPhone` became `audio.mic-mute` / `clipboard.to-phone`.
+- **Connector output (07):** `run` may return `{ output: string }`; `invoke` puts it in the new optional `result.output` (protocol, max 64 KiB). Used by `clipboard.to-phone` (clipboard text) and `scripts.run` (first 4 KB of stdout). The deck does not show it yet: it needs a result sheet with "copy on phone" (`navigator.clipboard.writeText`), and its 5s `INVOKE_TIMEOUT_MS` is shorter than the 60s script timeout.
+- **`execTool()` (05):** `src/system/tools.ts` wraps `ctx.exec`; a missing binary (ENOENT) becomes `ConnectorError('<cmd> is not installed')`.
 
 ## Adding a connector (for 02–07)
 1. Create `apps/daemon/src/connectors/<area>-<action>.connector.ts` (or `<area>/<action>.connector.ts`).
