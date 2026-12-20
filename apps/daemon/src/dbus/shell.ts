@@ -18,6 +18,26 @@ const SHELL_XML = `
     <signal name="ActiveWindowChanged"><arg name="json" type="s"/></signal>
     <method name="GetActiveWindow"><arg name="json" type="s" direction="out"/></method>
     <method name="ListWindows"><arg name="json" type="s" direction="out"/></method>
+    <method name="FocusWindow">
+      <arg name="id" type="t" direction="in"/><arg name="ok" type="b" direction="out"/>
+    </method>
+    <method name="FocusApp">
+      <arg name="appId" type="s" direction="in"/><arg name="ok" type="b" direction="out"/>
+    </method>
+    <method name="CycleApp">
+      <arg name="appId" type="s" direction="in"/><arg name="ok" type="b" direction="out"/>
+    </method>
+    <method name="MoveToWorkspace">
+      <arg name="id" type="t" direction="in"/><arg name="ws" type="i" direction="in"/>
+      <arg name="ok" type="b" direction="out"/>
+    </method>
+    <method name="SwitchWorkspace">
+      <arg name="ws" type="i" direction="in"/><arg name="ok" type="b" direction="out"/>
+    </method>
+    <method name="WindowAction">
+      <arg name="id" type="t" direction="in"/><arg name="action" type="s" direction="in"/>
+      <arg name="ok" type="b" direction="out"/>
+    </method>
   </interface>
 </node>`;
 
@@ -33,6 +53,16 @@ const DBUS_XML = `
   </interface>
 </node>`;
 
+/** Extension methods that return `ok: boolean`. Window ids are passed as bigint (D-Bus `t`). */
+export interface ShellCalls {
+  FocusWindow: [id: bigint];
+  FocusApp: [appId: string];
+  CycleApp: [appId: string];
+  MoveToWorkspace: [id: bigint, ws: number];
+  SwitchWorkspace: [ws: number];
+  WindowAction: [id: bigint, action: string];
+}
+
 /** What the client needs from the bus. Faked in unit tests. */
 export interface ShellTransport {
   /** Calls `cb` when `org.controllerdeck.Shell` gains or loses its owner. */
@@ -40,6 +70,9 @@ export interface ShellTransport {
   hasOwner(): Promise<boolean>;
   onActiveWindowChanged(cb: (json: string) => void): void;
   getActiveWindow(): Promise<string>;
+  listWindows(): Promise<string>;
+  /** Calls one of the extension's action methods; resolves to its `ok`. */
+  call<M extends keyof ShellCalls>(method: M, ...args: ShellCalls[M]): Promise<boolean>;
   /** Fatal bus errors (e.g. the session bus went away). */
   onError(cb: (err: Error) => void): void;
   close(): void;
@@ -57,16 +90,55 @@ export function parseWindowJson(text: string): WindowInfo | null | undefined {
   if (text.trim() === '' || text.trim() === 'null') return null;
   let raw: unknown;
   try {
-    raw = JSON.parse(text.replace(/("id"\s*:\s*)(\d+)/, '$1"$2"'));
+    raw = JSON.parse(quoteIds(text));
   } catch {
     return undefined;
   }
+  return toWindowInfo(raw);
+}
+
+/** Parses `ListWindows` JSON (an array of windows). Malformed entries are dropped. */
+export function parseWindowListJson(text: string): WindowInfo[] | undefined {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(quoteIds(text));
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(raw)) return undefined;
+  return raw.map(toWindowInfo).filter((w): w is WindowInfo => w !== undefined && w !== null);
+}
+
+/** Turns every numeric `"id": 123` into `"id": "123"` so uint64 ids survive JSON.parse. */
+const quoteIds = (text: string) => text.replace(/("id"\s*:\s*)(\d+)/g, '$1"$2"');
+
+function toWindowInfo(raw: unknown): WindowInfo | undefined {
   if (raw && typeof raw === 'object' && typeof (raw as { title?: unknown }).title === 'string') {
     const r = raw as { title: string };
     if (r.title.length > MAX_TITLE) r.title = r.title.slice(0, MAX_TITLE);
   }
   const parsed = WindowInfo.safeParse(raw);
   return parsed.success ? parsed.data : undefined;
+}
+
+export type WindowActionName = 'maximize' | 'unmaximize' | 'minimize' | 'close' | 'fullscreen';
+
+/**
+ * What connectors get as `ctx.shell`. Workspaces are 0-based here, like on D-Bus.
+ * Window ids are decimal strings; they become bigint only at the D-Bus call.
+ * Methods throw when the bus call fails (e.g. the extension went away).
+ */
+export interface ShellApi {
+  /** True while the extension is on the bus. */
+  readonly available: boolean;
+  activeWindow(): Promise<WindowInfo | null>;
+  listWindows(): Promise<WindowInfo[]>;
+  focusWindow(id: string): Promise<boolean>;
+  focusApp(appId: string): Promise<boolean>;
+  cycleApp(appId: string): Promise<boolean>;
+  moveToWorkspace(id: string, ws: number): Promise<boolean>;
+  switchWorkspace(ws: number): Promise<boolean>;
+  windowAction(id: string, action: WindowActionName): Promise<boolean>;
 }
 
 export interface ShellClientOptions {
@@ -80,9 +152,9 @@ export interface ShellClientOptions {
  * Follows the GNOME extension over D-Bus and keeps the ContextStore up to date.
  * Never throws: if the bus or the extension is missing, `shellAvailable` is false.
  */
-export class ShellClient {
+export class ShellClient implements ShellApi {
   private transport: ShellTransport | null = null;
-  private available = false;
+  private onBus = false;
   /** Bumped on every signal/owner change so a slow GetActiveWindow reply can't overwrite newer data. */
   private generation = 0;
 
@@ -120,6 +192,46 @@ export class ShellClient {
     this.transport = null;
   }
 
+  get available(): boolean {
+    return this.onBus;
+  }
+
+  async activeWindow(): Promise<WindowInfo | null> {
+    const win = parseWindowJson(await this.t().getActiveWindow());
+    if (win === undefined) throw new Error('malformed GetActiveWindow reply');
+    return win;
+  }
+
+  async listWindows(): Promise<WindowInfo[]> {
+    const list = parseWindowListJson(await this.t().listWindows());
+    if (list === undefined) throw new Error('malformed ListWindows reply');
+    return list;
+  }
+
+  focusWindow(id: string) {
+    return this.t().call('FocusWindow', windowId(id));
+  }
+  focusApp(appId: string) {
+    return this.t().call('FocusApp', appId);
+  }
+  cycleApp(appId: string) {
+    return this.t().call('CycleApp', appId);
+  }
+  moveToWorkspace(id: string, ws: number) {
+    return this.t().call('MoveToWorkspace', windowId(id), ws);
+  }
+  switchWorkspace(ws: number) {
+    return this.t().call('SwitchWorkspace', ws);
+  }
+  windowAction(id: string, action: WindowActionName) {
+    return this.t().call('WindowAction', windowId(id), action);
+  }
+
+  private t(): ShellTransport {
+    if (!this.transport) throw new Error('shell client not started');
+    return this.transport;
+  }
+
   private async refresh(): Promise<void> {
     const t = this.transport;
     if (!t) return;
@@ -127,8 +239,8 @@ export class ShellClient {
     try {
       const json = await t.getActiveWindow();
       if (gen !== this.generation) return;
-      if (!this.available) this.opts.log.info('GNOME extension available');
-      this.available = true;
+      if (!this.onBus) this.opts.log.info('GNOME extension available');
+      this.onBus = true;
       this.apply(json);
     } catch (err) {
       if (gen !== this.generation) return;
@@ -144,20 +256,27 @@ export class ShellClient {
       return;
     }
     // A signal proves the extension is there, even if we missed NameOwnerChanged.
-    this.available = true;
+    this.onBus = true;
     this.opts.store.update(true, win);
   }
 
   private setUnavailable(): void {
-    if (this.available) this.opts.log.info('GNOME extension went away');
-    this.available = false;
+    if (this.onBus) this.opts.log.info('GNOME extension went away');
+    this.onBus = false;
     this.opts.store.update(false, null);
   }
 }
 
-interface ShellProxy extends dbus.ClientInterface {
-  GetActiveWindow(): Promise<string>;
+/** Window ids are uint64: decimal string → bigint, never through a JS number. */
+function windowId(id: string): bigint {
+  if (!/^\d{1,20}$/.test(id)) throw new Error('bad window id');
+  return BigInt(id);
 }
+
+type ShellProxy = dbus.ClientInterface & {
+  GetActiveWindow(): Promise<string>;
+  ListWindows(): Promise<string>;
+} & { [M in keyof ShellCalls]: (...args: ShellCalls[M]) => Promise<boolean> };
 interface DBusProxy extends dbus.ClientInterface {
   NameHasOwner(name: string): Promise<boolean>;
 }
@@ -186,6 +305,8 @@ export async function createDbusTransport(
       hasOwner: () => daemon.NameHasOwner(SHELL_NAME),
       onActiveWindowChanged: (cb) => shell.on('ActiveWindowChanged', cb),
       getActiveWindow: () => shell.GetActiveWindow(),
+      listWindows: () => shell.ListWindows(),
+      call: (method, ...args) => (shell[method] as (...a: unknown[]) => Promise<boolean>)(...args),
       onError: (cb) => errorCbs.push(cb),
       close: () => bus.disconnect(),
     };

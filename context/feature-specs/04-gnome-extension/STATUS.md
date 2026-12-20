@@ -6,7 +6,7 @@ Wayland stops normal apps from reading the active window or moving other windows
 |---|---|---|---|---|---|
 | 01 | [Shell extension + D-Bus interface](01-shell-extension-dbus.md) | Extension | – | ✅ Done (verified in a headless GNOME Shell 50.6; live-session check pending) | |
 | 02 | [Daemon D-Bus client + `context` message](02-daemon-dbus-client.md) | Protocol + Daemon | 01, 01-skeleton | 🟨 In review (phone check pending) | `feat/gnome-extension-02` |
-| 03 | [Window connectors](03-window-connectors.md) | Daemon | 02, 02-core-connectors/01 | ⬜ Not started | |
+| 03 | [Window connectors](03-window-connectors.md) | Daemon | 02, 02-core-connectors/01 | 🟨 In review (verified in a headless GNOME Shell 50.6; phone check pending) | `feat/gnome-extension-03` |
 | 04 | [Context rules (auto page switch)](04-context-rules.md) | Protocol + Daemon + Deck | 02, 03-builder/01 | ⬜ Not started | |
 
 01 can start right away because it doesn't depend on the TS repo. 03 and 04 can run in parallel after 02.

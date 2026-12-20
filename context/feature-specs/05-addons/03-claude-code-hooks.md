@@ -15,7 +15,7 @@ The phone shows when Claude Code needs input or has finished, and vibrates, so y
 4. `install.sh` merges the hook entries into `~/.claude/settings.json` (back the file up first, edit it with `jq`, and run idempotently) for `Notification`, `Stop` and `UserPromptSubmit`.
 5. Deck: the status tile format `claude` shows the coloured state, project and short message.
    - Haptics: needs-input → `[80, 80, 80]`, done → `[200]`, each only when the state changes.
-   - Tapping it runs `window.focusApp` on the terminal.
+   - Tapping it runs `window.focus-app` on the terminal.
 
 ## Scope Limits
 - Read-only status. Replying to Claude from the phone is a possible follow-up through `keys.type` into the focused terminal.

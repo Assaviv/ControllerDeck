@@ -17,6 +17,7 @@ import { createConfigSync } from './ws/config-sync.js';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
+import type { ShellApi } from './dbus/shell.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -46,6 +47,8 @@ export interface ServerOptions {
   promptTimeoutMs?: number;
   /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
   context?: ContextStore;
+  /** The GNOME extension client, handed to connectors as `ctx.shell`. */
+  shell?: ShellApi;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -64,6 +67,7 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
+  const context = opts.context ?? new ContextStore();
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
   const registry = opts.registry ?? (await loadRegistry());
   const config = new ConfigStore({
@@ -83,12 +87,12 @@ export async function buildServer(opts: ServerOptions) {
     makeCtx: (socket) =>
       createContext({
         log: connectorLog,
+        shell: opts.shell,
         promptOnPhone: (title, o) => prompts.ask(socket, title, o?.placeholder),
       }),
     resolveTile: (tileId) => config.resolveTileAction(tileId),
   });
 
-  const context = opts.context ?? new ContextStore();
   const sockets: ConnectionContext['sockets'] = new Map();
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());

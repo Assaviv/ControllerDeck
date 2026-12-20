@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { run as defaultRun, type Runner } from '../exec.js';
 import { ConnectorError, type ConnectorContext } from './define.js';
+import type { ShellApi } from '../dbus/shell.js';
 
 export interface ContextDeps {
   log: FastifyBaseLogger;
@@ -8,6 +9,8 @@ export interface ContextDeps {
   run?: Runner;
   /** Bound to the invoking socket by `server.ts`; absent → `prompt_unavailable`. */
   promptOnPhone?: ConnectorContext['promptOnPhone'];
+  /** The GNOME extension client (`ShellClient` in production, a fake in tests). */
+  shell?: ShellApi;
 }
 
 /** Builds the `ctx` handed to a connector's `run` and options providers. */
@@ -24,6 +27,7 @@ export function createContext(deps: ContextDeps): ConnectorContext {
   return {
     exec,
     log,
+    shell: deps.shell,
     open: async (target) => {
       if (target.startsWith('-')) throw new Error('open: target must not start with "-"');
       await exec('gio', ['open', target]);
