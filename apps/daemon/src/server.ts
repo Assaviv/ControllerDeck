@@ -18,6 +18,8 @@ import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
 import type { ShellApi } from './dbus/shell.js';
+import { gitDirsInConfig } from '@controllerdeck/protocol';
+import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -27,6 +29,8 @@ declare module 'fastify' {
       /** Pending prompt-on-phone requests (02/04). */
       prompts: PromptBroker;
       context: ContextStore;
+      /** Live status-tile values (05/02). */
+      status: StatusHub;
     };
     /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
@@ -49,6 +53,8 @@ export interface ServerOptions {
   context?: ContextStore;
   /** The GNOME extension client, handed to connectors as `ctx.shell`. */
   shell?: ShellApi;
+  /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. */
+  statusProviders?: StatusProvider[];
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -96,6 +102,19 @@ export async function buildServer(opts: ServerOptions) {
   const sockets: ConnectionContext['sockets'] = new Map();
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());
+  const statusLog = app.log.child({ module: 'status' });
+  const status = new StatusHub({
+    providers: opts.statusProviders ?? defaultStatusProviders(statusLog),
+    allowedGitDirs: () => gitDirsInConfig(config.get()),
+    log: statusLog,
+  });
+  // A tile removed from the config takes its git folder's watcher (and permission) with it.
+  const revalidateStatus = () => status.revalidate();
+  config.on('change', revalidateStatus);
+  app.addHook('onClose', async () => {
+    config.off('change', revalidateStatus);
+    status.close();
+  });
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
@@ -110,6 +129,7 @@ export async function buildServer(opts: ServerOptions) {
     },
     config: configSync,
     promptResponse: prompts.respond,
+    state: status,
   };
 
   // `context` is also broadcast to authenticated sockets on change.
@@ -126,6 +146,7 @@ export async function buildServer(opts: ServerOptions) {
     registry,
     prompts,
     context,
+    status,
     revokeDevice: (id: string) => revokeDevice(ctx, id),
   });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

@@ -3,6 +3,7 @@ import { ConnectorId } from './ids.js';
 import { Config } from './config.js';
 import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 import { PromptRequest, PromptResponse } from './prompt.js';
+import { StatePatch, StateSubscribe, StateUnsubscribe } from './status.js';
 
 export { ConnectorId };
 
@@ -70,6 +71,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   ConfigPut,
   CatalogOptions,
   PromptResponse,
+  StateSubscribe,
+  StateUnsubscribe,
 ]);
 
 // ---------- Server → Client ----------
@@ -156,8 +159,6 @@ export const Context = z.strictObject({
   window: WindowInfo.nullable(),
 });
 
-// TODO feature 05: state.patch
-
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
   PairOk,
@@ -173,6 +174,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   CatalogOptionsResult,
   PromptRequest,
   Context,
+  StatePatch,
 ]);
 
 export type Hello = z.infer<typeof Hello>;

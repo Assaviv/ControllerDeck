@@ -5,6 +5,8 @@ import {
   type CatalogOptions,
   type Invoke,
   type PromptResponse,
+  type StateSubscribe,
+  type StateUnsubscribe,
 } from '@controllerdeck/protocol';
 import type { ConfigSync } from './config-sync.js';
 import { CLOSE_POLICY, send } from './send.js';
@@ -47,6 +49,12 @@ export interface ConnectionContext extends AuthContext {
   onAuthenticated: (socket: WebSocket) => void;
   /** `prompt.response` from an authenticated socket (02/04). */
   promptResponse?: (msg: PromptResponse, socket: WebSocket) => void;
+  /** Live status keys (05/02): subscribe/unsubscribe from authenticated sockets, drop on close. */
+  state?: {
+    subscribe(msg: StateSubscribe, socket: WebSocket): void;
+    unsubscribe(msg: StateUnsubscribe, socket: WebSocket): void;
+    drop(socket: WebSocket): void;
+  };
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -79,11 +87,17 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         else if (msg.type === 'config.get') ctx.config.get(socket);
         else if (msg.type === 'config.put') await ctx.config.put(msg, socket);
         else if (msg.type === 'prompt.response') ctx.promptResponse?.(msg, socket);
+        else if (msg.type === 'state.subscribe') ctx.state?.subscribe(msg, socket);
+        else if (msg.type === 'state.unsubscribe') ctx.state?.unsubscribe(msg, socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');
         send(socket, { type: 'error', code: 'internal' });
       });
   });
-  socket.on('close', () => session.close());
+  socket.on('close', () => {
+    session.close();
+    // Stops any provider only this socket was keeping alive (and kills its child process).
+    ctx.state?.drop(socket);
+  });
 }

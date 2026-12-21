@@ -94,16 +94,25 @@ describe('registry', () => {
 
   it('setAddonEnabled writes the full list; on again restores it', () => {
     const off = setAddonEnabled(configWith([]), 'button', false);
-    expect(off.settings).toEqual({ enabledAddons: [] });
+    expect(off.settings).toEqual({ enabledAddons: ['status'] });
     expect(enabledTypes(off).has('button')).toBe(false);
-    expect(setAddonEnabled(off, 'button', true).settings).toEqual({ enabledAddons: ['button'] });
+    expect(setAddonEnabled(off, 'button', true).settings).toEqual({
+      enabledAddons: ['button', 'status'],
+    });
   });
 
   it('addableTypes: only types that are on and that the PC accepts', () => {
     const on = enabledTypes(null);
-    expect(addableTypes(on, null).map((d) => d.type)).toEqual(['button']);
+    expect(addableTypes(on, null).map((d) => d.type)).toEqual(['button', 'status']);
     expect(addableTypes(new Set(), null)).toEqual([]);
-    expect(addableTypes(on, tileTypeInfos()).map((d) => d.type)).toEqual(['button']);
+    expect(addableTypes(on, tileTypeInfos()).map((d) => d.type)).toEqual(['button', 'status']);
+    // An older daemon that only knows Button.
+    expect(
+      addableTypes(
+        on,
+        tileTypeInfos().filter((t) => t.type === 'button'),
+      ).map((d) => d.type),
+    ).toEqual(['button']);
     expect(addableTypes(on, [])).toEqual([]); // an older daemon that doesn't list it
   });
 
@@ -254,7 +263,7 @@ describe('editor with Button off', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add tile at column 2, row 1' }));
     expect(screen.getByText(/Every add-on is switched off/)).toBeTruthy();
     act(() => deliverCatalog({ type: 'catalog', connectors: [], tileTypes: tileTypeInfos() }));
-    expect(catalog.getState().tileTypes).toHaveLength(1);
+    expect(catalog.getState().tileTypes).toHaveLength(TILE_TYPE_IDS.length);
   });
 });
 
@@ -309,7 +318,9 @@ describe('Settings → Add-ons', () => {
       true,
     );
     expect(screen.getByText(/Connect to the PC/)).toBeTruthy();
-    expect(screen.getByText(/The PC doesn't support this yet/)).toBeTruthy();
+    expect(screen.getAllByText(/The PC doesn't support this yet/)).toHaveLength(
+      TILE_TYPE_IDS.length,
+    );
   });
 
   it('closes with the sticky ✕', () => {

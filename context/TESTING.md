@@ -319,6 +319,17 @@ After `corepack pnpm -r build`, **restart the daemon** (the new deck expects the
 - [ ] Offline (unplug the cable or stop the daemon) → Settings → Add-ons shows the switches greyed out with "Connect to the PC to change add-ons."
 - [ ] Optional, on the PC: put `"props": {"x": 1}` on one tile in `~/.config/controllerdeck/config.json` with an editor → the daemon log says it ignored the invalid edit, and the phone keeps the old layout. Undo the edit.
 
+### 05/02 Status tiles
+After `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone.
+- [ ] Edit mode → "+" lists **Status**. Add one: it starts as CPU. Within ~2s of saving, the play deck shows "CPU N%" and it changes as the PC works (run something heavy).
+- [ ] Inspector: switch source to Memory, Volume, Now playing, Clock, Focused app; for CPU/Memory/Volume try text, big number and bar. Labels and colours apply; text never overflows, also at 1×1.
+- [ ] Now playing: play/pause Spotify → title, artist and the play/pause mark follow; close it → "Nothing playing".
+- [ ] Volume: change the volume or mute on the PC → the tile follows within ~2s.
+- [ ] Git: set source to Git repo with a folder like `/home/<you>/Repositories/Controller/ControllerDeck` → branch, a dirty dot with the change count, ↑/↓ vs upstream. `git switch` another branch → the tile changes within a second. A folder that isn't a repo shows a dimmed error. Save is off until a folder is typed.
+- [ ] Tap action: give a status tile an action → tapping runs it like a button; without one, tapping does nothing. Long-press drag still moves it.
+- [ ] Processes: with a Now playing tile on the page shown, `pgrep -af playerctl` shows one `playerctl metadata --follow`. Swipe to a page without status tiles, lock the phone, or enter edit mode → it's gone within a moment. Back on the page → it returns.
+- [ ] Offline (unplug) → values turn to "—"; replug → they come back.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |

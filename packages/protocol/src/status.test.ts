@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ClientMessage,
+  ServerMessage,
+  StateKey,
+  StatusProps,
+  gitDirsInConfig,
+  stateKeyOf,
+  stateValueSchema,
+} from './index.js';
+
+describe('state keys', () => {
+  it('accepts fixed keys and git keys with an absolute folder only', () => {
+    for (const k of ['sys.cpu', 'sys.mem', 'media.nowPlaying', 'volume', 'git:/home/me/repo'])
+      expect(StateKey.safeParse(k).success, k).toBe(true);
+    for (const k of [
+      'clock',
+      'window.active',
+      'git:',
+      'git:rel/dir',
+      'git:/a/../b',
+      'git:/a/',
+      'nope',
+    ])
+      expect(StateKey.safeParse(k).success, k).toBe(false);
+  });
+
+  it('subscribe/unsubscribe/patch are protocol messages', () => {
+    expect(ClientMessage.safeParse({ type: 'state.subscribe', keys: ['sys.cpu'] }).success).toBe(
+      true,
+    );
+    expect(ClientMessage.safeParse({ type: 'state.unsubscribe', keys: ['volume'] }).success).toBe(
+      true,
+    );
+    expect(ClientMessage.safeParse({ type: 'state.subscribe', keys: [] }).success).toBe(false);
+    expect(
+      ServerMessage.safeParse({ type: 'state.patch', key: 'sys.cpu', value: { percent: 12 } })
+        .success,
+    ).toBe(true);
+  });
+
+  it('values are checked per key', () => {
+    expect(stateValueSchema('sys.cpu').safeParse({ percent: 50 }).success).toBe(true);
+    expect(stateValueSchema('sys.cpu').safeParse({ percent: 500 }).success).toBe(false);
+    expect(stateValueSchema('media.nowPlaying').safeParse(null).success).toBe(true);
+    const git = stateValueSchema('git:/r');
+    expect(git.safeParse({ branch: null, ahead: 0, behind: 0, changed: 2 }).success).toBe(true);
+    expect(git.safeParse({ error: 'not a git repository' }).success).toBe(true);
+  });
+});
+
+describe('status tile props', () => {
+  it('git needs a repo and only git has one; format defaults to text', () => {
+    expect(StatusProps.parse({ source: 'sys.cpu' })).toEqual({ source: 'sys.cpu', format: 'text' });
+    expect(StatusProps.safeParse({ source: 'git' }).success).toBe(false);
+    expect(StatusProps.safeParse({ source: 'clock', repo: '/r' }).success).toBe(false);
+    expect(StatusProps.safeParse({ source: 'git', repo: '/r', x: 1 }).success).toBe(false);
+  });
+
+  it('maps a tile to the key it subscribes to', () => {
+    expect(stateKeyOf(StatusProps.parse({ source: 'clock' }))).toBeNull();
+    expect(stateKeyOf(StatusProps.parse({ source: 'window.active' }))).toBeNull();
+    expect(stateKeyOf(StatusProps.parse({ source: 'volume' }))).toBe('volume');
+    expect(stateKeyOf(StatusProps.parse({ source: 'git', repo: '/r' }))).toBe('git:/r');
+  });
+
+  it('collects the git folders a config allows', () => {
+    const tile = (type: string, props: Record<string, unknown>) => ({ type, props });
+    const config = {
+      profiles: [
+        {
+          pages: [
+            {
+              tiles: [
+                tile('status', { source: 'git', repo: '/a' }),
+                tile('status', { source: 'sys.cpu' }),
+                tile('button', { repo: '/nope' }),
+              ],
+            },
+            { tiles: [tile('status', { source: 'git', repo: '/b' })] },
+          ],
+        },
+      ],
+    };
+    expect([...gitDirsInConfig(config)]).toEqual(['/a', '/b']);
+  });
+});

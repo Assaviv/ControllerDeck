@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import type { Page } from '@controllerdeck/protocol';
 import { isTileDragging } from './Grid';
+import { PageVisible } from '../state/status';
 
 /** Share of the width a swipe must travel to change page. */
 const FLIP = 0.18;
@@ -153,7 +154,8 @@ export function PageDeck(props: {
             // Off-screen pages can't take taps or focus.
             inert={i !== index}
           >
-            {props.render(p)}
+            {/* Status tiles on the other pages stay unsubscribed (no PC work for them). */}
+            <PageVisible value={i === index}>{props.render(p)}</PageVisible>
           </div>
         ))}
       </div>

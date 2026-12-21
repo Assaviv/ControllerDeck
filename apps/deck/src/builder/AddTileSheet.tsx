@@ -13,7 +13,7 @@ export function newTile(def: TileDef, at: Cell, page: Page): Tile {
     id: nanoid(),
     type: def.type,
     pos: { ...at, ...size },
-    label: 'New',
+    ...(def.newLabel ? { label: def.newLabel } : {}),
     props: structuredClone(def.defaultProps ?? {}),
   };
 }

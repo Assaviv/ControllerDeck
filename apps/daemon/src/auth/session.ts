@@ -33,7 +33,9 @@ export class Session {
         msg.type === 'catalog.options' ||
         msg.type === 'config.get' ||
         msg.type === 'config.put' ||
-        msg.type === 'prompt.response'
+        msg.type === 'prompt.response' ||
+        msg.type === 'state.subscribe' ||
+        msg.type === 'state.unsubscribe'
       ) {
         return true;
       }

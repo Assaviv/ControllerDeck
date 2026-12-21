@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusProps } from './status.js';
 
 // Tile add-on types (05/01). Each type's props schema lives here, in the shared package, so
 // the daemon validates a tile's `props` on `config.put` with the same rules the deck uses.
@@ -21,6 +22,13 @@ export const TILE_TYPES = {
       'Runs an action when tapped: open an app or website, press a key combo, run a script.',
     // Label, icon, colour and action are tile fields every type shares: no props of its own.
     propsSchema: z.strictObject({}),
+    defaultEnabled: true,
+  },
+  status: {
+    title: 'Status',
+    description:
+      'Shows live PC state: CPU, memory, now playing, volume, a git branch, the clock or the focused app. Can also run an action when tapped.',
+    propsSchema: StatusProps,
     defaultEnabled: true,
   },
 } as const satisfies Record<string, TileTypeSpec>;

@@ -4,3 +4,4 @@ export * from './catalog.js';
 export * from './tiles.js';
 export { PROTOCOL_VERSION } from './version.js';
 export * from './prompt.js';
+export * from './status.js';

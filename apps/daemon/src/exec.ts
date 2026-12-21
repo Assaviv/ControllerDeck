@@ -53,3 +53,36 @@ export async function run(
 }
 
 export type Runner = typeof run;
+
+/** A long-running child whose stdout is read as a stream (e.g. `playerctl --follow`). */
+export interface FollowProcess {
+  stdout: NodeJS.ReadableStream;
+  /** Settles when the process exits for any reason; `code` is 'ENOENT' when it isn't installed. */
+  exited: Promise<{ code?: string }>;
+  kill(): void;
+}
+
+/**
+ * `run` for processes that never finish on their own: same argv-only, `shell: false` rule,
+ * no timeout (the caller kills it), stderr dropped, exit reported instead of thrown.
+ */
+export function follow(file: string, args: readonly string[]): FollowProcess {
+  if (typeof file !== 'string' || file.length === 0) throw new Error('exec: bad command');
+  if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+    throw new Error('exec: args must be an array of strings');
+  }
+  const child = execa(file, args, {
+    shell: false,
+    buffer: false,
+    reject: false,
+    stdin: 'ignore',
+    stderr: 'ignore',
+  });
+  return {
+    stdout: child.stdout,
+    exited: child.then((r) => ({ code: 'code' in r ? (r.code as string | undefined) : undefined })),
+    kill: () => child.kill(),
+  };
+}
+
+export type Follower = typeof follow;

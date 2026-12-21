@@ -23,6 +23,7 @@ import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
 import { initCatalogSync, useCatalog } from './state/catalog';
+import { initStatusSync } from './state/status';
 import { AddonsSheet } from './ui/AddonsSheet';
 import { enabledTypes, setAddonEnabled } from './tiles/registry';
 import { PromptSheet } from './ui/PromptSheet';
@@ -41,6 +42,7 @@ const configStore = initConfigSync(socket);
 initPromptSync(socket);
 initCatalogSync(socket);
 initFocusSync(socket);
+initStatusSync(socket);
 // Discarding an edit puts back the page this device showed before editing.
 followEditSessions(configStore, navStore);
 // Context rules: show the page for the PC's focused app. Settings are read per event, so

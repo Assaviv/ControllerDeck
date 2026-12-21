@@ -88,7 +88,8 @@ describe('slow patterns', () => {
     expect(ruleMatches({ match: { titleRegex: '(a+)+$' }, pageId: 'x' }, win({ title }))).toBe(
       false,
     );
-    expect(performance.now() - t0).toBeLessThan(50);
+    // Generous: real backtracking on 1024 characters takes seconds; a loaded test run can take ~100 ms.
+    expect(performance.now() - t0).toBeLessThan(250);
   });
 
   it('matches a 1024-character title quickly, on its first 256 characters', () => {
@@ -102,7 +103,8 @@ describe('slow patterns', () => {
     expect(
       ruleMatches({ match: { titleRegex: 'b$' }, pageId: 'x' }, win({ title: title + 'b' })),
     ).toBe(false);
-    expect(performance.now() - t0).toBeLessThan(50);
+    // Generous: real backtracking on 1024 characters takes seconds; a loaded test run can take ~100 ms.
+    expect(performance.now() - t0).toBeLessThan(250);
   });
 });
 

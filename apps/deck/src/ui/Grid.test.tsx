@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { Config, ServerMessage } from '@controllerdeck/protocol';
+import type { Config, Page, ServerMessage, Tile } from '@controllerdeck/protocol';
 
 const invokeTile = vi.fn().mockResolvedValue({ ok: true });
 vi.mock('../net/socket', () => ({ socket: { invokeTile } }));
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
 
 const { initConfigSync } = await import('../state/config');
-const { Grid } = await import('./Grid');
+const { Grid, statusSpot } = await import('./Grid');
 const { OutputSheet } = await import('./OutputSheet');
 
 const config: Config = {
@@ -144,9 +144,68 @@ describe('Grid status cell', () => {
     expect(screen.getByText('Go').closest('button')?.disabled).toBe(true);
     fireEvent.click(status);
     expect(onOpen).toHaveBeenCalledOnce();
-    // 2 cells on the 360×640 fallback: one column, the status cell in row 2.
-    expect(status.style.gridRow).toContain('2');
+    // The page's own 2×2 grid: "Go" stays at (0,0); the status cell takes the free row below.
+    expect(screen.getByText('Go').closest('button')?.style.gridColumn).toBe('1 / span 1');
+    expect(status.style.gridColumn).toBe('1 / span 2');
+    expect(status.style.gridRow).toBe('2 / span 1');
     cleanup();
+  });
+});
+
+describe('Grid exact layout', () => {
+  const tile = (id: string, x: number, y: number, w = 1, h = 1): Tile => ({
+    id,
+    type: 'button',
+    pos: { x, y, w, h },
+    label: id,
+    props: {},
+  });
+  const page = (cols: number, rows: number, tiles: Tile[]): Page => ({
+    id: 'pg',
+    name: 'Pg',
+    grid: { cols, rows },
+    tiles,
+  });
+
+  it('shows the page grid and every tile at its editor position', () => {
+    const { container } = render(
+      <Grid page={page(4, 4, [tile('a', 3, 0), tile('b', 1, 2, 2, 2)])} />,
+    );
+    const grid = container.querySelector('.grid') as HTMLElement;
+    expect(grid.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    expect(grid.style.gridTemplateRows).toBe('repeat(4, minmax(0, 1fr))');
+    const a = screen.getByText('a').closest('button')!;
+    expect([a.style.gridColumn, a.style.gridRow]).toEqual(['4 / span 1', '1 / span 1']);
+    const b = screen.getByText('b').closest('button')!;
+    expect([b.style.gridColumn, b.style.gridRow]).toEqual(['2 / span 2', '3 / span 2']);
+  });
+
+  it('puts the status cell in a strip below a full grid', () => {
+    const { container } = render(
+      <Grid
+        page={page(2, 1, [tile('a', 0, 0), tile('b', 1, 0)])}
+        status={(style) => <div data-testid="status" style={style} />}
+      />,
+    );
+    const grid = container.querySelector('.grid') as HTMLElement;
+    expect(grid.style.gridTemplateRows).toBe('repeat(1, minmax(0, 1fr)) 48px');
+    expect(screen.getByTestId('status').style.gridRow).toBe('2');
+  });
+
+  it('statusSpot: first free 2×1, else first free cell, else none', () => {
+    expect(statusSpot(page(3, 2, [tile('a', 0, 0), tile('b', 2, 1)]))).toEqual({
+      x: 1,
+      y: 0,
+      w: 2,
+      h: 1,
+    });
+    expect(statusSpot(page(2, 2, [tile('a', 0, 0), tile('b', 1, 1)]))).toEqual({
+      x: 1,
+      y: 0,
+      w: 1,
+      h: 1,
+    });
+    expect(statusSpot(page(1, 1, [tile('a', 0, 0)]))).toBeNull();
   });
 });
 

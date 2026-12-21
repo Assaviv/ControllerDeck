@@ -4,8 +4,8 @@ Every tile type is an add-on: the user enables it and places it on the grid at a
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Tile add-on registry](01-tile-addon-registry.md) | Deck + Protocol | 03-builder/04 | 🟨 Built on `main` (tests green, phone check pending) | `main` |
-| 02 | [Status tiles + providers](02-status-tiles.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
+| 01 | [Tile add-on registry](01-tile-addon-registry.md) | Deck + Protocol | 03-builder/04 | 🟨 Built (tests green, phone check pending) | [#1](https://github.com/Assaviv/ControllerDeck/pull/1) |
+| 02 | [Status tiles + providers](02-status-tiles.md) | Protocol + Daemon + Deck | 01 | 🟨 Built on `feat/status-tiles` (tests green, phone check pending) | |
 | 03 | [Claude Code hooks](03-claude-code-hooks.md) | Daemon + install | 02 | ⬜ Not started | |
 | 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | ⬜ Not started | |
@@ -27,4 +27,4 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - Charts or history in status tiles (a CPU sparkline could come later).
 
 ## Branches
-- All work happens directly on `main` (no feature branches or PRs for now); each sub-feature lands as its own commit.
+- From 05/01 on, work goes through PRs into `main`: 05/01 + the swipe fix in PR #1 (`feat/addon-registry`), 05/02 on `feat/status-tiles` (branched from it).
