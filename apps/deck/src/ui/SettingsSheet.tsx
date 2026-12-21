@@ -121,6 +121,11 @@ export function SettingsSheet(props: {
           checked={settings.autoSwitch}
           onChange={(v) => update({ autoSwitch: v })}
         />
+        <Toggle
+          label="Show a popup when the focused window changes"
+          checked={settings.focusPopup}
+          onChange={(v) => update({ focusPopup: v })}
+        />
         <button className="mt-2 w-full rounded-xl bg-slate-800 py-3" onClick={toggleFullscreen}>
           Toggle full screen
         </button>

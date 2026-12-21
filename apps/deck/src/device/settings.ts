@@ -5,10 +5,12 @@ export interface Settings {
   keepAwake: boolean;
   /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
   autoSwitch: boolean;
+  /** Show the small popup with the window's details when focus changes on the PC. */
+  focusPopup: boolean;
 }
 
 const KEY = 'controllerdeck.settings';
-const DEFAULTS: Settings = { vibration: true, keepAwake: true, autoSwitch: true };
+const DEFAULTS: Settings = { vibration: true, keepAwake: true, autoSwitch: true, focusPopup: true };
 
 export function loadSettings(): Settings {
   try {

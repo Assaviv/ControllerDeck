@@ -186,7 +186,7 @@ export function App() {
           onAddRule={canEdit && focused && appKeyOf(focused) ? addRuleForWindow : undefined}
         />
       )}
-      <FocusPopup />
+      {settings.focusPopup && <FocusPopup />}
       <PromptSheet />
       <OutputSheet />
     </div>

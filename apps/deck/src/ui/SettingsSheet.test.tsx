@@ -6,12 +6,13 @@ import { SettingsSheet } from './SettingsSheet';
 
 afterEach(cleanup);
 
-const sheet = (onAddRule?: () => void) => (
+const settings = { vibration: true, keepAwake: true, autoSwitch: true, focusPopup: true };
+const sheet = (onAddRule?: () => void, update: (p: object) => void = () => {}) => (
   <SettingsSheet
     conn="open"
     profiles={[]}
-    settings={{ vibration: true, keepAwake: true, autoSwitch: true }}
-    update={() => {}}
+    settings={settings}
+    update={update}
     onClose={() => {}}
     onAddRule={onAddRule}
   />
@@ -34,5 +35,14 @@ describe('SettingsSheet', () => {
     rerender(sheet());
     expect(screen.queryByRole('button', { name: /Add rule for this window/ })).toBeNull();
     act(() => focusStore.getState().reset());
+  });
+
+  it('turns the focus popup off', () => {
+    const update = vi.fn();
+    render(sheet(undefined, update));
+    const box = screen.getByLabelText(/popup when the focused window changes/) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(update).toHaveBeenCalledWith({ focusPopup: false });
   });
 });
