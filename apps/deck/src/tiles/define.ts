@@ -70,6 +70,8 @@ export interface TileDefInput {
   minSize: TileSize;
   /** Props of a new tile; must pass the type's `propsSchema` (a test checks). */
   defaultProps?: Record<string, unknown>;
+  /** Label of a new tile. None: the tile shows its own caption until the user sets one. */
+  newLabel?: string;
   /** Taps run `tile.action`: the inspector shows the Action section. */
   hasAction: boolean;
   Render: ComponentType<TileRenderProps>;
