@@ -117,6 +117,22 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('validateParams', () => {
+  it('uses the newest catalog: a field the PC added is not an "unknown setting"', () => {
+    const now = entry('web.open');
+    const props = now.paramsSchema.properties as Record<string, unknown>;
+    // The phone's cached catalog, from before the daemon added the Browser field.
+    const old = {
+      ...now,
+      paramsSchema: { ...now.paramsSchema, properties: { url: props.url } },
+    };
+    const lookup = (id: string) => (id === 'web.open' ? old : byId(id));
+    const p = { url: 'https://a.b', browser: 'app.zen_browser.zen.desktop' };
+    expect(validateParams(old, p, lookup)).toEqual({ '': 'Unknown setting: browser' });
+    expect(validateParams(now, p, byId)).toEqual({});
+  });
+});
+
 describe('SchemaForm from the real catalog', () => {
   const renderForm = (id: string, value: Record<string, unknown> = defaultsFor(entry(id))) => {
     const onChange = vi.fn();

@@ -48,13 +48,15 @@ export function defaultsFor(entry: CatalogEntry): Record<string, unknown> {
   return out;
 }
 
-const validators = new Map<string, z.ZodType>();
+// Keyed by the entry object, not its id: a new catalog from the PC (e.g. after a daemon
+// update adds a field) must get a new validator, not the one built from the cached catalog.
+const validators = new WeakMap<CatalogEntry, z.ZodType>();
 function validatorFor(entry: CatalogEntry): z.ZodType | null {
-  const cached = validators.get(entry.id);
+  const cached = validators.get(entry);
   if (cached) return cached;
   try {
     const v = z.fromJSONSchema(entry.paramsSchema as Parameters<typeof z.fromJSONSchema>[0]);
-    validators.set(entry.id, v);
+    validators.set(entry, v);
     return v;
   } catch {
     return null; // A schema zod can't read: leave it to the daemon.
