@@ -47,10 +47,10 @@
       "type": "object",
       "properties": {
         "text": {
+          "description": "Text (leave empty to just press the paste keys)",
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
-          "description": "Text (leave empty to just press the paste keys)"
+          "maxLength": 65536
         },
         "pasteWith": {
           "default": "Ctrl+V",
@@ -495,7 +495,7 @@
     "title": "Open URL",
     "category": "Web",
     "icon": "globe",
-    "description": "Open a web page in the default browser.",
+    "description": "Open a web page in the default browser, or in the browser you pick.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -505,12 +505,19 @@
           "maxLength": 2048,
           "format": "uri",
           "description": "URL"
+        },
+        "browser": {
+          "description": "Browser (empty: the default browser)",
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
+          "x-widget": "app-picker"
         }
       },
       "required": ["url"],
       "additionalProperties": false
     },
-    "optionFields": []
+    "optionFields": ["browser"]
   },
   {
     "id": "web.search",
@@ -532,11 +539,18 @@
           "description": "Query (empty: ask on the phone)",
           "type": "string",
           "maxLength": 2000
+        },
+        "browser": {
+          "description": "Browser (empty: the default browser)",
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
+          "x-widget": "app-picker"
         }
       },
       "additionalProperties": false
     },
-    "optionFields": []
+    "optionFields": ["browser"]
   },
   {
     "id": "window.cycle-app",

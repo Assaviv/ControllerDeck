@@ -24,6 +24,7 @@ export interface ParsedDesktopEntry {
   onlyShowIn: string[];
   notShowIn: string[];
   startupWMClass?: string;
+  mimeTypes: string[];
 }
 
 export interface DesktopEntry {
@@ -33,6 +34,8 @@ export interface DesktopEntry {
   icon?: string;
   exec?: string;
   startupWMClass?: string;
+  /** Declares it opens https links (`x-scheme-handler/https`): a web browser. */
+  browser: boolean;
   /** False for `NoDisplay`, or excluded from GNOME by `OnlyShowIn`/`NotShowIn`. */
   visible: boolean;
   /** Absolute path of the file that won (earlier dirs take precedence). */
@@ -77,6 +80,7 @@ export function parseDesktopEntry(text: string): ParsedDesktopEntry {
     onlyShowIn: list(kv.get('OnlyShowIn')),
     notShowIn: list(kv.get('NotShowIn')),
     startupWMClass: kv.get('StartupWMClass') || undefined,
+    mimeTypes: list(kv.get('MimeType')),
   };
 }
 
@@ -132,6 +136,7 @@ export function scanApplications(dirs: readonly string[]): Map<string, DesktopEn
         icon: parsed.icon,
         exec: parsed.exec,
         startupWMClass: parsed.startupWMClass,
+        browser: parsed.mimeTypes.includes('x-scheme-handler/https'),
         visible: shown,
         path,
       });

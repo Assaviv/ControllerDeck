@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CANCELLED, ConnectorError, defineConnector } from './define.js';
+import { browserOptions, browserParam, openUrl } from './util/browser.js';
 
 /** `{q}` is replaced with the `encodeURIComponent`-ed query. */
 export const SEARCH_ENGINES = {
@@ -38,8 +39,10 @@ export const webSearch = defineConnector({
       .default('google')
       .describe('Search engine'),
     query: z.string().max(2000).optional().describe('Query (empty: ask on the phone)'),
+    browser: browserParam,
   }),
-  run: async ({ engine, query }, ctx) => {
+  options: { browser: browserOptions },
+  run: async ({ engine, query, browser }, ctx) => {
     let q = query?.trim();
     if (!q) {
       q = (
@@ -48,6 +51,6 @@ export const webSearch = defineConnector({
       // Sending an empty prompt is the same as cancelling.
       if (!q) throw new ConnectorError(CANCELLED);
     }
-    await ctx.open(searchUrl(engine, q));
+    await openUrl(ctx, searchUrl(engine, q), browser);
   },
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineConnector } from './define.js';
+import { browserOptions, browserParam, openUrl } from './util/browser.js';
 
 const httpUrl = z
   .string()
@@ -19,9 +20,10 @@ export const webOpen = defineConnector({
   title: 'Open URL',
   category: 'Web',
   icon: 'globe',
-  description: 'Open a web page in the default browser.',
-  params: z.strictObject({ url: httpUrl }),
-  run: async ({ url }, ctx) => {
-    await ctx.open(url);
+  description: 'Open a web page in the default browser, or in the browser you pick.',
+  params: z.strictObject({ url: httpUrl, browser: browserParam }),
+  options: { browser: browserOptions },
+  run: async ({ url, browser }, ctx) => {
+    await openUrl(ctx, url, browser);
   },
 });

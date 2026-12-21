@@ -61,7 +61,7 @@ describe('ConnectorRegistry', () => {
       title: 'Open URL',
       category: 'Web',
       icon: 'globe',
-      optionFields: [],
+      optionFields: ['browser'],
       paramsSchema: {
         $schema: 'https://json-schema.org/draft/2020-12/schema',
         type: 'object',
