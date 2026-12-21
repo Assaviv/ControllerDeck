@@ -7,7 +7,6 @@ import {
   findFreeCell,
   fits,
   moveTile,
-  moveInOrder,
   reorderTile,
   removeTile,
   resizeGrid,
@@ -236,35 +235,5 @@ describe('reorderTile (home-screen style)', () => {
     };
     // v before a: v a / w w? a fills (2,0), w needs 2 cells in row 1 → (0,1)-(1,1), b → (2,1). Fits.
     expect(reorderTile(p, 'v', { x: 0, y: 0 })).not.toBeNull();
-  });
-});
-
-describe('moveInOrder (deck-mode reorder)', () => {
-  const p = (): Page => ({
-    id: 'pg',
-    name: 'Main',
-    grid: { cols: 2, rows: 2 },
-    tiles: [tile('a', 0, 0), tile('b', 1, 0), tile('c', 0, 1)],
-  });
-  const ids = (pg: Page | null) =>
-    pg!.tiles
-      .slice()
-      .sort((m, n) => m.pos.y - n.pos.y || m.pos.x - n.pos.x)
-      .map((t) => t.id)
-      .join('');
-
-  it('moves a tile to another tile’s place in reading order', () => {
-    expect(ids(moveInOrder(p(), 'c', 'a'))).toBe('cab');
-    expect(ids(moveInOrder(p(), 'a', 'c'))).toBe('bca');
-    expect(moveInOrder(p(), 'a', 'a')).toBeNull();
-  });
-
-  it('keeps sizes and fills the gap a wide tile leaves', () => {
-    const pg: Page = { ...p(), tiles: [tile('a', 0, 0), tile('b', 1, 0), tile('w', 0, 1, 2, 1)] };
-    const next = moveInOrder(pg, 'b', 'w');
-    // a, w, b: w can't sit next to a, so it takes row 1 and b fills the cell next to a.
-    expect(ids(next)).toBe('abw');
-    expect(next!.grid.rows).toBe(2);
-    expect(next!.tiles.find((t) => t.id === 'w')!.pos).toMatchObject({ x: 0, y: 1, w: 2 });
   });
 });

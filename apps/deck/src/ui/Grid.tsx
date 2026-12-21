@@ -18,10 +18,9 @@ import {
   type DragMoveEvent,
 } from '@dnd-kit/core';
 import type { Page, Tile } from '@controllerdeck/protocol';
-import { moveInOrder } from '../builder/layout';
+import { reorderTile, type Cell } from '../builder/layout';
 import * as haptics from '../device/haptics';
 import { tileSurface } from './colors';
-import { autoFit, type Placed } from './autofit';
 import type { PageTarget } from '../tiles/define';
 import { enabledTypes, inertReason, tileDef } from '../tiles/registry';
 import { InertTile, TileFace } from '../tiles/InertTile';
@@ -46,7 +45,7 @@ function GridTile({
   onNavigate,
 }: {
   tile: Tile;
-  at: Omit<Placed, 'tile'>;
+  at: Rect;
   disabled: boolean;
   /** Long-press and drag reorders the deck. */
   reorder: boolean;
@@ -65,22 +64,40 @@ function GridTile({
   return <Render tile={tile} host={host} disabled={disabled} onNavigate={onNavigate} />;
 }
 
-/** Placeholder for the status cell: sorts after every real tile in reading order. */
-const STATUS_TILE: Tile = {
-  id: '__status',
-  type: 'status',
-  pos: { x: Number.MAX_SAFE_INTEGER, y: Number.MAX_SAFE_INTEGER, w: 2, h: 1 },
-  props: {},
-};
+/** A rectangle of grid cells (0-based). */
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 const DEFAULT_ENABLED = enabledTypes(null);
 
-const withStatus = (tiles: Tile[], has: boolean) => (has ? [...tiles, STATUS_TILE] : tiles);
-
-const cellStyle = (at: Omit<Placed, 'tile'>): React.CSSProperties => ({
+const cellStyle = (at: Rect): React.CSSProperties => ({
   gridColumn: `${at.x + 1} / span ${at.w}`,
   gridRow: `${at.y + 1} / span ${at.h}`,
 });
+
+/** Height of the strip the status cell gets below a full grid (px). */
+const STRIP = 48;
+
+/**
+ * Where the built-in status cell goes: the first free 2×1 spot in reading order, else the
+ * first free cell, else null (the grid is full: it gets a strip below the grid instead).
+ */
+export function statusSpot(page: Page): Rect | null {
+  const { cols, rows } = page.grid;
+  const used = (x: number, y: number) =>
+    page.tiles.some(
+      (t) => x >= t.pos.x && x < t.pos.x + t.pos.w && y >= t.pos.y && y < t.pos.y + t.pos.h,
+    );
+  for (const w of [2, 1])
+    for (let y = 0; y < rows; y++)
+      for (let x = 0; x + w <= cols; x++)
+        if (!used(x, y) && (w === 1 || !used(x + 1, y))) return { x, y, w, h: 1 };
+  return null;
+}
 
 /** Padding (p-3) and gap (gap-3) of the grid container, in px. */
 const PAD = 12;
@@ -112,10 +129,9 @@ function useInnerSize(ref: RefObject<HTMLDivElement | null>) {
 }
 
 /**
- * One config page in play mode, auto-fit: tiles keep the editor's reading order but are
- * re-flowed into the column count that gives the biggest buttons for the current screen
- * shape, so there is never empty space. Rotating the phone re-computes the layout.
- * The editor (GridEditor) still shows and edits the exact grid positions.
+ * One config page in play mode, exactly as laid out in the editor: the page's cols×rows,
+ * every tile at its own position, in both orientations (what you edit is what you get).
+ * Long-press drag moves tiles with the editor's own rule (`reorderTile`).
  */
 export function Grid({
   page,
@@ -134,15 +150,16 @@ export function Grid({
   /** A `flow.page` button was pressed; true when the switch happened. */
   onNavigate?: (target: PageTarget) => boolean;
   /**
-   * Renders the built-in status cell (settings, connection, focused app). It takes a 2×1 cell
-   * cell after the page's tiles and stays usable while the buttons are disabled.
+   * Renders the built-in status cell (settings, connection, focused app). It takes the first
+   * free 2×1 (or 1×1) spot, or a strip below a full grid, and stays usable while the buttons
+   * are disabled.
    */
   status?: (style: React.CSSProperties) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const size = useInnerSize(ref);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [overId, setOverId] = useState<string | null>(null);
+  const [overCell, setOverCell] = useState<Cell | null>(null);
   const suppressClick = useRef(false);
   /** This grid started the current drag (the flag is module-wide: one drag at a time). */
   const draggingHere = useRef(false);
@@ -163,43 +180,36 @@ export function Grid({
     useSensor(TouchSensor, { activationConstraint: { delay: 400, tolerance: 8 } }),
   );
 
-  const hasStatus = !!status;
-  // The layout before the drag: drop targets are found here, so the live shuffle below
-  // never moves the target out from under the finger.
-  const base = useMemo(
-    () => autoFit(withStatus(page.tiles, hasStatus), size.w, size.h, GAP),
-    [page.tiles, size, hasStatus],
-  );
+  const { cols, rows } = page.grid;
+  // Decided on the page before the drag, so the status cell doesn't jump around mid-drag.
+  const spot = useMemo(() => (status ? statusSpot(page) : null), [page, status]);
+  const strip = !!status && !spot;
   const preview = useMemo(
-    () => (activeId && overId ? moveInOrder(page, activeId, overId) : null),
-    [page, activeId, overId],
+    () => (activeId && overCell ? reorderTile(page, activeId, overCell) : null),
+    [page, activeId, overCell],
   );
-  const fit = useMemo(
-    () => (preview ? autoFit(withStatus(preview.tiles, hasStatus), size.w, size.h, GAP) : base),
-    [preview, base, size, hasStatus],
-  );
+  const shown = preview ?? page;
   const active = activeId ? page.tiles.find((t) => t.id === activeId) : undefined;
 
-  /** The tile (in the pre-drag layout) under the pointer, if any. */
-  const tileAt = (px: number, py: number): string | null => {
+  /** The grid cell under the pointer, or null outside the grid (padding, the strip). */
+  const cellAt = (px: number, py: number): Cell | null => {
     const el = ref.current;
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    const col = Math.floor((px - r.left - PAD) / ((size.w + GAP) / base.cols));
-    const row = Math.floor((py - r.top - PAD) / ((size.h + GAP) / base.rows));
-    const hit = base.placed.find(
-      (p) => col >= p.x && col < p.x + p.w && row >= p.y && row < p.y + p.h,
-    );
-    return hit && hit.tile.id !== STATUS_TILE.id ? hit.tile.id : null;
+    const pitchX = (size.w + GAP) / cols;
+    const pitchY = strip ? (size.h - STRIP) / rows : (size.h + GAP) / rows;
+    const x = Math.floor((px - r.left - PAD) / pitchX);
+    const y = Math.floor((py - r.top - PAD) / pitchY);
+    return x >= 0 && x < cols && y >= 0 && y < rows ? { x, y } : null;
   };
 
   const onDragMove = (e: DragMoveEvent) => {
     const ev = e.activatorEvent as PointerEvent | TouchEvent;
     const start = 'touches' in ev ? ev.touches[0] : ev;
     if (!start) return;
-    const id = tileAt(start.clientX + e.delta.x, start.clientY + e.delta.y);
-    // Off any tile (a gap, the status cell): keep the last target so the preview holds.
-    if (id) setOverId(id === activeId ? null : id);
+    const cell = cellAt(start.clientX + e.delta.x, start.clientY + e.delta.y);
+    // Outside the grid: keep the last target so the preview holds.
+    if (cell) setOverCell((c) => (c && c.x === cell.x && c.y === cell.y ? c : cell));
   };
 
   const end = (commit: boolean) => {
@@ -207,7 +217,7 @@ export function Grid({
     draggingHere.current = false;
     if (commit && preview) onReorder?.(preview);
     setActiveId(null);
-    setOverId(null);
+    setOverCell(null);
     // The finger lifting after a drag must not also press the tile.
     suppressClick.current = true;
     window.setTimeout(() => (suppressClick.current = false), 0);
@@ -230,31 +240,30 @@ export function Grid({
         ref={ref}
         className="grid h-full gap-3 p-3"
         style={{
-          gridTemplateColumns: `repeat(${fit.cols}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${fit.rows}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))${strip ? ` ${STRIP}px` : ''}`,
         }}
         onClickCapture={(e) => {
           if (suppressClick.current) e.stopPropagation();
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {fit.placed.map(({ tile, ...at }) =>
-          tile.id === STATUS_TILE.id ? (
-            <div key={tile.id} className="contents">
-              {status?.(cellStyle(at))}
-            </div>
-          ) : (
-            <GridTile
-              key={tile.id}
-              tile={tile}
-              at={at}
-              disabled={disabled}
-              reorder={reorder}
-              lifted={tile.id === activeId}
-              enabled={enabled}
-              onNavigate={onNavigate}
-            />
-          ),
+        {shown.tiles.map((tile) => (
+          <GridTile
+            key={tile.id}
+            tile={tile}
+            at={tile.pos}
+            disabled={disabled}
+            reorder={reorder}
+            lifted={tile.id === activeId}
+            enabled={enabled}
+            onNavigate={onNavigate}
+          />
+        ))}
+        {status && (
+          <div className="contents">
+            {status(spot ? cellStyle(spot) : { gridColumn: '1 / -1', gridRow: `${rows + 1}` })}
+          </div>
         )}
       </div>
       <DragOverlay dropAnimation={null}>

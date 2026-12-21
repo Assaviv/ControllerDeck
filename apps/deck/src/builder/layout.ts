@@ -73,25 +73,6 @@ export function reorderTile(page: Page, id: string, to: Cell): Page | null {
   return packed && { ...page, tiles: packed };
 }
 
-/**
- * Deck-mode reorder (no grid shown): `fromId` takes `toId`'s place in reading order and the
- * page is re-packed. Rows grow (up to the limit) if wide tiles need more room.
- */
-export function moveInOrder(page: Page, fromId: string, toId: string): Page | null {
-  const order = [...page.tiles].sort((a, b) => byReading(a.pos, b.pos));
-  const from = order.findIndex((t) => t.id === fromId);
-  const to = order.findIndex((t) => t.id === toId);
-  if (from < 0 || to < 0 || from === to) return null;
-  const [moved] = order.splice(from, 1);
-  order.splice(to, 0, moved!);
-  const { cols } = page.grid;
-  for (let rows = page.grid.rows; rows <= GRID_LIMITS.maxRows; rows++) {
-    const packed = packTiles(order, cols, rows);
-    if (packed) return { ...page, grid: { cols, rows }, tiles: packed };
-  }
-  return null;
-}
-
 /** First-fit packing of `tiles` (in order) into a cols×rows grid; null if they don't fit. */
 export function packTiles(tiles: readonly Tile[], cols: number, rows: number): Tile[] | null {
   const used: boolean[][] = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false));

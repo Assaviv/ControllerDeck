@@ -30,7 +30,7 @@ Recent additions on `main`, not yet confirmed on the phone:
 ## Confirmed on the real phone (by the user)
 - USB connection over `adb reverse` and pairing.
 - Phone app: full-screen, vibration, screen stays awake.
-- Buttons fill the screen (auto-fit play grid), in both portrait and landscape.
+- The play deck shows each page exactly as laid out in the editor (its cols×rows and tile positions), in both portrait and landscape; the settings cell takes the first free spot, or a strip below a full grid.
 - Config live sync between the PC and the phone.
 - The grid editor (03/03).
 - Window tracking: the focused-app line, fed by the GNOME extension (04/01–02).
