@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConnectorId } from './ids.js';
+import { TILE_TYPES, TILE_TYPE_IDS, isTileType } from './tiles.js';
 
 // The config document stored on the PC (`~/.config/controllerdeck/config.json`).
 // Structure: profiles[] → pages[] → tiles[]. Every id is unique across the whole config,
@@ -28,21 +29,37 @@ export const TilePos = z.strictObject({
   h: z.number().int().min(1),
 });
 
-export const Tile = z.strictObject({
-  id: Id,
-  /** Tile add-on type, e.g. `button`. Per-type `props` schemas arrive with 05/01. */
-  type: z
-    .string()
-    .min(1)
-    .max(32)
-    .regex(/^[a-z][a-z0-9-]*$/),
-  pos: TilePos,
-  label: z.string().max(64).optional(),
-  icon: z.string().max(64).optional(),
-  color: z.string().max(32).optional(),
-  props: z.record(z.string(), z.unknown()).default({}),
-  action: TileAction.optional(),
-});
+export const Tile = z
+  .strictObject({
+    id: Id,
+    /**
+     * Tile add-on type (`TILE_TYPES` in tiles.ts), e.g. `button`. A plain string here so the
+     * TS type stays open for the deck's registry; the refinement below rejects unknown types.
+     */
+    type: z
+      .string()
+      .min(1)
+      .max(32)
+      .regex(/^[a-z][a-z0-9-]*$/),
+    pos: TilePos,
+    label: z.string().max(64).optional(),
+    icon: z.string().max(64).optional(),
+    color: z.string().max(32).optional(),
+    props: z.record(z.string(), z.unknown()).default({}),
+    action: TileAction.optional(),
+  })
+  // `props` by `type`: checked here (not only in Config) so any tile parse gets it, and the
+  // issue path points at the field (`…tiles.3.props.source`).
+  .superRefine((tile, ctx) => {
+    if (!isTileType(tile.type)) {
+      ctx.addIssue({ code: 'custom', path: ['type'], message: `Unknown tile type ${tile.type}` });
+      return;
+    }
+    const r = TILE_TYPES[tile.type].propsSchema.safeParse(tile.props);
+    for (const issue of r.error?.issues ?? []) {
+      ctx.addIssue({ code: 'custom', path: ['props', ...issue.path], message: issue.message });
+    }
+  });
 
 export const Grid = z.strictObject({
   cols: z.number().int().min(GRID_LIMITS.minCols).max(GRID_LIMITS.maxCols),
@@ -189,6 +206,15 @@ export const ContextFallback = z.strictObject({
   pageId: Id.optional(),
 });
 
+/** Config-wide settings (synced to every device; per-device ones live on the phone). */
+export const ConfigSettings = z.strictObject({
+  /**
+   * Tile types offered in the add-tile sheet; tiles of other types show as disabled.
+   * Absent: each type's `defaultEnabled` (see `enabledTileTypes`).
+   */
+  enabledAddons: z.array(z.enum(TILE_TYPE_IDS)).max(64).optional(),
+});
+
 export const Config = z
   .strictObject({
     version: z.literal(1),
@@ -197,7 +223,7 @@ export const Config = z
     profiles: z.array(Profile).min(1).max(MAX_PROFILES),
     contextRules: z.array(ContextRule).max(256).default([]),
     contextFallback: ContextFallback.optional(),
-    settings: z.record(z.string(), z.unknown()).default({}),
+    settings: ConfigSettings.default({}),
   })
   .superRefine((config, ctx) => {
     const seen = new Set<string>();
@@ -250,4 +276,5 @@ export type Page = z.infer<typeof Page>;
 export type Profile = z.infer<typeof Profile>;
 export type ContextRule = z.infer<typeof ContextRule>;
 export type ContextFallback = z.infer<typeof ContextFallback>;
+export type ConfigSettings = z.infer<typeof ConfigSettings>;
 export type Config = z.infer<typeof Config>;

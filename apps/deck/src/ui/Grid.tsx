@@ -19,52 +19,30 @@ import {
 } from '@dnd-kit/core';
 import type { Page, Tile } from '@controllerdeck/protocol';
 import { moveInOrder } from '../builder/layout';
-import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
-import { TileIcon } from './icons';
 import { tileSurface } from './colors';
-import { isNeutral } from '../state/prompt';
-import { isEditing } from '../state/config';
-import { outputStore } from '../state/output';
-import { invokeTimeoutMs } from '../net/timeouts';
 import { autoFit, type Placed } from './autofit';
+import type { PageTarget } from '../tiles/define';
+import { enabledTypes, inertReason, tileDef } from '../tiles/registry';
+import { InertTile, TileFace } from '../tiles/InertTile';
 
-type Flash = 'idle' | 'busy' | 'ok' | 'err';
-
-/** Where a `flow.page` button points (handled on the deck, never sent to the PC). */
-export interface PageTarget {
-  pageId?: string;
-  profileId?: string;
-}
+export type { PageTarget };
 
 let dragging = false;
 /** A tile is being long-press dragged (the page swipe stays out of the way). */
 export const isTileDragging = () => dragging;
 
-/** Feedback classes (index.css). The tile's own colour stays underneath in every state. */
-const FLASH_CLS: Record<Flash, string> = {
-  idle: '',
-  busy: 'deck-flash-busy',
-  ok: 'deck-flash-ok',
-  err: 'deck-flash-err',
-};
-
-/** The tile's face: icon and label on its colour. Shared by the button and the drag ghost. */
-function Face({ tile }: { tile: Tile }) {
-  return (
-    <>
-      <TileIcon name={tile.icon} />
-      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
-    </>
-  );
-}
-
-function Button({
+/**
+ * One tile in its cell: the long-press drag handle, then the add-on's own Render (or an
+ * inert stand-in when its add-on is off or unknown to this deck).
+ */
+function GridTile({
   tile,
   at,
   disabled,
   reorder,
   lifted,
+  enabled,
   onNavigate,
 }: {
   tile: Tile;
@@ -72,61 +50,19 @@ function Button({
   disabled: boolean;
   /** Long-press and drag reorders the deck. */
   reorder: boolean;
-  /** This tile is being dragged: its slot shows as a faint placeholder. */
   lifted: boolean;
+  enabled: ReadonlySet<string>;
   onNavigate?: (target: PageTarget) => boolean;
 }) {
-  const [flash, setFlash] = useState<Flash>('idle');
-  const surface = tileSurface(tile);
   const { setNodeRef, attributes, listeners } = useDraggable({
     id: tile.id,
     disabled: !reorder,
   });
-
-  const press = async () => {
-    if (isEditing() || !tile.action) return;
-    haptics.tap();
-    if (tile.action.connector === 'flow.page') {
-      // Page switching happens right here on the phone.
-      const ok = onNavigate?.(tile.action.params as PageTarget) ?? false;
-      if (!ok) haptics.error();
-      setFlash(ok ? 'ok' : 'err');
-      window.setTimeout(() => setFlash('idle'), 600);
-      return;
-    }
-    setFlash('busy');
-    let ok: boolean;
-    try {
-      const r = await socket.invokeTile(tile.id, invokeTimeoutMs(tile.action));
-      // A cancelled prompt: back to idle, no error vibration.
-      if (isNeutral(r)) return setFlash('idle');
-      ok = r.ok;
-      if (r.ok && r.output) outputStore.getState().show(r.output, tile.label || 'Output');
-    } catch {
-      ok = false;
-    }
-    if (!ok) haptics.error();
-    setFlash(ok ? 'ok' : 'err');
-    window.setTimeout(() => setFlash('idle'), 600);
-  };
-
-  return (
-    <button
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      onClick={press}
-      // A tile without an action is not `disabled`, so it can still be long-pressed and moved.
-      disabled={disabled}
-      aria-disabled={!tile.action || undefined}
-      style={{ ...cellStyle(at), ...surface.style, touchAction: 'manipulation' }}
-      data-flash={flash}
-      data-color={surface.base}
-      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 aria-disabled:opacity-40 aria-disabled:saturate-50 ${surface.text} ${FLASH_CLS[flash]} ${lifted ? 'opacity-30' : ''}`}
-    >
-      <Face tile={tile} />
-    </button>
-  );
+  const host = { style: cellStyle(at), attach: setNodeRef, attributes, listeners, lifted };
+  const reason = inertReason(tile.type, enabled);
+  const Render = tileDef(tile.type)?.Render;
+  if (reason || !Render) return <InertTile tile={tile} host={host} reason={reason ?? 'unknown'} />;
+  return <Render tile={tile} host={host} disabled={disabled} onNavigate={onNavigate} />;
 }
 
 /** Placeholder for the status cell: sorts after every real tile in reading order. */
@@ -136,6 +72,8 @@ const STATUS_TILE: Tile = {
   pos: { x: Number.MAX_SAFE_INTEGER, y: Number.MAX_SAFE_INTEGER, w: 2, h: 1 },
   props: {},
 };
+
+const DEFAULT_ENABLED = enabledTypes(null);
 
 const withStatus = (tiles: Tile[], has: boolean) => (has ? [...tiles, STATUS_TILE] : tiles);
 
@@ -185,9 +123,12 @@ export function Grid({
   status,
   onReorder,
   onNavigate,
+  enabled = DEFAULT_ENABLED,
 }: {
   page: Page;
   disabled?: boolean;
+  /** Tile types switched on (Settings → Add-ons); tiles of other types show as off. */
+  enabled?: ReadonlySet<string>;
   /** Long-press a tile and drag it onto another to reorder; called with the new page. */
   onReorder?: (page: Page) => void;
   /** A `flow.page` button was pressed; true when the switch happened. */
@@ -303,13 +244,14 @@ export function Grid({
               {status?.(cellStyle(at))}
             </div>
           ) : (
-            <Button
+            <GridTile
               key={tile.id}
               tile={tile}
               at={at}
               disabled={disabled}
               reorder={reorder}
               lifted={tile.id === activeId}
+              enabled={enabled}
               onNavigate={onNavigate}
             />
           ),
@@ -321,7 +263,7 @@ export function Grid({
             className={`flex h-full w-full scale-105 flex-col items-center justify-center gap-2 rounded-3xl shadow-2xl ${tileSurface(active).text}`}
             style={tileSurface(active).style}
           >
-            <Face tile={active} />
+            <TileFace tile={active} />
           </div>
         )}
       </DragOverlay>

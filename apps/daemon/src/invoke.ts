@@ -1,5 +1,10 @@
 import type { WebSocket } from 'ws';
-import type { CatalogOptions, Invoke, TileAction } from '@controllerdeck/protocol';
+import {
+  tileTypeInfos,
+  type CatalogOptions,
+  type Invoke,
+  type TileAction,
+} from '@controllerdeck/protocol';
 import { CANCELLED, ConnectorError, type ConnectorContext } from './connectors/define.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import { send } from './ws/send.js';
@@ -103,7 +108,11 @@ export function createInvoker(opts: InvokerOptions) {
   };
 
   const catalog = (socket: WebSocket): void =>
-    send(socket, { type: 'catalog', connectors: opts.registry.catalog() });
+    send(socket, {
+      type: 'catalog',
+      connectors: opts.registry.catalog(),
+      tileTypes: tileTypeInfos(),
+    });
 
   return { invoke, options, catalog };
 }

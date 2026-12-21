@@ -14,6 +14,7 @@ import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
 import { addTile, removeTile, replacePage, type Cell } from './layout';
 import { useLongPress } from './useLongPress';
+import { addableTypes, enabledTypes } from '../tiles/registry';
 
 type SheetState =
   | { kind: 'add'; at: Cell }
@@ -49,6 +50,7 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
   const saveError = useConfig((s) => s.saveError);
   const connectors = useCatalog((s) => s.connectors);
   const byId = useCatalog((s) => s.byId);
+  const pcTileTypes = useCatalog((s) => s.tileTypes);
   const navProfileId = useNav((s) => s.profileId);
   const pageByProfile = useNav((s) => s.pageByProfile);
   // The editor edits what this phone shows: its own profile and page.
@@ -64,6 +66,7 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
     [draft, connectors, byId],
   );
   const server = serverTileError(saveError);
+  const enabled = useMemo(() => enabledTypes(draft), [draft]);
   if (!draft || !page || !profile) return null;
   const marked = new Set(invalid.keys());
   if (server) marked.add(server.tileId);
@@ -91,6 +94,7 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
             onTileMenu={(tile) => setSheet({ kind: 'tile', id: tile.id })}
             selectedId={selected?.id ?? null}
             invalidIds={marked}
+            enabled={enabled}
           />
         </div>
         {selected && (
@@ -102,6 +106,7 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
             onDelete={() => apply(removeTile(page, selected.id))}
             onClose={() => setSheet(null)}
             serverError={server?.tileId === selected.id ? server.message : undefined}
+            enabled={enabled.has(selected.type)}
           />
         )}
       </div>
@@ -124,6 +129,8 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
       {sheet?.kind === 'add' && (
         <AddTileSheet
           at={sheet.at}
+          page={page}
+          types={addableTypes(enabled, pcTileTypes)}
           onAdd={(t) => apply(addTile(page, t))}
           onClose={() => setSheet(null)}
         />

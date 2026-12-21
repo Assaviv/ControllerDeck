@@ -17,8 +17,9 @@ import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Page, Tile, TilePos } from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
-import { TileIcon } from '../ui/icons';
 import { tileSurface } from '../ui/colors';
+import { INERT_LABEL, TileFace } from '../tiles/InertTile';
+import { inertReason, tileDef } from '../tiles/registry';
 import { fits, removeTile, reorderTile, resizeTile, type Cell } from './layout';
 
 // Same padding and gap as the play grid (`p-3 gap-3`), so tiles don't jump between modes.
@@ -52,7 +53,14 @@ function target(tile: Tile, kind: DragKind, page: Page, dx: number, dy: number):
   if (kind === 'move') {
     return { x: clamp(x + dx, 0, cols - w), y: clamp(y + dy, 0, rows - h), w, h };
   }
-  return { x, y, w: clamp(w + dx, 1, cols - x), h: clamp(h + dy, 1, rows - y) };
+  // Never below the add-on's minimum size (a trackpad needs room).
+  const min = tileDef(tile.type)?.minSize ?? { w: 1, h: 1 };
+  return {
+    x,
+    y,
+    w: clamp(w + dx, Math.min(min.w, w), cols - x),
+    h: clamp(h + dy, Math.min(min.h, h), rows - y),
+  };
 }
 
 function shake(tileId: string) {
@@ -77,9 +85,11 @@ function EditTile(props: {
   dragging: boolean;
   selected: boolean;
   invalid: boolean;
+  enabled: ReadonlySet<string>;
   onOpen: () => void;
 }) {
   const { tile, dragging, selected, invalid } = props;
+  const inert = inertReason(tile.type, props.enabled);
   const surface = tileSurface(tile);
   const {
     setNodeRef: moveRef,
@@ -116,8 +126,15 @@ function EditTile(props: {
             : 'outline-2 outline-dashed outline-white/50'
       } ${dragging ? 'z-20 opacity-80 shadow-2xl' : 'z-10'}`}
     >
-      <TileIcon name={tile.icon} />
-      {tile.label && <span className="truncate px-1 text-sm font-semibold">{tile.label}</span>}
+      <TileFace tile={tile} />
+      {inert && (
+        <span
+          data-testid="tile-inert"
+          className="absolute top-1 right-1 max-w-[80%] truncate rounded-full bg-slate-950/80 px-2 text-xs font-semibold text-slate-200"
+        >
+          {INERT_LABEL[inert]}
+        </span>
+      )}
       {invalid && (
         <span className="absolute top-1 left-1 rounded-full bg-rose-600 px-2 text-xs font-bold text-white">
           !
@@ -163,6 +180,8 @@ export function GridEditor(props: {
   selectedId?: string | null;
   /** Tiles whose settings are invalid (red outline). */
   invalidIds?: ReadonlySet<string>;
+  /** Tile types switched on; tiles of other types get an "Add-on off" badge. */
+  enabled: ReadonlySet<string>;
 }) {
   const { page, onChange } = props;
   const { cols, rows } = page.grid;
@@ -325,6 +344,7 @@ export function GridEditor(props: {
             dragging={active?.tileId === t.id}
             selected={props.selectedId === t.id}
             invalid={props.invalidIds?.has(t.id) ?? false}
+            enabled={props.enabled}
             onOpen={() => props.onTileMenu(t)}
           />
         ))}

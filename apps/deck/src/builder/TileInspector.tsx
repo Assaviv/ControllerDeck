@@ -1,22 +1,14 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Minus, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type { Page, Tile } from '@controllerdeck/protocol';
 import { TileIcon } from '../ui/icons';
 import { PALETTE, RAINBOW, autoColor, tileSurface } from '../ui/colors';
+import { TileFace } from '../tiles/InertTile';
+import { tileDef } from '../tiles/registry';
 import { ActionSection } from './ActionSection';
 import { IconPicker } from './IconPicker';
-import { TILE_TYPES } from './AddTileSheet';
 import { inputCls } from './form/ui';
 import { fits, resizeTile } from './layout';
-
-/**
- * Editors for tile types other than the plain button, by `tile.type`. The add-on registry
- * (05/01) fills this; the inspector shows the matching editor above the Action section.
- */
-export const TYPE_EDITORS: Record<
-  string,
-  ComponentType<{ tile: Tile; onChange: (patch: Partial<Tile>) => void }>
-> = {};
 
 function Section(props: { title: string; children: ReactNode }) {
   return (
@@ -44,10 +36,7 @@ function Preview({ tile }: { tile: Tile }) {
         }`}
         style={{ ...surface.style, width: w * scale + 8, height: h * scale + 8 }}
       >
-        <TileIcon name={tile.icon} className="h-8 w-8" />
-        {tile.label && (
-          <span className="max-w-full truncate px-1 text-xs font-semibold">{tile.label}</span>
-        )}
+        <TileFace tile={tile} compact />
       </div>
     </div>
   );
@@ -164,8 +153,12 @@ export function TileInspector(props: {
   onDelete: () => void;
   onClose: () => void;
   serverError?: string;
+  /** The tile's add-on is switched on (Settings → Add-ons). */
+  enabled: boolean;
 }) {
   const { tile, page } = props;
+  const def = tileDef(tile.type);
+  const min = def?.minSize ?? { w: 1, h: 1 };
   const [iconOpen, setIconOpen] = useState(false);
   const patch = (p: Partial<Tile>) =>
     props.onPage({
@@ -175,15 +168,16 @@ export function TileInspector(props: {
 
   const { x, y, w, h } = tile.pos;
   const canSize = (nw: number, nh: number) =>
-    nw >= 1 && nh >= 1 && fits(page, { x, y, w: nw, h: nh }, tile.id);
+    nw >= Math.min(min.w, w) &&
+    nh >= Math.min(min.h, h) &&
+    fits(page, { x, y, w: nw, h: nh }, tile.id);
   const resize = (nw: number, nh: number) => {
     const next = resizeTile(page, tile.id, nw, nh);
     if (next) props.onPage(next);
   };
   const blockedW = !canSize(w + 1, h) && x + w < page.grid.cols;
   const blockedH = !canSize(w, h + 1) && y + h < page.grid.rows;
-  const TypeEditor = TYPE_EDITORS[tile.type];
-  const typeName = TILE_TYPES.find((t) => t.type === tile.type)?.name ?? tile.type;
+  const TypeEditor = def?.Editor;
 
   return (
     <div
@@ -218,9 +212,23 @@ export function TileInspector(props: {
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4 land:px-3">
           <Preview tile={tile} />
 
-          <Section title="What does it do?">
-            <ActionSection tile={tile} onChange={patch} serverError={props.serverError} />
-          </Section>
+          {!def && (
+            <p role="alert" className="rounded-xl bg-amber-900/40 px-3 py-2 text-sm text-amber-200">
+              This deck doesn't know the tile type "{tile.type}". You can still move or delete it.
+            </p>
+          )}
+          {def && !props.enabled && (
+            <p role="alert" className="rounded-xl bg-amber-900/40 px-3 py-2 text-sm text-amber-200">
+              The {def.title} add-on is off, so this tile does nothing on the deck. Turn it on in
+              Settings → Add-ons.
+            </p>
+          )}
+
+          {def?.hasAction && (
+            <Section title="What does it do?">
+              <ActionSection tile={tile} onChange={patch} serverError={props.serverError} />
+            </Section>
+          )}
 
           <Section title="Look">
             <label className="flex flex-col gap-2">
@@ -260,14 +268,14 @@ export function TileInspector(props: {
             <Stepper
               label="Width"
               value={w}
-              canDown={w > 1}
+              canDown={w > Math.max(1, min.w)}
               canUp={canSize(w + 1, h)}
               onChange={(v) => resize(v, h)}
             />
             <Stepper
               label="Height"
               value={h}
-              canDown={h > 1}
+              canDown={h > Math.max(1, min.h)}
               canUp={canSize(w, h + 1)}
               onChange={(v) => resize(w, v)}
             />
@@ -280,8 +288,8 @@ export function TileInspector(props: {
 
           <Section title="Type">
             <p className="text-slate-300">
-              {typeName}{' '}
-              <span className="text-sm text-slate-500">(more types come with add-ons)</span>
+              {def?.title ?? tile.type}
+              {def && <span className="block text-sm text-slate-500">{def.description}</span>}
             </p>
             {TypeEditor && <TypeEditor tile={tile} onChange={patch} />}
           </Section>

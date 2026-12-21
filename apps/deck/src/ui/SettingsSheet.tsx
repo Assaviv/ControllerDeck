@@ -1,4 +1,4 @@
-import { Pencil, Wand2 } from 'lucide-react';
+import { Pencil, Puzzle, Wand2 } from 'lucide-react';
 import type { Settings } from '../device/settings';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
@@ -65,6 +65,8 @@ export function SettingsSheet(props: {
    * undefined while editing is not possible (the button is hidden then).
    */
   onAddRule?: () => void;
+  /** Opens Settings → Add-ons (tile types on/off). */
+  onAddons?: () => void;
 }) {
   const { settings, update } = props;
   const toggleFullscreen = () => {
@@ -129,6 +131,14 @@ export function SettingsSheet(props: {
         <button className="mt-2 w-full rounded-xl bg-slate-800 py-3" onClick={toggleFullscreen}>
           Toggle full screen
         </button>
+        {props.onAddons && (
+          <button
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3"
+            onClick={props.onAddons}
+          >
+            <Puzzle className="h-5 w-5" /> Add-ons
+          </button>
+        )}
         <button
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3 disabled:opacity-40"
           disabled={!props.onEdit}

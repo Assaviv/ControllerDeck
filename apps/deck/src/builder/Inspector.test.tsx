@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type {
-  CatalogEntry,
-  ClientMessage,
-  Config,
-  ServerMessage,
-  Tile,
+import {
+  tileTypeInfos,
+  type CatalogEntry,
+  type ClientMessage,
+  type Config,
+  type ServerMessage,
+  type Tile,
 } from '@controllerdeck/protocol';
 import catalog from './fixtures/catalog.json';
 import sequenceAction from './fixtures/sequence-action.json';
@@ -111,7 +112,7 @@ function pickAction(category: string, title: string, scope: HTMLElement = docume
 }
 
 beforeEach(() => {
-  act(() => deliver({ type: 'catalog', connectors: entries }));
+  act(() => deliver({ type: 'catalog', connectors: entries, tileTypes: tileTypeInfos() }));
   invoke.mockReset();
   sent.length = 0;
 });

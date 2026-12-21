@@ -4,7 +4,7 @@ Every tile type is an add-on: the user enables it and places it on the grid at a
 
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
-| 01 | [Tile add-on registry](01-tile-addon-registry.md) | Deck + Protocol | 03-builder/04 | ⬜ Not started | |
+| 01 | [Tile add-on registry](01-tile-addon-registry.md) | Deck + Protocol | 03-builder/04 | 🟨 Built on `main` (tests green, phone check pending) | `main` |
 | 02 | [Status tiles + providers](02-status-tiles.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
 | 03 | [Claude Code hooks](03-claude-code-hooks.md) | Daemon + install | 02 | ⬜ Not started | |
 | 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
@@ -18,7 +18,7 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 ## Key decisions
 - **Add-on = `{type, title, icon, defaultSize, minSize, propsSchema (zod), Render, Editor?, hasAction}`**, registered in `apps/deck/src/tiles/`. The built-in Button tile is migrated to this shape too.
 - The daemon knows the add-on **props schemas** (they live in the shared protocol package), so a config `put` validates the tile props as well.
-- **Enabled add-ons** are listed in `settings.enabledAddons`. Disabling one hides it from the add-tile sheet; existing tiles render as "disabled".
+- **Enabled add-ons** are listed in the synced config's `settings.enabledAddons` (config-wide, not per phone: which tile types exist is a property of the layout every phone shows). Absent = each type's `defaultEnabled` (Button on). Disabling one hides it from the add-tile sheet; existing tiles render as "Add-on off".
 - **High-rate input** (trackpad, sliders) is sent at most once per animation frame, and the daemon applies only the latest value (no queue).
 - Status data is **pull-subscribed**: tiles subscribe by key, and providers poll or listen only while someone is subscribed.
 
@@ -27,4 +27,4 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - Charts or history in status tiles (a CPU sparkline could come later).
 
 ## Branches
-- Feature branch: `feat/addons`. Each sub-feature gets its own branch and a PR into it. One PR merges it into `main` at the end.
+- All work happens directly on `main` (no feature branches or PRs for now); each sub-feature lands as its own commit.

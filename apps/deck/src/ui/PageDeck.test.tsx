@@ -86,6 +86,34 @@ describe('PageDeck', () => {
     expect(isDeckPressed()).toBe(false);
   });
 
+  it('a touch swipe that starts on a tile still turns the page (the tile losing capture is ignored)', () => {
+    const onIndex = vi.fn();
+    render(
+      <PageDeck
+        pages={pages}
+        index={1}
+        onIndex={onIndex}
+        render={(p) => <button>{p.name}</button>}
+      />,
+    );
+    const el = screen.getByTestId('page-strip').parentElement!;
+    Object.defineProperty(el, 'clientWidth', { value: 400 });
+    const tile = screen.getByText('two');
+    fireEvent.pointerDown(tile, { clientX: 200, clientY: 300, isPrimary: true, pointerId: 1 });
+    fireEvent.pointerMove(tile, { clientX: 150, clientY: 300, pointerId: 1 });
+    // Android: the finger was implicitly captured by the tile; the deck taking it over fires
+    // lostpointercapture on the tile, which bubbles to the deck.
+    fireEvent.lostPointerCapture(tile, {
+      clientX: 150,
+      clientY: 300,
+      isPrimary: true,
+      pointerId: 1,
+    });
+    fireEvent.pointerMove(el, { clientX: 50, clientY: 300, pointerId: 1 });
+    fireEvent.pointerUp(el, { clientX: 50, clientY: 300, isPrimary: true, pointerId: 1 });
+    expect(onIndex).toHaveBeenCalledExactlyOnceWith(2);
+  });
+
   it('shows a hint beside the dots, also with a single page', () => {
     const { rerender } = render(
       <PageDeck

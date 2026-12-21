@@ -1,0 +1,55 @@
+import { z } from 'zod';
+
+// Tile add-on types (05/01). Each type's props schema lives here, in the shared package, so
+// the daemon validates a tile's `props` on `config.put` with the same rules the deck uses.
+// The deck adds the UI half (icon, sizes, Render, Editor) in `apps/deck/src/tiles/`.
+
+export interface TileTypeSpec {
+  title: string;
+  /** One or two sentences for the add-tile sheet and Settings → Add-ons. */
+  description: string;
+  /** Validates `Tile.props` for this type. */
+  propsSchema: z.ZodType;
+  /** On in a config that has never set `settings.enabledAddons`. */
+  defaultEnabled: boolean;
+}
+
+export const TILE_TYPES = {
+  button: {
+    title: 'Button',
+    description:
+      'Runs an action when tapped: open an app or website, press a key combo, run a script.',
+    // Label, icon, colour and action are tile fields every type shares: no props of its own.
+    propsSchema: z.strictObject({}),
+    defaultEnabled: true,
+  },
+} as const satisfies Record<string, TileTypeSpec>;
+
+export type TileType = keyof typeof TILE_TYPES;
+
+export const TILE_TYPE_IDS = Object.keys(TILE_TYPES) as [TileType, ...TileType[]];
+
+export const isTileType = (type: string): type is TileType => Object.hasOwn(TILE_TYPES, type);
+
+/** Which tile types are switched on: `settings.enabledAddons`, or each type's default. */
+export function enabledTileTypes(settings: { enabledAddons?: readonly string[] }): Set<TileType> {
+  if (settings.enabledAddons) return new Set(settings.enabledAddons.filter(isTileType));
+  return new Set(TILE_TYPE_IDS.filter((t) => TILE_TYPES[t].defaultEnabled));
+}
+
+/** What the daemon tells the deck about each type it knows (`catalog.tileTypes`). */
+export const TileTypeInfo = z.strictObject({
+  type: z.string().max(32),
+  title: z.string().max(80),
+  description: z.string().max(300),
+  defaultEnabled: z.boolean(),
+});
+
+export function tileTypeInfos(): TileTypeInfo[] {
+  return TILE_TYPE_IDS.map((type) => {
+    const { title, description, defaultEnabled } = TILE_TYPES[type];
+    return { type, title, description, defaultEnabled };
+  });
+}
+
+export type TileTypeInfo = z.infer<typeof TileTypeInfo>;

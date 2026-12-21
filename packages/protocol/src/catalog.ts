@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TileTypeInfo } from './tiles.js';
 
 // The connector catalog: what the builder (03/05) can choose from, and how to draw its forms.
 
@@ -48,6 +49,8 @@ export const OptionItem = z.strictObject({
 export const Catalog = z.strictObject({
   type: z.literal('catalog'),
   connectors: z.array(CatalogEntry),
+  /** The tile add-on types this daemon accepts in a config (05/01). */
+  tileTypes: z.array(TileTypeInfo).max(64),
 });
 
 /** C→S: the choices for one picker field (`apps.launch` → `app`). */

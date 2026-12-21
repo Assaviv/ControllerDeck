@@ -134,12 +134,28 @@ describe('put', () => {
       'extra param',
       [button('a', 0, 0, { connector: 'web.open', params: { url: 'https://a.b', x: 1 } })],
     ],
+    // Tile props are checked against the type's schema (protocol tiles.ts, 05/01).
+    ['button props that are not in its schema', [{ ...button('a', 0, 0), props: { x: 1 } }]],
+    ['an unknown tile type', [{ ...button('a', 0, 0), type: 'hologram' }]],
   ])('rejects %s', async (_name, tiles) => {
     const before = await readFile(store.file, 'utf8');
     const r = await store.put(withTiles(store.get(), tiles), 0);
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
     expect(store.get().rev).toBe(0);
     expect(await readFile(store.file, 'utf8')).toBe(before);
+  });
+
+  it('says which tile has bad props, and keeps settings.enabledAddons', async () => {
+    const bad = await store.put(
+      withTiles(store.get(), [{ ...button('a', 0, 0), props: { x: 1 } }]),
+      0,
+    );
+    expect(bad).toMatchObject({ ok: false, error: expect.stringMatching(/tiles\.0\.props/) });
+    const off = { ...store.get(), settings: { enabledAddons: [] } };
+    expect(await store.put(off, 0)).toMatchObject({ ok: true });
+    expect(store.get().settings).toEqual({ enabledAddons: [] });
+    const unknown = { ...store.get(), settings: { enabledAddons: ['hologram'] } };
+    expect(await store.put(unknown, 1)).toMatchObject({ ok: false, code: 'invalid' });
   });
 
   it('returns conflict on a stale rev', async () => {

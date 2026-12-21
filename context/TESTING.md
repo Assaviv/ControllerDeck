@@ -309,6 +309,16 @@ Needs two devices (phone + PC browser) and two profiles.
 - [ ] Landscape edit mode with several pages: the page name is readable above the ‹ › arrows in the left rail.
 - [ ] Swipe half-way and drag the mouse out of the browser window (PC) → releasing outside snaps the deck back, no half-offset strip.
 
+### 05/01 Tile add-on registry (Settings → Add-ons)
+After `corepack pnpm -r build`, **restart the daemon** (the new deck expects the daemon to send its tile types; an old daemon's catalog is ignored and the action picker stays empty).
+- [ ] Buttons look and work exactly as before: colours, icons, labels, the press flash (busy → green / red), "Go to page" buttons, a button without an action is dimmed, long-press drag to reorder still works.
+- [ ] Settings (status cell) → **Add-ons** → a sheet with ✕ lists **Button** with its description, a switch (on) and "N tiles in your layout". Works in portrait, landscape (two columns, ✕ always visible) and on the PC browser.
+- [ ] Switch Button **off** → the deck immediately shows every button dimmed with an **Add-on off** label; tapping does nothing (no vibration, nothing on the PC). Long-press drag still reorders them. A second phone / the PC browser shows the same within a moment (it's in the config).
+- [ ] With Button off: edit mode → tiles carry an "Add-on off" badge; "+" on an empty cell says every add-on is off (no Button); tapping a tile opens the inspector with a yellow note; deleting and moving still work; Save works.
+- [ ] Switch Button back **on** → buttons work again; "+" lists Button with icon and description.
+- [ ] Offline (unplug the cable or stop the daemon) → Settings → Add-ons shows the switches greyed out with "Connect to the PC to change add-ons."
+- [ ] Optional, on the PC: put `"props": {"x": 1}` on one tile in `~/.config/controllerdeck/config.json` with an editor → the daemon log says it ignored the invalid edit, and the phone keeps the old layout. Undo the edit.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
