@@ -33,5 +33,5 @@ A GNOME Shell extension that publishes the active-window changes and exposes win
 
 ## Check When Done
 - [x] `gdbus monitor --session --dest org.controllerdeck.Shell` shows a signal when switching windows. (Verified in an isolated headless GNOME Shell 50.6; not yet in the live session.)
-- [x] `gdbus call … FocusApp org.gnome.Ptyxis.desktop` focuses or launches the terminal. (Verified it launches in an isolated headless GNOME Shell 50.6; not yet in the live session.)
+- [x] `gdbus call … FocusApp org.gnome.Ptyxis.desktop` focuses or launches the terminal. (Verified it launches in an isolated headless GNOME Shell 50.6; not yet in the live session.) *Live-session bug (2026-12-21): for an app that was already running, `app.activate()` returned true but focus-stealing prevention left the window behind, because a D-Bus call has no user event. FocusApp/CycleApp now raise the most recent window with `Main.activateWindow` (as FocusWindow does) and launch only when the app has no window.*
 - [x] Disabling and re-enabling the extension leaves no errors in `journalctl /usr/bin/gnome-shell`. (Verified in the headless shell's log, two disable/enable cycles; not yet in the live session's journal.)

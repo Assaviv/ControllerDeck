@@ -102,6 +102,18 @@ function lookupApp(appId) {
         (appId.endsWith('.desktop') ? null : appSys.lookup_app(`${appId}.desktop`));
 }
 
+// Raise the app's most recent window, or launch the app when it has none. Not
+// app.activate() for a running app: called over D-Bus there is no user event,
+// so focus-stealing prevention leaves the window behind (it returned true and
+// nothing happened). Main.activateWindow, as FocusWindow uses, does raise it.
+function focusOrLaunch(app) {
+    const recent = listWindows().find(w => app.get_windows().includes(w));
+    if (recent)
+        Main.activateWindow(recent);
+    else
+        app.activate();
+}
+
 function validWorkspace(ws) {
     return Number.isInteger(ws) && ws >= 0 && ws < global.workspace_manager.get_n_workspaces();
 }
@@ -146,7 +158,7 @@ class DeckService {
             const app = lookupApp(appId);
             if (!app)
                 return false;
-            app.activate();
+            focusOrLaunch(app);
             return true;
         });
     }
@@ -163,7 +175,7 @@ class DeckService {
             const focused = global.display.get_focus_window();
             const idx = windows.indexOf(focused);
             if (idx === -1 || windows.length < 2) {
-                app.activate();
+                focusOrLaunch(app);
                 return true;
             }
             Main.activateWindow(windows[(idx + 1) % windows.length]);
