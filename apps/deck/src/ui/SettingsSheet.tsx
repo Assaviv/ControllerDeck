@@ -1,11 +1,15 @@
-import { Pencil } from 'lucide-react';
+import { Pencil, Wand2 } from 'lucide-react';
 import type { Settings } from '../device/settings';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
 import { shortAppName, useFocus } from '../state/focus';
+import { appKeyOf } from '../state/rules';
 
-/** The PC's focused window in full (the status cell only shows the app name). */
-function FocusedWindow() {
+/**
+ * The PC's focused window in full (the status cell only shows the app name), with "Add rule
+ * for this window" when `onAddRule` is given (only while editing is possible).
+ */
+function FocusedWindow(props: { onAddRule?: () => void }) {
   const ctx = useFocus((s) => s.ctx);
   if (!ctx) return null;
   const w = ctx.window;
@@ -19,6 +23,14 @@ function FocusedWindow() {
       <div className="text-xs text-slate-500">
         {[w.appId, w.wmClass].filter(Boolean).join(' · ')}
       </div>
+      {props.onAddRule && appKeyOf(w) && (
+        <button
+          className="mt-2 flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2"
+          onClick={props.onAddRule}
+        >
+          <Wand2 className="h-4 w-4" /> Add rule for this window
+        </button>
+      )}
     </div>
   );
 }
@@ -48,6 +60,11 @@ export function SettingsSheet(props: {
   onClose: () => void;
   /** Enters edit mode; undefined while editing is not possible (offline, pairing). */
   onEdit?: () => void;
+  /**
+   * Enters edit mode with a new rule for the focused window and opens the Rules sheet;
+   * undefined while editing is not possible (the button is hidden then).
+   */
+  onAddRule?: () => void;
 }) {
   const { settings, update } = props;
   const toggleFullscreen = () => {
@@ -67,7 +84,7 @@ export function SettingsSheet(props: {
           <h2 className="text-lg font-semibold">Settings</h2>
           <ConnectionBadge state={props.conn} />
         </div>
-        <FocusedWindow />
+        <FocusedWindow onAddRule={props.onAddRule} />
         {props.profiles.length > 1 && (
           <div className="mt-3">
             <h3 className="mb-2 text-sm text-slate-400">Profile</h3>

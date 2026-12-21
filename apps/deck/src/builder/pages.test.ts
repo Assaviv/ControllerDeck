@@ -79,6 +79,15 @@ describe('pages', () => {
     expect(c.contextRules).toEqual([]);
     expect(deletePage(c, 'p1')).toBeNull();
   });
+
+  it('resets a "Go to page" fallback to a deleted page, keeps one to another page', () => {
+    const toP2: Config = { ...cfg(), contextFallback: { mode: 'page', pageId: 'p2' } };
+    expect(valid(deletePage(toP2, 'p2')).contextFallback).toBeUndefined();
+    const toP1: Config = { ...cfg(), contextFallback: { mode: 'page', pageId: 'p1' } };
+    expect(valid(deletePage(toP1, 'p2')).contextFallback).toEqual({ mode: 'page', pageId: 'p1' });
+    const r = addProfile(toP2)!;
+    expect(valid(deleteProfile(r.config, 'dev')).contextFallback).toBeUndefined();
+  });
 });
 
 describe('profiles', () => {

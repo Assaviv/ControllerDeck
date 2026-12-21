@@ -179,6 +179,16 @@ export const ContextRule = z.strictObject({
   pageId: Id,
 });
 
+/**
+ * What the deck does when focus moves to a window no rule matches (rules always win):
+ * `back` returns to the page shown before a rule switched it (the default, also when the
+ * field is absent), `page` shows `pageId`, `stay` leaves the page alone.
+ */
+export const ContextFallback = z.strictObject({
+  mode: z.enum(['back', 'page', 'stay']),
+  pageId: Id.optional(),
+});
+
 export const Config = z
   .strictObject({
     version: z.literal(1),
@@ -186,6 +196,7 @@ export const Config = z
     activeProfileId: Id,
     profiles: z.array(Profile).min(1).max(MAX_PROFILES),
     contextRules: z.array(ContextRule).max(256).default([]),
+    contextFallback: ContextFallback.optional(),
     settings: z.record(z.string(), z.unknown()).default({}),
   })
   .superRefine((config, ctx) => {
@@ -221,6 +232,14 @@ export const Config = z
         });
       }
     });
+    const fallback = config.contextFallback;
+    if (fallback?.mode === 'page' && !(fallback.pageId && pageIds.has(fallback.pageId))) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['contextFallback', 'pageId'],
+        message: fallback.pageId ? `Unknown page ${fallback.pageId}` : 'Pick a page',
+      });
+    }
   });
 
 export type TileAction = z.infer<typeof TileAction>;
@@ -230,4 +249,5 @@ export type Grid = z.infer<typeof Grid>;
 export type Page = z.infer<typeof Page>;
 export type Profile = z.infer<typeof Profile>;
 export type ContextRule = z.infer<typeof ContextRule>;
+export type ContextFallback = z.infer<typeof ContextFallback>;
 export type Config = z.infer<typeof Config>;

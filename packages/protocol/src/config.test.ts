@@ -57,6 +57,19 @@ describe('Config', () => {
     expect(Config.safeParse(c).success).toBe(false);
   });
 
+  it('checks the no-match fallback: optional, and a page mode needs an existing page', () => {
+    const fb = (contextFallback: unknown) => Config.safeParse({ ...config([]), contextFallback });
+    // Absent: a live config from before the field existed still loads (the deck reads `back`).
+    expect(Config.safeParse(config([])).success).toBe(true);
+    expect(fb({ mode: 'back' }).success).toBe(true);
+    expect(fb({ mode: 'stay' }).success).toBe(true);
+    expect(fb({ mode: 'page', pageId: 'g' }).success).toBe(true);
+    expect(fb({ mode: 'page' }).success).toBe(false);
+    expect(fb({ mode: 'page', pageId: 'nope' }).success).toBe(false);
+    expect(fb({ mode: 'home' }).success).toBe(false);
+    expect(fb({ mode: 'back', extra: 1 }).success).toBe(false);
+  });
+
   it('checks a context rule title pattern compiles', () => {
     const rule = (titleRegex: string) => ({
       ...config([]),

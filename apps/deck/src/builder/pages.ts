@@ -144,6 +144,17 @@ export function duplicatePage(
 }
 
 /**
+ * Rules for deleted pages go with them, and a "Go to page" fallback to one goes back to the
+ * default (`back`), so the draft never fails the schema over something the user can't see.
+ */
+function dropRulesFor(c: Config, gone: ReadonlySet<string>): Config {
+  const fb = c.contextFallback;
+  const next = { ...c, contextRules: c.contextRules.filter((r) => !gone.has(r.pageId)) };
+  if (fb?.pageId && gone.has(fb.pageId)) delete next.contextFallback;
+  return next;
+}
+
+/**
  * Refused for a profile's last page. Context rules for the page are dropped too; buttons
  * that opened it are kept and flagged by `brokenPageLinks` (Save waits until they're fixed).
  */
@@ -154,7 +165,7 @@ export function deletePage(c: Config, pageId: string): Config | null {
     ...p,
     pages: p.pages.filter((g) => g.id !== pageId),
   }));
-  return { ...next, contextRules: c.contextRules.filter((r) => r.pageId !== pageId) };
+  return dropRulesFor(next, new Set([pageId]));
 }
 
 // ---------- Profiles ----------
@@ -216,12 +227,7 @@ export function deleteProfile(c: Config, profileId: string): Config | null {
   const profiles = c.profiles.filter((p) => p.id !== profileId);
   const activeProfileId =
     c.activeProfileId === profileId ? profiles[Math.max(0, i - 1)]!.id : c.activeProfileId;
-  return {
-    ...c,
-    profiles,
-    activeProfileId,
-    contextRules: c.contextRules.filter((r) => !gone.has(r.pageId)),
-  };
+  return dropRulesFor({ ...c, profiles, activeProfileId }, gone);
 }
 
 /** Makes `profileId` the default profile for devices that haven't picked one. */

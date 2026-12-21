@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Config, ContextRule } from '@controllerdeck/protocol';
-import { addRule, deleteRule, MAX_RULES, moveRule, updateRule, withMatch } from './contextRules';
+import {
+  addRule,
+  deleteRule,
+  MAX_RULES,
+  moveRule,
+  setFallback,
+  updateRule,
+  withMatch,
+} from './contextRules';
 
 const r = (pageId: string): ContextRule => ({ match: { wmClass: pageId }, pageId });
 const cfg = (rules: ContextRule[]): Config => ({
@@ -40,5 +48,22 @@ describe('context rule edits', () => {
       wmClass: 'firefox',
       titleRegex: 'x',
     });
+  });
+});
+
+describe('setFallback', () => {
+  it('stores the mode, and a page only for "page"', () => {
+    const c = cfg([]);
+    expect(setFallback(c, 'stay', 'g').contextFallback).toEqual({ mode: 'stay' });
+    const page = setFallback(c, 'page', 'g');
+    expect(page.contextFallback).toEqual({ mode: 'page', pageId: 'g' });
+    expect(setFallback(page, 'page', 'x', 'h').contextFallback).toEqual({
+      mode: 'page',
+      pageId: 'h',
+    });
+    // Switching back to "page" keeps the page picked before.
+    expect(setFallback(page, 'page', 'x').contextFallback?.pageId).toBe('g');
+    expect(setFallback(page, 'back', 'g').contextFallback).toEqual({ mode: 'back' });
+    expect(c.contextFallback).toBeUndefined(); // untouched
   });
 });

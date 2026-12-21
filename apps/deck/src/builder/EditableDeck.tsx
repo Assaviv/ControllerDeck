@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Page } from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
 import { useConfig } from '../state/config';
@@ -20,14 +20,31 @@ type SheetState =
   | { kind: 'tile'; id: string }
   | { kind: 'page' }
   | { kind: 'pages' }
-  | { kind: 'rules' }
+  | { kind: 'rules'; focusRule?: number }
   | null;
 
+/** Ask the editor to open the Rules sheet (e.g. Settings → "Add rule for this window"). */
+export interface RulesRequest {
+  /** The rule to scroll to and focus (the one just added). */
+  focusRule?: number;
+}
+
 /** Edit-mode screen: the grid editor over the draft's page, plus sheets and the Save bar. */
-function Editor() {
+function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => void }) {
   const draft = useConfig((s) => s.draft);
   const setDraft = useConfig((s) => s.setDraft);
   const [sheet, setSheet] = useState<SheetState>(null);
+  const { openRules, onRulesOpened } = props;
+  // A new request opens the sheet (state adjusted while rendering, React's pattern for
+  // "props changed"); the parent is told afterwards so it can drop the request.
+  const [seen, setSeen] = useState<RulesRequest | null>(null);
+  if (openRules && openRules !== seen) {
+    setSeen(openRules);
+    setSheet({ kind: 'rules', focusRule: openRules.focusRule });
+  }
+  useEffect(() => {
+    if (openRules) onRulesOpened?.();
+  }, [openRules, onRulesOpened]);
   const [notice, setNotice] = useState<string | null>(null);
   const saveError = useConfig((s) => s.saveError);
   const connectors = useCatalog((s) => s.connectors);
@@ -130,6 +147,7 @@ function Editor() {
           onDraft={setDraft}
           currentPageId={page.id}
           onClose={() => setSheet(null)}
+          focusRule={sheet.focusRule}
         />
       )}
       {sheet?.kind === 'page' && (
@@ -143,7 +161,13 @@ function Editor() {
  * The deck area. Play mode shows `children` (the play grid); a 600ms long-press on the empty
  * background enters edit mode when `canEdit`. Edit mode shows the editor over the draft.
  */
-export function EditableDeck(props: { canEdit: boolean; children: ReactNode }) {
+export function EditableDeck(props: {
+  canEdit: boolean;
+  children: ReactNode;
+  /** Open the Rules sheet once in edit mode; `onRulesOpened` then clears the request. */
+  openRules?: RulesRequest | null;
+  onRulesOpened?: () => void;
+}) {
   const editing = useConfig((s) => s.draft !== null);
   const edit = useConfig((s) => s.edit);
   const longPress = useLongPress(() => {
@@ -152,7 +176,7 @@ export function EditableDeck(props: { canEdit: boolean; children: ReactNode }) {
     edit();
   });
 
-  if (editing) return <Editor />;
+  if (editing) return <Editor openRules={props.openRules} onRulesOpened={props.onRulesOpened} />;
   return (
     <div className="h-full select-none [-webkit-touch-callout:none]" {...longPress}>
       {props.children}

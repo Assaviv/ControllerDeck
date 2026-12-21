@@ -34,6 +34,10 @@ describe('focusMoved', () => {
     expect(focusMoved(win(), null)).toBe(false);
     expect(focusMoved(null, win())).toBe(true);
   });
+
+  it('counts a dialog of the same app as moved (window ids differ); rules.ts sameApp guards the fallback', () => {
+    expect(focusMoved(win(), win({ id: '5', title: 'Open Folder' }))).toBe(true);
+  });
 });
 
 describe('focus store', () => {

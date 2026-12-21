@@ -274,7 +274,7 @@ Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter
 1. Focus VS Code on the PC. On the phone: long-press the background → **Pages** → **Rules: show a page for the focused app** → "Focused now" names VS Code → **Add rule for Visual Studio Code** → pick a page under **Show page** (e.g. *Dev › …*) → the card says "Matches the focused window" → close the sheet → **Save**.
 - [ ] Focus another app on the PC, then VS Code again → the phone jumps to that page (switching the profile too if the page is in another profile) within a fraction of a second.
 - [ ] Typing a new title in the same window (switching tabs in VS Code) does **not** move the phone again: swipe to another page, switch tabs on the PC → the phone stays.
-- [ ] Swipe to another page, then within 10 s focus another app and VS Code again → no switch. Wait 10 s and repeat → it switches.
+- [ ] Swipe to another page, then within 2 s focus another app and VS Code again → no switch. Wait 2 s and repeat → it switches.
 - [ ] Add a rule with only a **Title pattern** (e.g. `GitHub` for a browser tab) → it matches by window title (case-insensitive).
 - [ ] Type `([` as a title pattern → the card shows "not a valid regular expression" and **Save** says it can't be saved.
 - [ ] Settings → turn off **Auto-switch pages for the focused app** → focus changes no longer move this phone (other devices are unaffected). Turn it back on.
@@ -282,6 +282,21 @@ Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter
 - [ ] The Rules sheet is usable in portrait, landscape (fields side by side) and in the PC browser.
 - [ ] Add 4–5 rules so the list scrolls: the ✕ at the top and **Done** at the bottom stay visible in portrait and in landscape. **Done** returns to the editor; the footer says changes are saved with **Save** in the edit bar. Escape (PC) and tapping outside also close it.
 - [ ] Type `(a+)+$` as a title pattern → the card says nested repeats can freeze the deck, and Save is refused.
+
+### 04/04 follow-up: when no rule matches, settle delay, auto mark
+Set up a rule Spotify → Media (and, for the chain, Slack → a page in another profile). VS Code has no rule.
+- [ ] Rules sheet: the bottom says **When no rule matches** with **Go back** selected and a one-line explanation. A live config without `contextFallback` behaves as Go back.
+- [ ] Go back: on Essentials, focus Spotify → Media; focus VS Code → back to Essentials.
+- [ ] Chain: Essentials → Spotify (Media) → Slack (its page, other profile) → VS Code → Essentials (not Media).
+- [ ] Spotify → Media, swipe to another page yourself, focus VS Code → the phone stays where you swiped.
+- [ ] **Go to page** + pick a page (try one in another profile) + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
+- [ ] **Stay** + Save → VS Code leaves the page alone.
+- [ ] Alt+Tab past Spotify quickly to another app → Media does not flash. Resting on Spotify switches within about a third of a second.
+- [ ] Super (Activities overview) and back to the same window → no jump. Overview → a different app → that app's rule / fallback applies.
+- [ ] Open a dialog in VS Code (Ctrl+O) while on Media with Go back → no jump; closing it neither.
+- [ ] After an automatic switch a tiny wand + app name sits next to the page dots (portrait and landscape, not over a tile). Swipe → it disappears. Not shown in edit mode.
+- [ ] Settings with VS Code focused → **Add rule for this window** → edit mode opens with the Rules sheet, a new VS Code card is in view with **Show page** focused; pick a page, Done, Save. Offline (unplug / stop the daemon) → the button is gone.
+- [ ] Delete the page the "Go to page" fallback points to → Save works and the fallback is back to Go back.
 
 ### Profile per phone
 Needs two devices (phone + PC browser) and two profiles.

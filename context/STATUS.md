@@ -23,6 +23,7 @@ Recent additions on `main`, not yet confirmed on the phone:
 - Profile per phone: each device keeps its own profile (and page); switching no longer writes the config. `activeProfileId` is just the default for new phones (★, "Make … the default" in the Pages sheet).
 - Review fixes: slow title patterns refused (`(a+)+`, back-references) and titles matched on 256 chars; no auto-switch while touching the deck; swipe uses the page at pointerdown and pointer capture; "Go to page" buttons to a deleted page/profile block Save; Discard restores the page shown before editing; landscape edit rail shows the page name on its own line.
 - Sheets (Rules, Pages and profiles, Page settings, Add tile) have a pinned title bar with ✕; Rules and Pages also a pinned footer with **Done** and where to Save.
+- Context rules follow-up: "When no rule matches" (Go back — default, Go to page, Stay; synced in the config as `contextFallback`), a 300 ms settle delay (Alt+Tab doesn't flash pages), overview/desktop and same-app dialogs ignored, manual pause 2 s, a faint "auto" mark by the page dots, and Settings → **Add rule for this window**.
 
 ## Confirmed on the real phone (by the user)
 - USB connection over `adb reverse` and pairing.

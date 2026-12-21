@@ -1,16 +1,26 @@
-import type { StoreApi } from 'zustand';
+import { createStore, type StoreApi } from 'zustand';
 import {
   titleRegexProblem,
   type Config,
+  type ContextFallback,
   type ContextRule,
   type WindowInfo,
 } from '@controllerdeck/protocol';
 import type { ConfigState } from './config';
-import { focusMoved, type FocusState } from './focus';
-import { profileOfPage, viewedProfile, type NavState, type NavView } from './nav';
+import { focusMoved, shortAppName, type FocusState } from './focus';
+import { profileOfPage, shownPage, viewedProfile, type NavState, type NavView } from './nav';
 
-/** A manual swipe or "Go to page" pauses auto-switching this long, so the deck doesn't fight the user. */
-export const MANUAL_PAUSE_MS = 10_000;
+/**
+ * A manual swipe or "Go to page" pauses auto-switching this long, so the deck doesn't fight
+ * the user. Short: the pause only has to cover the focus changes the swipe raced with.
+ */
+export const MANUAL_PAUSE_MS = 2_000;
+
+/**
+ * Focus must rest this long before the deck acts, and then it acts on the newest window:
+ * Alt+Tab past Spotify doesn't flash the Media page.
+ */
+export const SETTLE_MS = 300;
 
 /**
  * Titles are matched on their first 256 characters only: together with the schema refusing
@@ -69,6 +79,15 @@ export function matchRule(
   return w ? rules.find((r) => ruleMatches(r, w)) : undefined;
 }
 
+/**
+ * Same app (a dialog, a second window): compared by app keys, not window ids. Windows with
+ * neither a wmClass nor an app id can't be told apart, so they never count as the same app.
+ */
+export function sameApp(a: WindowInfo, b: WindowInfo): boolean {
+  const key = appKeys(a).join('|');
+  return key !== '' && key === appKeys(b).join('|');
+}
+
 /** What a window would fill in as a rule's app: its wmClass, else its app id without `.desktop`. */
 export function appKeyOf(w: WindowInfo): string {
   return w.wmClass || w.appId?.replace(/\.desktop$/, '') || '';
@@ -79,25 +98,91 @@ export interface SwitchTarget {
   pageId: string;
 }
 
+/** The fallback in force: the config's, or `back` when the field is absent (older configs). */
+export function fallbackOf(config: Config): ContextFallback {
+  return config.contextFallback ?? { mode: 'back' };
+}
+
 /**
- * Where focus moving from `prev` to `next` should take the deck, or null to stay. Only a
- * real focus change counts (a title update in the same window doesn't), so a user who
- * swipes away from the rule's page stays there until they focus another window.
+ * Where "back" returns to: `origin` is the page shown before the first automatic switch of
+ * a chain, `at` the page the latest one chose. Only good while the deck still shows `at`.
+ */
+export interface ReturnPoint {
+  origin: SwitchTarget;
+  at: SwitchTarget;
+}
+
+export interface Decision {
+  /** The page to show, and whether a rule or the fallback chose it; null = stay. */
+  go: (SwitchTarget & { by: 'rule' | 'fallback' }) | null;
+  /** The return point from now on. */
+  back: ReturnPoint | null;
+}
+
+const same = (a: SwitchTarget | undefined, b: SwitchTarget) =>
+  !!a && a.profileId === b.profileId && a.pageId === b.pageId;
+
+/** The profile and page this device shows, if any. */
+export function shownTarget(config: Config, nav: NavView): SwitchTarget | undefined {
+  const profileId = viewedProfile(config, nav)?.id;
+  const pageId = shownPage(config, nav)?.id;
+  return profileId && pageId ? { profileId, pageId } : undefined;
+}
+
+/**
+ * What focus moving from `prev` to `next` should do (pure). Only a real focus change counts
+ * (a title update in the same window doesn't), so a user who swipes away from the rule's page
+ * stays there until they focus another window; no window (overview, desktop) counts as
+ * nothing. Rules come first; the fallback only answers a window of a *different* app, so a
+ * dialog of the focused app never moves the deck.
+ *
+ * Fallback `back` with chained rules (Essentials → Spotify: Media → Slack: Chat → VS Code)
+ * returns to Essentials, the page from before the first automatic switch: the user's own
+ * choice, not a page a rule picked on the way.
  */
 export function decideSwitch(
   config: Config,
   nav: NavView,
   prev: WindowInfo | null | undefined,
   next: WindowInfo | null,
-): SwitchTarget | null {
-  if (!focusMoved(prev, next)) return null;
+  back: ReturnPoint | null = null,
+): Decision {
+  if (!next || !focusMoved(prev, next)) return { go: null, back };
+  const shown = shownTarget(config, nav);
+  // The user moved since the last automatic switch: that return point no longer applies.
+  const live = back && same(shown, back.at) ? back : null;
+
   const rule = matchRule(config.contextRules, next);
-  if (!rule) return null;
-  const profileId = profileOfPage(config, rule.pageId);
-  if (!profileId) return null;
-  const shown =
-    profileId === viewedProfile(config, nav)?.id && nav.pageByProfile[profileId] === rule.pageId;
-  return shown ? null : { profileId, pageId: rule.pageId };
+  if (rule) {
+    const profileId = profileOfPage(config, rule.pageId);
+    if (!profileId) return { go: null, back: live };
+    const target = { profileId, pageId: rule.pageId };
+    if (same(shown, target)) return { go: null, back: live };
+    const origin = live?.origin ?? shown;
+    return { go: { ...target, by: 'rule' }, back: origin ? { origin, at: target } : null };
+  }
+
+  if (prev && sameApp(prev, next)) return { go: null, back };
+  const fallback = fallbackOf(config);
+  if (fallback.mode === 'stay') return { go: null, back: null };
+  let target: SwitchTarget | undefined;
+  if (fallback.mode === 'back') {
+    target = live?.origin;
+    // The page may have been deleted (or moved to another profile) since.
+    if (target && profileOfPage(config, target.pageId) !== target.profileId) target = undefined;
+  } else if (fallback.pageId) {
+    const profileId = profileOfPage(config, fallback.pageId);
+    if (profileId) target = { profileId, pageId: fallback.pageId };
+  }
+  if (!target || same(shown, target)) return { go: null, back: null };
+  return { go: { ...target, by: 'fallback' }, back: null };
+}
+
+/** The page an automatic switch is showing, for the small "auto" mark by the page dots. */
+export interface AutoMark extends SwitchTarget {
+  /** The app that caused it ("Spotify"). */
+  app: string;
+  by: 'rule' | 'fallback';
 }
 
 export interface AutoSwitchDeps {
@@ -114,32 +199,101 @@ export interface AutoSwitchDeps {
   now?: () => number;
 }
 
+const navKey = (v: NavView) => `${v.profileId ?? ''}\0${JSON.stringify(v.pageByProfile)}`;
+
 /**
- * Follows the PC's focus: when a different window gets focus and a context rule matches it,
- * show the rule's page. A page in another profile switches this device's profile too (local,
- * like picking a profile in Settings; the config is not written). Never while editing,
- * offline, or while the user is touching the deck.
+ * Follows the PC's focus: once focus has rested on a window for SETTLE_MS, a matching rule
+ * shows its page, else the fallback applies (see decideSwitch). A page in another profile
+ * switches this device's profile too (local, like picking a profile in Settings; the config
+ * is not written). Never while editing, offline, or while the user is touching the deck.
+ *
+ * Any navigation not made here (a swipe, a "Go to page", the editor, a profile pick) cancels
+ * a pending switch and forgets the return point and the "auto" mark.
  */
 export function createAutoSwitch(deps: AutoSwitchDeps) {
   const now = deps.now ?? Date.now;
   let pausedUntil = 0;
+  /** The window the last settled decision saw (never null: no window is ignored). */
+  let last: WindowInfo | undefined;
+  let back: ReturnPoint | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let applying = false;
+  const mark = createStore<{ mark: AutoMark | null }>()(() => ({ mark: null }));
 
-  const onFocus = (s: FocusState, before: FocusState) => {
-    // The first context after starting is not a focus change: keep the page the user had.
-    if (s.ctx === before.ctx || !before.ctx || !s.ctx) return;
+  // Plain calls: browsers throw "Illegal invocation" for `obj.set = setTimeout; obj.set()`.
+  const cancel = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  const forget = () => {
+    back = null;
+    if (mark.getState().mark) mark.setState({ mark: null });
+  };
+
+  const settle = () => {
+    timer = undefined;
+    const next = deps.focus.getState().ctx?.window;
+    // Ended in the overview / on the desktop: keep comparing with the last real window, so
+    // VS Code → overview → VS Code is no change at all.
+    if (!next) return;
+    const prev = last;
+    last = next;
     const { config, draft, stale } = deps.config.getState();
     if (!config || draft || stale || !deps.enabled() || now() < pausedUntil) return;
     if (deps.busy?.()) return;
-    const target = decideSwitch(config, deps.nav.getState(), before.ctx.window, s.ctx.window);
-    if (target) deps.nav.getState().setPage(target.profileId, target.pageId);
+    const d = decideSwitch(config, deps.nav.getState(), prev, next, back);
+    back = d.back;
+    if (!d.go) return;
+    const { profileId, pageId, by } = d.go;
+    applying = true;
+    try {
+      deps.nav.getState().setPage(profileId, pageId);
+    } finally {
+      applying = false;
+    }
+    mark.setState({ mark: { profileId, pageId, by, app: shortAppName(next) } });
   };
 
-  const off = deps.focus.subscribe(onFocus);
+  const offFocus = deps.focus.subscribe((s, before) => {
+    if (s.ctx === before.ctx) return;
+    if (!s.ctx) {
+      // Disconnected: nothing pending survives, and the next context is a fresh start.
+      cancel();
+      last = undefined;
+      return;
+    }
+    // The first context after starting is not a focus change: keep the page the user had.
+    if (!before.ctx) {
+      last = s.ctx.window ?? undefined;
+      return;
+    }
+    if (!s.ctx.window) return;
+    cancel();
+    timer = setTimeout(settle, SETTLE_MS);
+  });
+  const offConfig = deps.config.subscribe((s) => {
+    if (s.draft || s.stale) cancel();
+  });
+  const offNav = deps.nav.subscribe((s, before) => {
+    if (applying || navKey(s) === navKey(before)) return;
+    cancel();
+    forget();
+  });
+
   return {
     /** The user changed page themselves: hold auto-switching for MANUAL_PAUSE_MS. */
     noteManual() {
       pausedUntil = now() + MANUAL_PAUSE_MS;
+      cancel();
+      forget();
     },
-    stop: off,
+    /** What the "auto" mark shows (null after a manual navigation). */
+    mark,
+    stop() {
+      cancel();
+      offFocus();
+      offConfig();
+      offNav();
+    },
   };
 }

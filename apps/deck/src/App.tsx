@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useStore } from 'zustand';
 import { socket, type ConnState } from './net/socket';
 import { loadSettings, useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
@@ -24,9 +25,11 @@ import { initPromptSync } from './state/prompt';
 import { initCatalogSync } from './state/catalog';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
-import { EditableDeck } from './builder/EditableDeck';
-import { focusStore, initFocusSync } from './state/focus';
-import { createAutoSwitch } from './state/rules';
+import { EditableDeck, type RulesRequest } from './builder/EditableDeck';
+import { addRule, ruleForWindow } from './builder/contextRules';
+import { AutoMark } from './ui/AutoMark';
+import { focusStore, initFocusSync, useFocus } from './state/focus';
+import { appKeyOf, createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
 import { replacePage } from './builder/layout';
@@ -66,6 +69,29 @@ export function App() {
   const index = pageIndex(config, nav);
   const page = pages[index];
   const canEdit = auth.phase === 'ready' && !stale && !!page;
+  const focused = useFocus((s) => s.ctx?.window ?? null);
+  const mark = useStore(autoSwitch.mark, (s) => s.mark);
+  // Only while the page an automatic switch chose is still the one on screen.
+  const autoMark = mark && mark.profileId === profile?.id && mark.pageId === page?.id ? mark : null;
+  const [rulesRequest, setRulesRequest] = useState<RulesRequest | null>(null);
+  const rulesOpened = useCallback(() => setRulesRequest(null), []);
+
+  /**
+   * Settings → "Add rule for this window": edit mode with a new rule for the focused app
+   * showing the current page, and the Rules sheet open on it to pick the page. Discard
+   * drops it like any other edit.
+   */
+  const addRuleForWindow = () => {
+    if (!page || !focused) return;
+    configStore.getState().edit();
+    const draft = configStore.getState().draft;
+    if (!draft) return;
+    const next = addRule(draft, ruleForWindow(focused, page.id));
+    if (next) configStore.getState().setDraft(next);
+    // A full rule list: the sheet still opens, without a new card to focus.
+    setRulesRequest({ focusRule: next ? next.contextRules.length - 1 : undefined });
+    setShowSettings(false);
+  };
 
   useEffect(() => {
     const off = socket.onState(setConn);
@@ -116,10 +142,11 @@ export function App() {
           <PairingScreen {...auth} connected={conn === 'open'} />
         ) : page ? (
           // Offline or before the live config arrives: the cached grid, greyed out.
-          <EditableDeck canEdit={canEdit}>
+          <EditableDeck canEdit={canEdit} openRules={rulesRequest} onRulesOpened={rulesOpened}>
             <PageDeck
               pages={pages}
               index={index}
+              hint={autoMark && <AutoMark app={autoMark.app} />}
               onIndex={(i) => profile && go(profile.id, pages[i]!.id)}
               render={(p) => (
                 <Grid
@@ -156,6 +183,7 @@ export function App() {
                 }
               : undefined
           }
+          onAddRule={canEdit && focused && appKeyOf(focused) ? addRuleForWindow : undefined}
         />
       )}
       <FocusPopup />

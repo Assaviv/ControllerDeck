@@ -1,11 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { nanoid } from 'nanoid';
 import { ArrowDown, ArrowUp, Crosshair, Plus, Trash2 } from 'lucide-react';
 import { ContextRule, type Config, type WindowInfo } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
 import { inputCls } from './form/ui';
-import { addRule, deleteRule, moveRule, updateRule, withMatch } from './contextRules';
-import { appKeyOf, badRegex, matchRule } from '../state/rules';
+import {
+  addRule,
+  deleteRule,
+  moveRule,
+  ruleForWindow,
+  setFallback,
+  updateRule,
+  withMatch,
+} from './contextRules';
+import { appKeyOf, badRegex, fallbackOf, matchRule } from '../state/rules';
 import { shortAppName, useFocus } from '../state/focus';
 
 const iconBtn = 'rounded-lg bg-slate-800 p-2 disabled:opacity-30';
@@ -18,6 +26,76 @@ function problem(rule: ContextRule): string | undefined {
   if (regex) return `${regex}.`;
   const parsed = ContextRule.safeParse(rule);
   return parsed.success ? undefined : parsed.error.issues[0]?.message;
+}
+
+/** Every page, grouped by profile (named with its profile when there are several). */
+function PageOptions({ draft }: { draft: Config }) {
+  return draft.profiles.map((p) => (
+    <optgroup key={p.id} label={p.name}>
+      {p.pages.map((g) => (
+        <option key={g.id} value={g.id}>
+          {draft.profiles.length > 1 ? `${p.name} › ${g.name}` : g.name}
+        </option>
+      ))}
+    </optgroup>
+  ));
+}
+
+const FALLBACKS = [
+  {
+    mode: 'back',
+    label: 'Go back',
+    hint: 'Return to the page you were on before a rule switched it.',
+  },
+  { mode: 'page', label: 'Go to page', hint: 'Show this page for every app without a rule.' },
+  { mode: 'stay', label: 'Stay', hint: 'Keep showing the current page.' },
+] as const;
+
+/** "When no rule matches": back (default) / a page / stay. Edits the draft like the rules. */
+function FallbackPicker(props: {
+  draft: Config;
+  currentPageId: string;
+  onChange: (next: Config) => void;
+}) {
+  const { draft } = props;
+  const fallback = fallbackOf(draft);
+  const set = (mode: (typeof FALLBACKS)[number]['mode'], pageId?: string) =>
+    props.onChange(setFallback(draft, mode, props.currentPageId, pageId));
+  return (
+    <section className="mt-5 border-t border-slate-800 pt-4" data-testid="rules-fallback">
+      <h3 id="fallback-label" className={`${labelCls} mb-2`}>
+        When no rule matches
+      </h3>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="fallback-label">
+        {FALLBACKS.map((f) => (
+          <button
+            key={f.mode}
+            role="radio"
+            aria-checked={fallback.mode === f.mode}
+            onClick={() => set(f.mode)}
+            className={`rounded-xl px-4 py-2 ${
+              fallback.mode === f.mode ? 'bg-sky-600 font-medium' : 'bg-slate-800'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {fallback.mode === 'page' && (
+        <select
+          aria-label="Fallback page"
+          className={`${inputCls} mt-2 w-full py-2`}
+          value={fallback.pageId ?? ''}
+          onChange={(e) => set('page', e.target.value)}
+        >
+          <PageOptions draft={draft} />
+        </select>
+      )}
+      <p className="mt-2 text-sm text-slate-400">
+        {FALLBACKS.find((f) => f.mode === fallback.mode)?.hint}
+      </p>
+    </section>
+  );
 }
 
 function RuleCard(props: {
@@ -33,8 +111,18 @@ function RuleCard(props: {
   onDelete: () => void;
   /** Stable id for this rule's form fields (survives reordering). */
   uid: string;
+  /** Just added from Settings: scroll to it and focus its page picker. */
+  focus?: boolean;
 }) {
   const { rule, index: i, draft } = props;
+  const pageRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!props.focus) return;
+    pageRef.current?.scrollIntoView?.({ block: 'center' });
+    pageRef.current?.focus();
+    // Once, when the card appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const set = (r: ContextRule) => props.onChange(updateRule(draft, i, r));
   const err = problem(rule);
   const regexBad = !!badRegex(rule.match.titleRegex);
@@ -99,20 +187,13 @@ function RuleCard(props: {
               Show page
             </label>
             <select
+              ref={pageRef}
               id={`${id}-page`}
               className={`${inputCls} py-2`}
               value={rule.pageId}
               onChange={(e) => set({ ...rule, pageId: e.target.value })}
             >
-              {draft.profiles.map((p) => (
-                <optgroup key={p.id} label={p.name}>
-                  {p.pages.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {draft.profiles.length > 1 ? `${p.name} › ${g.name}` : g.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
+              <PageOptions draft={draft} />
             </select>
           </div>
           <button
@@ -162,6 +243,8 @@ export function RulesSheet(props: {
   /** New rules point here by default (the page being edited). */
   currentPageId: string;
   onClose: () => void;
+  /** Index of a rule just added from Settings: scrolled to, its page picker focused. */
+  focusRule?: number;
 }) {
   const { draft } = props;
   const ctx = useFocus((s) => s.ctx);
@@ -238,27 +321,22 @@ export function RulesSheet(props: {
                 })
               }
               onDelete={() => withKeys(deleteRule(draft, i), (k) => k.filter((_, j) => j !== i))}
+              focus={i === props.focusRule}
             />
           ))}
         </ul>
       )}
       <button
         className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3"
-        onClick={() => {
-          const app = win ? appKeyOf(win) : '';
+        onClick={() =>
           // Prefilled from the focused window, so "focus the app, add a rule" is one tap.
-          withKeys(
-            addRule(draft, {
-              match: app ? { wmClass: app } : {},
-              pageId: props.currentPageId,
-            }),
-            (k) => [...k, nanoid()],
-          );
-        }}
+          withKeys(addRule(draft, ruleForWindow(win, props.currentPageId)), (k) => [...k, nanoid()])
+        }
       >
         <Plus className="h-5 w-5" />
         {win && appKeyOf(win) ? `Add rule for ${shortAppName(win)}` : 'Add rule'}
       </button>
+      <FallbackPicker draft={draft} currentPageId={props.currentPageId} onChange={apply} />
     </Sheet>
   );
 }

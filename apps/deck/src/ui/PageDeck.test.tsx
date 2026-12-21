@@ -85,4 +85,33 @@ describe('PageDeck', () => {
     expect(onIndex).not.toHaveBeenCalled();
     expect(isDeckPressed()).toBe(false);
   });
+
+  it('shows a hint beside the dots, also with a single page', () => {
+    const { rerender } = render(
+      <PageDeck
+        pages={pages}
+        index={0}
+        onIndex={() => {}}
+        render={() => null}
+        hint={<span role="note" aria-label="auto" />}
+      />,
+    );
+    expect(screen.getByRole('note')).toBeTruthy();
+    expect(screen.getByRole('status')).toBeTruthy();
+    rerender(
+      <PageDeck
+        pages={[page('one')]}
+        index={0}
+        onIndex={() => {}}
+        render={() => null}
+        hint={<span role="note" aria-label="auto" />}
+      />,
+    );
+    expect(screen.getByRole('note')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    rerender(
+      <PageDeck pages={pages} index={0} onIndex={() => {}} render={() => null} hint={null} />,
+    );
+    expect(screen.queryByRole('note')).toBeNull();
+  });
 });

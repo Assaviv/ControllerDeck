@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, Config, ContextRule, WindowInfo } from '@controllerdeck/protocol';
 import { createConfigStore } from './config';
 import { createFocusStore } from './focus';
@@ -8,9 +8,13 @@ import {
   badRegex,
   createAutoSwitch,
   decideSwitch,
+  fallbackOf,
   MANUAL_PAUSE_MS,
   matchRule,
   ruleMatches,
+  sameApp,
+  SETTLE_MS,
+  type ReturnPoint,
 } from './rules';
 
 const win = (over: Partial<WindowInfo> = {}): WindowInfo => ({
@@ -29,17 +33,20 @@ const firefox = win({
 });
 
 const page = (id: string) => ({ id, name: id, grid: { cols: 2, rows: 2 }, tiles: [] });
-const config = (rules: ContextRule[]): Config => ({
+const config = (rules: ContextRule[], contextFallback?: Config['contextFallback']): Config => ({
   version: 1,
   rev: 1,
   activeProfileId: 'home',
   profiles: [
-    { id: 'home', name: 'Home', pages: [page('h1'), page('h2')] },
+    { id: 'home', name: 'Home', pages: [page('h1'), page('h2'), page('h3')] },
     { id: 'dev', name: 'Dev', pages: [page('d1')] },
   ],
   contextRules: rules,
+  ...(contextFallback ? { contextFallback } : {}),
   settings: {},
 });
+const spotify = win({ id: '3', wmClass: 'Spotify', appId: 'spotify.desktop', title: 'Spotify' });
+const slack = win({ id: '4', wmClass: 'Slack', appId: 'slack.desktop', title: 'Slack' });
 
 describe('ruleMatches', () => {
   it('matches the app by wmClass or app id, ignoring case and .desktop', () => {
@@ -117,6 +124,16 @@ describe('appKeyOf', () => {
   });
 });
 
+describe('sameApp', () => {
+  it('compares app keys, not window ids', () => {
+    expect(sameApp(win(), win({ id: '7', title: 'Open Folder' }))).toBe(true);
+    expect(sameApp(win(), win({ id: '7', wmClass: 'code', appId: 'code.desktop' }))).toBe(true);
+    expect(sameApp(win(), firefox)).toBe(false);
+    const bare = win({ wmClass: null, appId: null });
+    expect(sameApp(bare, { ...bare, id: '8' })).toBe(false);
+  });
+});
+
 describe('decideSwitch', () => {
   const c = config([
     { match: { wmClass: 'code' }, pageId: 'd1' },
@@ -124,33 +141,167 @@ describe('decideSwitch', () => {
   ]);
 
   const none = { profileId: null, pageByProfile: {} };
+  const gimp = win({ id: '9', wmClass: 'gimp', appId: null, title: 'GIMP' });
 
   it('targets the rule page and its profile when focus moves to a matching window', () => {
-    expect(decideSwitch(c, none, firefox, win())).toEqual({ profileId: 'dev', pageId: 'd1' });
-    expect(decideSwitch(c, none, win(), firefox)).toEqual({ profileId: 'home', pageId: 'h2' });
+    expect(decideSwitch(c, none, firefox, win()).go).toEqual({
+      profileId: 'dev',
+      pageId: 'd1',
+      by: 'rule',
+    });
+    expect(decideSwitch(c, none, win(), firefox).go).toEqual({
+      profileId: 'home',
+      pageId: 'h2',
+      by: 'rule',
+    });
   });
 
-  it('ignores title changes in the same window, no-match windows and the page already shown', () => {
-    expect(decideSwitch(c, none, win(), win({ title: 'other.ts' }))).toBeNull();
-    expect(decideSwitch(c, none, win(), win({ id: '9', wmClass: 'gimp', appId: null }))).toBeNull();
+  it('ignores title changes in the same window, no window and the page already shown', () => {
+    expect(decideSwitch(c, none, win(), win({ title: 'other.ts' })).go).toBeNull();
     expect(
-      decideSwitch(c, { profileId: null, pageByProfile: { home: 'h2' } }, win(), firefox),
+      decideSwitch(c, { profileId: null, pageByProfile: { home: 'h2' } }, win(), firefox).go,
     ).toBeNull();
-    expect(decideSwitch(c, none, win(), null)).toBeNull();
+    expect(decideSwitch(c, none, win(), null).go).toBeNull();
   });
 
   it("compares with this device's own profile, not the config default", () => {
     // Showing Dev locally: Home's remembered page h2 is not on screen, so switch.
     const onDev = { profileId: 'dev', pageByProfile: { home: 'h2' } };
-    expect(decideSwitch(c, onDev, win(), firefox)).toEqual({ profileId: 'home', pageId: 'h2' });
+    expect(decideSwitch(c, onDev, win(), firefox).go).toMatchObject({ pageId: 'h2' });
     expect(
-      decideSwitch(c, { profileId: 'dev', pageByProfile: { dev: 'd1' } }, firefox, win()),
+      decideSwitch(c, { profileId: 'dev', pageByProfile: { dev: 'd1' } }, firefox, win()).go,
+    ).toBeNull();
+  });
+
+  it('defaults to "back" when the config has no fallback', () => {
+    expect(fallbackOf(c)).toEqual({ mode: 'back' });
+    expect(fallbackOf(config([], { mode: 'stay' }))).toEqual({ mode: 'stay' });
+  });
+
+  it('remembers where a rule switch started from', () => {
+    const onH3 = { profileId: 'home', pageByProfile: { home: 'h3' } };
+    expect(decideSwitch(c, onH3, gimp, firefox)).toEqual({
+      go: { profileId: 'home', pageId: 'h2', by: 'rule' },
+      back: {
+        origin: { profileId: 'home', pageId: 'h3' },
+        at: { profileId: 'home', pageId: 'h2' },
+      },
+    });
+  });
+
+  describe('fallback "back"', () => {
+    const rules = config([
+      { match: { wmClass: 'spotify' }, pageId: 'h2' }, // Media
+      { match: { wmClass: 'slack' }, pageId: 'd1' }, // Chat, another profile
+    ]);
+    const at = (profileId: string, pageId: string) => ({
+      profileId,
+      pageByProfile: { [profileId]: pageId },
+    });
+
+    it('returns to the page from before the rule switched it', () => {
+      const a = decideSwitch(rules, at('home', 'h1'), win(), spotify);
+      expect(a.go).toMatchObject({ pageId: 'h2' });
+      const b = decideSwitch(rules, at('home', 'h2'), spotify, win(), a.back);
+      expect(b).toEqual({ go: { profileId: 'home', pageId: 'h1', by: 'fallback' }, back: null });
+    });
+
+    it('chained rules go back to the page before the first automatic switch', () => {
+      // Essentials (h1) → Spotify (Media h2) → Slack (Chat d1) → VS Code: back to h1.
+      const a = decideSwitch(rules, at('home', 'h1'), win(), spotify);
+      const b = decideSwitch(rules, at('home', 'h2'), spotify, slack, a.back);
+      expect(b.go).toMatchObject({ profileId: 'dev', pageId: 'd1' });
+      expect(b.back?.origin).toEqual({ profileId: 'home', pageId: 'h1' });
+      const nav = { profileId: 'dev', pageByProfile: { home: 'h2', dev: 'd1' } };
+      expect(decideSwitch(rules, nav, slack, win(), b.back).go).toEqual({
+        profileId: 'home',
+        pageId: 'h1',
+        by: 'fallback',
+      });
+    });
+
+    it('does nothing (and forgets) when the user moved since the switch', () => {
+      const back: ReturnPoint = {
+        origin: { profileId: 'home', pageId: 'h1' },
+        at: { profileId: 'home', pageId: 'h2' },
+      };
+      expect(decideSwitch(rules, at('home', 'h3'), spotify, win(), back)).toEqual({
+        go: null,
+        back: null,
+      });
+      // A rule switch from there starts a fresh chain from where the user is.
+      expect(decideSwitch(rules, at('home', 'h3'), win(), slack, back).back?.origin).toEqual({
+        profileId: 'home',
+        pageId: 'h3',
+      });
+    });
+
+    it('does nothing without a return point, or when the origin page is gone', () => {
+      expect(decideSwitch(rules, at('home', 'h2'), spotify, win()).go).toBeNull();
+      const back: ReturnPoint = {
+        origin: { profileId: 'home', pageId: 'deleted' },
+        at: { profileId: 'home', pageId: 'h2' },
+      };
+      expect(decideSwitch(rules, at('home', 'h2'), spotify, win(), back).go).toBeNull();
+    });
+
+    it('a dialog of the same app is not a focus change for the fallback', () => {
+      const back: ReturnPoint = {
+        origin: { profileId: 'home', pageId: 'h1' },
+        at: { profileId: 'home', pageId: 'h2' },
+      };
+      const dialog = { ...spotify, id: '33', title: 'Preferences' };
+      // A new window id: focusMoved says yes, but it is still Spotify.
+      const r = decideSwitch(
+        config([{ match: { titleRegex: '^Spotify$' }, pageId: 'h2' }]),
+        at('home', 'h2'),
+        spotify,
+        dialog,
+        back,
+      );
+      expect(r).toEqual({ go: null, back });
+    });
+  });
+
+  it('fallback "page" shows that page, in another profile too; rules still win', () => {
+    const p = config([{ match: { wmClass: 'firefox' }, pageId: 'h2' }], {
+      mode: 'page',
+      pageId: 'd1',
+    });
+    expect(decideSwitch(p, none, firefox, win()).go).toEqual({
+      profileId: 'dev',
+      pageId: 'd1',
+      by: 'fallback',
+    });
+    expect(decideSwitch(p, none, win(), firefox).go).toMatchObject({ pageId: 'h2', by: 'rule' });
+    expect(decideSwitch(p, { profileId: 'dev', pageByProfile: {} }, firefox, win()).go).toBeNull();
+  });
+
+  it('fallback "stay" leaves the page alone', () => {
+    const st = config([{ match: { wmClass: 'firefox' }, pageId: 'h2' }], { mode: 'stay' });
+    const back: ReturnPoint = {
+      origin: { profileId: 'home', pageId: 'h1' },
+      at: { profileId: 'home', pageId: 'h2' },
+    };
+    expect(
+      decideSwitch(st, { profileId: 'home', pageByProfile: { home: 'h2' } }, firefox, win(), back)
+        .go,
     ).toBeNull();
   });
 });
 
 describe('createAutoSwitch', () => {
-  function setup(rules: ContextRule[], enabled = true, busy = () => false) {
+  beforeEach(() => {
+    vi.useFakeTimers(); // the settle delay and the focus popup
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup(
+    rules: ContextRule[],
+    opts: { enabled?: boolean; busy?: () => boolean; fallback?: Config['contextFallback'] } = {},
+  ) {
     const sent: ClientMessage[] = [];
     const cfg = createConfigStore({
       send: (m) => {
@@ -158,7 +309,7 @@ describe('createAutoSwitch', () => {
         return true;
       },
     });
-    cfg.getState().receive({ type: 'config', config: config(rules) });
+    cfg.getState().receive({ type: 'config', config: config(rules, opts.fallback) });
     const focus = createFocusStore();
     const nav = createNavStore();
     let t = 1000;
@@ -166,17 +317,25 @@ describe('createAutoSwitch', () => {
       focus,
       config: cfg,
       nav,
-      enabled: () => enabled,
-      busy,
+      enabled: () => opts.enabled ?? true,
+      busy: opts.busy ?? (() => false),
       now: () => t,
     });
-    const focusOn = (w: WindowInfo | null) =>
+    const send = (w: WindowInfo | null) =>
       focus.getState().receive({ type: 'context', shellAvailable: true, window: w });
-    return { sent, cfg, nav, auto, focusOn, tick: (ms: number) => (t += ms) };
+    /** Focus `w` and let it settle. */
+    const focusOn = (w: WindowInfo | null) => {
+      send(w);
+      vi.advanceTimersByTime(SETTLE_MS);
+    };
+    const shown = () => {
+      const n = nav.getState();
+      return n.profileId ? `${n.profileId}/${n.pageByProfile[n.profileId]}` : null;
+    };
+    return { sent, cfg, nav, focus, auto, send, focusOn, shown, tick: (ms: number) => (t += ms) };
   }
 
   it('switches the page and the profile locally when focus moves, never writing the config', () => {
-    vi.useFakeTimers(); // the focus popup timer
     const s = setup([
       { match: { wmClass: 'firefox' }, pageId: 'h2' },
       { match: { wmClass: 'code' }, pageId: 'd1' },
@@ -190,23 +349,115 @@ describe('createAutoSwitch', () => {
     expect(s.nav.getState()).toMatchObject({ profileId: 'dev', pageByProfile: { dev: 'd1' } });
     expect(s.sent).toEqual([]);
     expect(s.cfg.getState().config?.activeProfileId).toBe('home');
-    vi.useRealTimers();
+  });
+
+  it('waits for focus to settle and acts on the newest window (Alt+Tab past a rule app)', () => {
+    const s = setup([{ match: { wmClass: 'spotify' }, pageId: 'h2' }]);
+    s.focusOn(win());
+    s.send(spotify);
+    vi.advanceTimersByTime(SETTLE_MS - 50);
+    expect(s.shown()).toBeNull();
+    s.send(firefox); // passed Spotify on the way
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(s.shown()).toBeNull();
+    s.send(spotify);
+    vi.advanceTimersByTime(SETTLE_MS - 1);
+    expect(s.shown()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(s.shown()).toBe('home/h2');
+  });
+
+  it('cancels a pending switch on edit mode, manual navigation and disconnect', () => {
+    const s = setup([{ match: { wmClass: 'spotify' }, pageId: 'h2' }]);
+    s.focusOn(win());
+    s.send(spotify);
+    s.cfg.getState().edit();
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(s.shown()).toBeNull();
+    s.cfg.getState().discard();
+
+    s.focusOn(win());
+    s.send(spotify);
+    s.nav.getState().setPage('home', 'h3'); // a swipe
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(s.shown()).toBe('home/h3');
+
+    s.focusOn(win());
+    s.send(spotify);
+    s.focus.getState().reset();
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(s.shown()).toBe('home/h3');
+  });
+
+  it('ignores no window: VS Code → overview → VS Code does not jump', () => {
+    const s = setup([{ match: { wmClass: 'firefox' }, pageId: 'h2' }], {
+      fallback: { mode: 'page', pageId: 'h3' },
+    });
+    s.focusOn(win());
+    s.focusOn(null);
+    s.focusOn(win());
+    expect(s.shown()).toBeNull();
+    // Overview, then a different app: that one counts.
+    s.focusOn(null);
+    s.focusOn(firefox);
+    expect(s.shown()).toBe('home/h2');
+    // Pending Firefox → VS Code, but focus ends in the overview: nothing happens.
+    s.send(win());
+    s.send(null);
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(s.shown()).toBe('home/h2');
+  });
+
+  it('goes back after a chain of rule switches, and the mark follows', () => {
+    const s = setup([
+      { match: { wmClass: 'spotify' }, pageId: 'h2' },
+      { match: { wmClass: 'slack' }, pageId: 'd1' },
+    ]);
+    s.nav.getState().setPage('home', 'h1');
+    s.focusOn(win());
+    s.focusOn(spotify);
+    expect(s.shown()).toBe('home/h2');
+    expect(s.auto.mark.getState().mark).toEqual({
+      profileId: 'home',
+      pageId: 'h2',
+      by: 'rule',
+      app: 'Spotify',
+    });
+    s.focusOn(slack);
+    expect(s.shown()).toBe('dev/d1');
+    // A dialog of Slack: not a focus change.
+    s.focusOn({ ...slack, id: '44', title: 'Preferences' });
+    expect(s.shown()).toBe('dev/d1');
+    s.focusOn(win());
+    expect(s.shown()).toBe('home/h1');
+    expect(s.auto.mark.getState().mark).toMatchObject({ pageId: 'h1', by: 'fallback' });
+  });
+
+  it('a manual navigation forgets the return point and hides the mark', () => {
+    const s = setup([{ match: { wmClass: 'spotify' }, pageId: 'h2' }]);
+    s.nav.getState().setPage('home', 'h1');
+    s.focusOn(win());
+    s.focusOn(spotify);
+    s.auto.noteManual();
+    s.nav.getState().setPage('home', 'h3');
+    s.nav.getState().setPage('home', 'h2'); // and back to the rule's page by hand
+    expect(s.auto.mark.getState().mark).toBeNull();
+    s.tick(MANUAL_PAUSE_MS);
+    s.focusOn(win());
+    expect(s.shown()).toBe('home/h2');
   });
 
   it('still switches while a tile reorder is being saved (no dependency on quickSave)', () => {
-    vi.useFakeTimers();
     const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }]);
     s.focusOn(firefox);
     expect(s.cfg.getState().quickSave({ ...s.cfg.getState().config! })).toBe(true);
     s.focusOn(win());
     expect(s.nav.getState().profileId).toBe('dev');
-    vi.useRealTimers();
   });
 
   it('waits while a finger is on the deck (swipe or tile drag)', () => {
-    vi.useFakeTimers();
     let pressed = true;
-    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }], true, () => pressed);
+    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }], { busy: () => pressed });
     s.focusOn(firefox);
     s.focusOn(win());
     expect(s.nav.getState().profileId).toBeNull();
@@ -214,11 +465,10 @@ describe('createAutoSwitch', () => {
     s.focusOn(firefox);
     s.focusOn(win());
     expect(s.nav.getState().profileId).toBe('dev');
-    vi.useRealTimers();
   });
 
   it('pauses after a manual page change, and stays off when disabled or editing', () => {
-    vi.useFakeTimers();
+    expect(MANUAL_PAUSE_MS).toBeLessThanOrEqual(3000);
     const rules = [{ match: { wmClass: 'firefox' }, pageId: 'h2' }];
     const s = setup(rules);
     s.focusOn(win());
@@ -230,7 +480,7 @@ describe('createAutoSwitch', () => {
     s.focusOn(firefox);
     expect(s.nav.getState().pageByProfile).toEqual({ home: 'h2' });
 
-    const off = setup(rules, false);
+    const off = setup(rules, { enabled: false });
     off.focusOn(win());
     off.focusOn(firefox);
     expect(off.nav.getState().pageByProfile).toEqual({});
@@ -240,6 +490,16 @@ describe('createAutoSwitch', () => {
     editing.focusOn(win());
     editing.focusOn(firefox);
     expect(editing.nav.getState().pageByProfile).toEqual({});
+  });
+
+  it('calls the real setTimeout unbound (no "Illegal invocation")', () => {
     vi.useRealTimers();
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    const s = setup([]);
+    s.send(win());
+    s.send(firefox);
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), SETTLE_MS);
+    s.auto.stop();
+    spy.mockRestore();
   });
 });

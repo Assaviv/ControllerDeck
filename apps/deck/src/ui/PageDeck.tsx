@@ -30,6 +30,8 @@ export function PageDeck(props: {
   index: number;
   onIndex: (i: number) => void;
   render: (page: Page) => ReactNode;
+  /** A small note beside the dots (the "auto" mark); not shown when null. */
+  hint?: ReactNode;
 }) {
   const { pages, index } = props;
   const ref = useRef<HTMLDivElement>(null);
@@ -151,20 +153,25 @@ export function PageDeck(props: {
           </div>
         ))}
       </div>
-      {pages.length > 1 && (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0.5 flex justify-center gap-1.5"
-          aria-label={`Page ${index + 1} of ${pages.length}`}
-          role="status"
-        >
-          {pages.map((p, i) => (
-            <span
-              key={p.id}
-              className={`h-1.5 rounded-full transition-all ${
-                i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/35'
-              }`}
-            />
-          ))}
+      {(pages.length > 1 || props.hint) && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0.5 flex items-center justify-center gap-2">
+          {pages.length > 1 && (
+            <div
+              className="flex gap-1.5"
+              aria-label={`Page ${index + 1} of ${pages.length}`}
+              role="status"
+            >
+              {pages.map((p, i) => (
+                <span
+                  key={p.id}
+                  className={`h-1.5 rounded-full transition-all ${
+                    i === index ? 'w-4 bg-white' : 'w-1.5 bg-white/35'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+          {props.hint}
         </div>
       )}
     </div>

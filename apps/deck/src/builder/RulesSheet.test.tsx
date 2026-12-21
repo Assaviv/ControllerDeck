@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { Config } from '@controllerdeck/protocol';
 import { focusStore } from '../state/focus';
 import { RulesSheet } from './RulesSheet';
@@ -122,5 +122,23 @@ describe('RulesSheet', () => {
       target: { value: '(a+)+$' },
     });
     expect(screen.getByRole('alert').textContent).toMatch(/Nested repeats/);
+  });
+
+  it('sets what happens when no rule matches (default: go back)', () => {
+    render(<Harness />);
+    const group = screen.getByRole('radiogroup', { name: 'When no rule matches' });
+    const radio = (name: string) => within(group).getByRole('radio', { name });
+    expect(radio('Go back').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/before a rule switched it/)).toBeTruthy();
+    expect(screen.queryByLabelText('Fallback page')).toBeNull();
+
+    fireEvent.click(radio('Go to page'));
+    expect(latest.contextFallback).toEqual({ mode: 'page', pageId: 'h1' });
+    fireEvent.change(screen.getByLabelText('Fallback page'), { target: { value: 'd1' } });
+    expect(latest.contextFallback).toEqual({ mode: 'page', pageId: 'd1' });
+
+    fireEvent.click(radio('Stay'));
+    expect(latest.contextFallback).toEqual({ mode: 'stay' });
+    expect(screen.queryByLabelText('Fallback page')).toBeNull();
   });
 });

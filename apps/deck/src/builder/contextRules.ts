@@ -1,4 +1,5 @@
-import type { Config, ContextRule } from '@controllerdeck/protocol';
+import type { Config, ContextFallback, ContextRule, WindowInfo } from '@controllerdeck/protocol';
+import { appKeyOf } from '../state/rules';
 
 /** Pure edits of `config.contextRules` (by index: rule order is their priority). */
 
@@ -40,4 +41,30 @@ export function withMatch(
   if (value) match[field] = value;
   else delete match[field];
   return { ...rule, match };
+}
+
+/**
+ * Sets what happens when no rule matches. `page` without a page keeps the one picked
+ * before, else `defaultPageId` (the page being edited); other modes drop the page, so the
+ * config only says what it means.
+ */
+export function setFallback(
+  c: Config,
+  mode: ContextFallback['mode'],
+  defaultPageId: string,
+  pageId?: string,
+): Config {
+  if (mode !== 'page') return { ...c, contextFallback: { mode } };
+  const page = pageId ?? c.contextFallback?.pageId ?? defaultPageId;
+  return { ...c, contextFallback: { mode, pageId: page } };
+}
+
+/**
+ * A new rule for window `w` showing `pageId`: its app filled in when it has one (the user
+ * then picks the page). Used by "Add rule" in the sheet and "Add rule for this window" in
+ * Settings.
+ */
+export function ruleForWindow(w: WindowInfo | null, pageId: string): ContextRule {
+  const app = w ? appKeyOf(w) : '';
+  return { match: app ? { wmClass: app } : {}, pageId };
 }

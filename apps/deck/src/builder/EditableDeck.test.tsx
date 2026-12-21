@@ -107,4 +107,26 @@ describe('EditableDeck', () => {
       true,
     );
   });
+
+  it('opens the Rules sheet on request and focuses the requested rule', () => {
+    act(() => store.getState().discard());
+    act(() => store.getState().edit());
+    const draft = store.getState().draft!;
+    act(() =>
+      store.getState().setDraft({
+        ...draft,
+        contextRules: [{ match: { wmClass: 'Code' }, pageId: 'main' }],
+      }),
+    );
+    const opened = vi.fn();
+    render(
+      <EditableDeck canEdit openRules={{ focusRule: 0 }} onRulesOpened={opened}>
+        play
+      </EditableDeck>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Auto-switch rules' })).toBeTruthy();
+    expect(opened).toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText('Show page'));
+    act(() => store.getState().discard());
+  });
 });
