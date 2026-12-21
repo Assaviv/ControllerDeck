@@ -41,7 +41,7 @@
     "title": "Paste snippet",
     "category": "Clipboard",
     "icon": "clipboard-paste",
-    "description": "Put a text snippet on the clipboard and paste it into the focused window.",
+    "description": "Paste into the focused window: a text snippet, or (with no text) whatever is already on the clipboard.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -50,7 +50,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Text"
+          "description": "Text (leave empty to just press the paste keys)"
         },
         "pasteWith": {
           "default": "Ctrl+V",
@@ -59,7 +59,6 @@
           "enum": ["Ctrl+V", "Ctrl+Shift+V"]
         }
       },
-      "required": ["text"],
       "additionalProperties": false
     },
     "optionFields": []

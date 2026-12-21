@@ -163,6 +163,12 @@ describe('clipboard.paste', () => {
     expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+Shift+V');
   });
 
+  it('with no text, only presses the paste keys (pastes the current clipboard)', async () => {
+    await clipboardPaste.run(clipboardPaste.params.parse({ pasteWith: 'Ctrl+Shift+V' }), ctx);
+    expect(execa).not.toHaveBeenCalled();
+    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+Shift+V');
+  });
+
   it('does not press keys if wl-copy fails', async () => {
     vi.mocked(execa).mockRejectedValueOnce(Object.assign(new Error('spawn'), { code: 'ENOENT' }));
     await expect(clipboardPaste.run({ text: 'x', pasteWith: 'Ctrl+V' }, ctx)).rejects.toThrow(

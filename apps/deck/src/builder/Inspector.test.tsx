@@ -125,11 +125,11 @@ describe('SchemaForm from the real catalog', () => {
     return onChange;
   };
 
-  it('string → text box, enum → segmented buttons; defaults applied; required marked', () => {
+  it('string → text box, enum → segmented buttons; defaults applied; optional text', () => {
     const onChange = renderForm('clipboard.paste');
     const text = screen.getByLabelText(/Text/) as HTMLInputElement;
     expect(text.tagName).toBe('TEXTAREA'); // maxLength 65536 → multi-line
-    expect(screen.getAllByText('required').length).toBeGreaterThan(0);
+    expect(screen.queryByText('required')).toBeNull(); // empty text = just press the paste keys
     expect(screen.getByRole('radio', { name: 'Ctrl+V' }).getAttribute('aria-checked')).toBe('true');
     expect(defaultsFor(entry('clipboard.paste'))).toEqual({ pasteWith: 'Ctrl+V' });
     fireEvent.change(text, { target: { value: 'hi' } });
