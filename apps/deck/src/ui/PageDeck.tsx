@@ -131,7 +131,11 @@ export function PageDeck(props: {
       onPointerUp={(e) => end(e, true)}
       onPointerCancel={(e) => end(e, false)}
       // Capture lost without a pointerup (the browser took the pointer): snap back.
-      onLostPointerCapture={(e) => end(e, false)}
+      // Only the deck's own capture: on touch the browser captures the finger to the tile it
+      // landed on, and taking it over fires lostpointercapture there, which bubbles up here.
+      onLostPointerCapture={(e) => {
+        if (e.target === ref.current) end(e, false);
+      }}
       // A mouse leaving without capture (capture refused): don't leave the strip offset.
       onPointerLeave={(e) => {
         if (!ref.current?.hasPointerCapture?.(e.pointerId)) end(e, false);
