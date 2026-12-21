@@ -2,6 +2,8 @@
 
 **Turn an Android phone into a programmable stream deck for your Linux desktop.**
 
+![ControllerDeck on an Android phone in a stand beside a laptop](docs/images/controllerdeck-setup.png)
+
 ControllerDeck shows a grid of buttons on your phone that control your PC: switch apps, open
 Claude Code in a project, search the web, control media, paste snippets, move windows between
 workspaces, and more. The phone connects over a USB cable, and the deck follows what you are
