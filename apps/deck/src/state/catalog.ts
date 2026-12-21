@@ -4,6 +4,7 @@ import type {
   ClientMessage,
   OptionItem,
   ServerMessage,
+  TileTypeInfo,
 } from '@controllerdeck/protocol';
 
 // The connector catalog the daemon sends after `hello.ok`, plus `catalog.options` requests
@@ -14,6 +15,8 @@ export type OptionsResult = { items: OptionItem[]; error?: string };
 export interface CatalogState {
   /** Null until the daemon has sent the catalog on this connection. */
   connectors: CatalogEntry[] | null;
+  /** The tile add-on types the PC accepts (null until the catalog arrives). */
+  tileTypes: TileTypeInfo[] | null;
   byId(id: string): CatalogEntry | undefined;
   /** Asks the daemon for a picker field's choices. Rejects on disconnect or timeout. */
   options(connector: string, field: string, path?: string): Promise<OptionsResult>;
@@ -33,6 +36,7 @@ export function createCatalogStore(deps: { send(msg: ClientMessage): boolean }) 
   >();
   return createStore<CatalogState>()((set, get) => ({
     connectors: null,
+    tileTypes: null,
     byId: (id) => get().connectors?.find((c) => c.id === id),
     options(connector, field, path) {
       const reqId = crypto.randomUUID();
@@ -53,7 +57,7 @@ export function createCatalogStore(deps: { send(msg: ClientMessage): boolean }) 
       });
     },
     receive(msg) {
-      if (msg.type === 'catalog') set({ connectors: msg.connectors });
+      if (msg.type === 'catalog') set({ connectors: msg.connectors, tileTypes: msg.tileTypes });
       else if (msg.type === 'catalog.options.result') {
         const p = pending.get(msg.reqId);
         if (!p) return;

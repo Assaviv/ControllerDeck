@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
 import { socket, type ConnState } from './net/socket';
 import { loadSettings, useSettings } from './device/settings';
@@ -22,7 +22,9 @@ import { PairingScreen } from './ui/PairingScreen';
 import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
 import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
-import { initCatalogSync } from './state/catalog';
+import { initCatalogSync, useCatalog } from './state/catalog';
+import { AddonsSheet } from './ui/AddonsSheet';
+import { enabledTypes, setAddonEnabled } from './tiles/registry';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
 import { EditableDeck, type RulesRequest } from './builder/EditableDeck';
@@ -55,11 +57,15 @@ export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
   const [settings, update] = useSettings();
   const [showSettings, setShowSettings] = useState(false);
+  const [showAddons, setShowAddons] = useState(false);
   const auth = useAuth();
   const config = useConfig((s) => s.config);
   const stale = useConfig((s) => s.stale);
   const edit = useConfig((s) => s.edit);
   const quickSave = useConfig((s) => s.quickSave);
+  const saving = useConfig((s) => s.savingRev !== null);
+  const pcTileTypes = useCatalog((s) => s.tileTypes);
+  const enabled = useMemo(() => enabledTypes(config), [config]);
   const navProfileId = useNav((s) => s.profileId);
   const pageByProfile = useNav((s) => s.pageByProfile);
   const nav = { profileId: navProfileId, pageByProfile };
@@ -154,6 +160,7 @@ export function App() {
                   disabled={auth.phase !== 'ready' || stale}
                   onReorder={(next) => config && quickSave(replacePage(config, next.id, next))}
                   onNavigate={navigate}
+                  enabled={enabled}
                   status={(style) => (
                     <StatusTile conn={conn} style={style} onOpen={() => setShowSettings(true)} />
                   )}
@@ -184,6 +191,20 @@ export function App() {
               : undefined
           }
           onAddRule={canEdit && focused && appKeyOf(focused) ? addRuleForWindow : undefined}
+          onAddons={() => setShowAddons(true)}
+        />
+      )}
+      {showAddons && (
+        <AddonsSheet
+          config={config}
+          pcTypes={pcTileTypes}
+          // Config-wide, so saved to the PC at once (like a tile reorder), one change at a time.
+          onToggle={
+            canEdit && !saving && config
+              ? (type, on) => quickSave(setAddonEnabled(config, type, on))
+              : undefined
+          }
+          onClose={() => setShowAddons(false)}
         />
       )}
       {settings.focusPopup && <FocusPopup />}

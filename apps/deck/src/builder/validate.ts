@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { CatalogEntry, Config } from '@controllerdeck/protocol';
+import {
+  TILE_TYPES,
+  isTileType,
+  type CatalogEntry,
+  type Config,
+  type Tile,
+} from '@controllerdeck/protocol';
 import { comboError } from './keys';
 import { brokenPageLinks } from './pages';
 
@@ -147,9 +153,19 @@ export function validateParams(
   return errors;
 }
 
+/** The tile's type is unknown or its props don't match the type's schema (protocol tiles.ts). */
+export function tilePropsProblem(tile: Pick<Tile, 'type' | 'props'>): string | undefined {
+  if (!isTileType(tile.type)) return `Unknown tile type "${tile.type}"`;
+  const r = TILE_TYPES[tile.type].propsSchema.safeParse(tile.props);
+  const issue = r.error?.issues[0];
+  if (!issue) return undefined;
+  const path = ['props', ...issue.path.map(String)].join('.');
+  return `${path}: ${friendly(issue)}`;
+}
+
 /**
- * The first problem of each tile in the draft that has an action, by tile id. Includes
- * "Go to page" buttons whose page / profile was deleted.
+ * The first problem of each tile in the draft, by tile id: props that don't fit the tile's
+ * type, then the action. Includes "Go to page" buttons whose page / profile was deleted.
  */
 export function invalidTiles(config: Config | null, lookup: Lookup): Map<string, string> {
   const out = new Map<string, string>();
@@ -157,6 +173,11 @@ export function invalidTiles(config: Config | null, lookup: Lookup): Map<string,
   for (const profile of config?.profiles ?? []) {
     for (const page of profile.pages) {
       for (const tile of page.tiles) {
+        const props = tilePropsProblem(tile);
+        if (props) {
+          out.set(tile.id, props);
+          continue;
+        }
         if (!tile.action) continue;
         const link = broken.get(tile.id);
         if (link) {

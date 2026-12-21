@@ -33,7 +33,11 @@ describe('config sync over the socket', () => {
     const c = await connect(port);
     c.send({ type: 'hello', v: 1, token });
     expect(await c.next()).toMatchObject({ type: 'hello.ok' });
-    expect(await c.next()).toMatchObject({ type: 'catalog' });
+    // The tile types come along, so the deck offers only what this daemon accepts (05/01).
+    expect(await c.next()).toMatchObject({
+      type: 'catalog',
+      tileTypes: expect.arrayContaining([expect.objectContaining({ type: 'button' })]),
+    });
     expect(await c.next()).toMatchObject({ type: 'context' });
     return c;
   };

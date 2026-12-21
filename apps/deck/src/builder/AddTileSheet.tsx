@@ -1,35 +1,55 @@
 import { nanoid } from 'nanoid';
-import type { Tile } from '@controllerdeck/protocol';
-import type { Cell } from './layout';
+import type { Page, Tile } from '@controllerdeck/protocol';
+import type { TileDef } from '../tiles/define';
+import { TileIcon } from '../ui/icons';
+import { fits, type Cell } from './layout';
 import { Sheet } from './Sheet';
 
-/** Tile types offered by "+". Hard-coded to Button until the add-on registry (05/01). */
-export const TILE_TYPES = [{ type: 'button', name: 'Button', hint: 'Runs an action when tapped' }];
-
-export function newTile(type: string, at: Cell): Tile {
-  return { id: nanoid(), type, pos: { x: at.x, y: at.y, w: 1, h: 1 }, label: 'New', props: {} };
+/** A new tile of `def` at `at`: its default size, or its minimum size when that's all that fits. */
+export function newTile(def: TileDef, at: Cell, page: Page): Tile {
+  const size =
+    [def.defaultSize, def.minSize].find((s) => fits(page, { ...at, ...s })) ?? def.defaultSize;
+  return {
+    id: nanoid(),
+    type: def.type,
+    pos: { ...at, ...size },
+    label: 'New',
+    props: structuredClone(def.defaultProps ?? {}),
+  };
 }
 
+/** "+" on an empty cell: the add-ons that are switched on (Settings → Add-ons). */
 export function AddTileSheet(props: {
   at: Cell;
+  page: Page;
+  types: readonly TileDef[];
   onAdd: (tile: Tile) => void;
   onClose: () => void;
 }) {
   return (
     <Sheet title="Add tile" onClose={props.onClose}>
-      <ul className="flex flex-col gap-2">
-        {TILE_TYPES.map((t) => (
-          <li key={t.type}>
-            <button
-              className="w-full rounded-xl bg-slate-800 px-4 py-3 text-left"
-              onClick={() => props.onAdd(newTile(t.type, props.at))}
-            >
-              <div className="font-medium">{t.name}</div>
-              <div className="text-sm text-slate-400">{t.hint}</div>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {props.types.length === 0 ? (
+        <p className="text-slate-400">
+          Every add-on is switched off. Turn one on in Settings → Add-ons.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {props.types.map((t) => (
+            <li key={t.type}>
+              <button
+                className="flex w-full items-center gap-3 rounded-xl bg-slate-800 px-4 py-3 text-left"
+                onClick={() => props.onAdd(newTile(t, props.at, props.page))}
+              >
+                <TileIcon name={t.icon} className="h-7 w-7 shrink-0" />
+                <span>
+                  <span className="block font-medium">{t.title}</span>
+                  <span className="block text-sm text-slate-400">{t.description}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Sheet>
   );
 }

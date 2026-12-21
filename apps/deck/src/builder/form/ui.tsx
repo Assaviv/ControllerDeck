@@ -58,6 +58,7 @@ export function Switch(props: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -66,8 +67,9 @@ export function Switch(props: {
       role="switch"
       aria-checked={props.checked}
       aria-label={props.label}
+      disabled={props.disabled}
       onClick={() => props.onChange(!props.checked)}
-      className={`relative h-9 w-16 shrink-0 rounded-full transition-colors ${
+      className={`relative h-9 w-16 shrink-0 rounded-full transition-colors disabled:opacity-40 ${
         props.checked ? 'bg-emerald-500' : 'bg-slate-600'
       }`}
     >
