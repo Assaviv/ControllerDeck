@@ -1,0 +1,164 @@
+import { z } from 'zod';
+
+// Live PC state for status tiles (05/02). The deck subscribes by key; the daemon runs a
+// key's provider only while at least one socket is subscribed, and pushes `state.patch`.
+//
+// `clock` and `window.active` are deck-local sources (the phone's own clock, the existing
+// `context` message): they are tile sources, never subscribed keys.
+
+/** Keys a socket can subscribe to. `git:<abs dir>` is accepted only for a folder that a
+ * status tile in the current config names (see `gitDirsInConfig`). */
+export const FIXED_STATE_KEYS = ['sys.cpu', 'sys.mem', 'media.nowPlaying', 'volume'] as const;
+export type FixedStateKey = (typeof FIXED_STATE_KEYS)[number];
+
+/** An absolute folder: no NUL, no `..` segments, no trailing slash (except `/` itself). */
+export const AbsDir = z
+  .string()
+  .min(1)
+  .max(4096)
+  .regex(/^\/[^\0]*$/, 'Must be an absolute folder path')
+  .refine((p) => !p.split('/').includes('..'), 'No ".." in the path')
+  .refine((p) => p === '/' || !p.endsWith('/'), 'No trailing slash');
+
+export const GIT_PREFIX = 'git:';
+export const gitKey = (dir: string) => `${GIT_PREFIX}${dir}`;
+
+export const StateKey = z.union([
+  z.enum(FIXED_STATE_KEYS),
+  z
+    .string()
+    .startsWith(GIT_PREFIX)
+    .refine((k) => AbsDir.safeParse(k.slice(GIT_PREFIX.length)).success, 'Bad git folder'),
+]);
+export type StateKey = z.infer<typeof StateKey>;
+
+// ---------- Values (one schema per key kind) ----------
+
+export const CpuValue = z.strictObject({ percent: z.number().min(0).max(100) });
+export const MemValue = z.strictObject({
+  usedBytes: z.number().int().min(0),
+  totalBytes: z.number().int().min(0),
+});
+/** null = no media player running. */
+export const NowPlayingValue = z
+  .strictObject({
+    status: z.enum(['playing', 'paused', 'stopped']),
+    title: z.string().max(512),
+    artist: z.string().max(512),
+    /** Player name as playerctl reports it ("spotify", "firefox"). */
+    player: z.string().max(128),
+  })
+  .nullable();
+export const VolumeValue = z.strictObject({
+  percent: z.number().int().min(0).max(150),
+  muted: z.boolean(),
+});
+/** `error` instead of status when the folder isn't a git repo or git failed. */
+export const GitValue = z.union([
+  z.strictObject({
+    /** null when HEAD is detached. */
+    branch: z.string().max(256).nullable(),
+    ahead: z.number().int().min(0),
+    behind: z.number().int().min(0),
+    /** Changed + untracked entries; dirty = changed > 0. */
+    changed: z.number().int().min(0),
+  }),
+  z.strictObject({ error: z.string().max(200) }),
+]);
+
+export type CpuValue = z.infer<typeof CpuValue>;
+export type MemValue = z.infer<typeof MemValue>;
+export type NowPlayingValue = z.infer<typeof NowPlayingValue>;
+export type VolumeValue = z.infer<typeof VolumeValue>;
+export type GitValue = z.infer<typeof GitValue>;
+
+/** The value schema for a key (git keys share one). */
+export function stateValueSchema(key: StateKey): z.ZodType {
+  switch (key) {
+    case 'sys.cpu':
+      return CpuValue;
+    case 'sys.mem':
+      return MemValue;
+    case 'media.nowPlaying':
+      return NowPlayingValue;
+    case 'volume':
+      return VolumeValue;
+    default:
+      return GitValue;
+  }
+}
+
+// ---------- Messages ----------
+
+const keys = z.array(StateKey).min(1).max(32);
+
+/** C→S: start receiving these keys (a repeat subscribe of the same key is a no-op). */
+export const StateSubscribe = z.strictObject({ type: z.literal('state.subscribe'), keys });
+/** C→S: stop receiving these keys. Closing the socket unsubscribes everything. */
+export const StateUnsubscribe = z.strictObject({ type: z.literal('state.unsubscribe'), keys });
+/**
+ * S→C: the key's latest value. Sent right after a subscribe when a value is known, then on
+ * every change (unchanged values are not re-sent). `value` matches `stateValueSchema(key)`.
+ */
+export const StatePatch = z.strictObject({
+  type: z.literal('state.patch'),
+  key: StateKey,
+  value: z.unknown(),
+});
+
+export type StateSubscribe = z.infer<typeof StateSubscribe>;
+export type StateUnsubscribe = z.infer<typeof StateUnsubscribe>;
+export type StatePatch = z.infer<typeof StatePatch>;
+
+// ---------- Status tile props ----------
+
+export const STATUS_SOURCES = [
+  'clock',
+  'sys.cpu',
+  'sys.mem',
+  'media.nowPlaying',
+  'volume',
+  'git',
+  'window.active',
+] as const;
+export type StatusSource = (typeof STATUS_SOURCES)[number];
+
+export const STATUS_FORMATS = ['text', 'big-number', 'bar'] as const;
+export type StatusFormat = (typeof STATUS_FORMATS)[number];
+
+/** `Tile.props` of a `status` tile. Label, icon, colour and the optional tap action are the
+ * tile's shared fields. `repo` is required for (and only allowed with) source `git`. */
+export const StatusProps = z
+  .strictObject({
+    source: z.enum(STATUS_SOURCES),
+    format: z.enum(STATUS_FORMATS).default('text'),
+    repo: AbsDir.optional(),
+  })
+  .refine((p) => (p.source === 'git') === (p.repo !== undefined), {
+    message: 'A git tile needs a repo folder (and only a git tile has one)',
+    path: ['repo'],
+  });
+export type StatusProps = z.infer<typeof StatusProps>;
+
+/** The state key a status tile needs from the PC, or null for deck-local sources. */
+export function stateKeyOf(p: StatusProps): StateKey | null {
+  if (p.source === 'clock' || p.source === 'window.active') return null;
+  if (p.source === 'git') return p.repo ? gitKey(p.repo) : null;
+  return p.source;
+}
+
+/** Git folders named by status tiles anywhere in a config: the only git keys a socket may
+ * subscribe to. Takes plain tiles so it works on any config shape. */
+export function gitDirsInConfig(config: {
+  profiles: { pages: { tiles: { type: string; props: Record<string, unknown> }[] }[] }[];
+}): Set<string> {
+  const dirs = new Set<string>();
+  for (const profile of config.profiles)
+    for (const page of profile.pages)
+      for (const tile of page.tiles) {
+        if (tile.type !== 'status') continue;
+        const p = StatusProps.safeParse(tile.props);
+        if (p.success && p.data.repo) dirs.add(p.data.repo);
+      }
+  return dirs;
+}
