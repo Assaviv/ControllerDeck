@@ -6,6 +6,8 @@ import * as sound from '../device/sound';
 import { englishVoices, watchVoices } from '../device/voice';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
+import { ConnectionSection } from './ConnectionSection';
+import { isPcBrowser } from './PairingScreen';
 import { shortAppName, useFocus } from '../state/focus';
 import { appKeyOf } from '../state/rules';
 
@@ -132,6 +134,10 @@ export function SettingsSheet(props: {
   onAddons?: () => void;
   /** Opens devices, backup and PC status (03/07); undefined while not paired / offline. */
   onManage?: () => void;
+  /** "Allow Bluetooth connections" on the PC, as last seen. */
+  bluetoothAllowed?: boolean;
+  /** Opens the Bluetooth setup guide. Not on the PC itself: it has no use for Bluetooth. */
+  onBluetoothSetup?: () => void;
 }) {
   const { settings, update } = props;
   const toggleFullscreen = () => {
@@ -147,7 +153,7 @@ export function SettingsSheet(props: {
         className="max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-slate-900 p-5 pb-8 land:max-w-lg land:rounded-2xl land:pb-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">Settings</h2>
           <ConnectionBadge state={props.conn} />
         </div>
@@ -172,6 +178,15 @@ export function SettingsSheet(props: {
               ))}
             </div>
           </div>
+        )}
+        {props.onBluetoothSetup && !isPcBrowser() && (
+          <ConnectionSection
+            conn={props.conn}
+            mode={settings.connection}
+            onMode={(connection) => update({ connection })}
+            allowed={props.bluetoothAllowed}
+            onSetup={props.onBluetoothSetup}
+          />
         )}
         <Toggle
           label="Vibration"

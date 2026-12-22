@@ -8,9 +8,13 @@ import type {
   HistoryEntry,
   ServerMessage,
 } from '@controllerdeck/protocol';
+import { Switch } from '../../builder/form/ui';
 import { Sheet } from '../../builder/Sheet';
+import { useConnection } from '../../net/connection';
 import { useConfig } from '../../state/config';
 import { useCatalog } from '../../state/catalog';
+import { BLUETOOTH_STATE } from '../bluetoothState';
+import { isPcBrowser, PC_BROWSER } from '../PairingScreen';
 import { configCounts, downloadConfig, parseImport } from './backup';
 
 /** The socket, or a fake in tests. */
@@ -92,6 +96,77 @@ function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
   );
 }
 
+/** "Allow Bluetooth connections", and whether the PC's Bluetooth works (06/04). */
+function BluetoothPanel(props: {
+  on: boolean;
+  health: Health | null;
+  /** A phone is on Bluetooth now: this one, or another. */
+  inUse: 'this' | 'other' | null;
+  /** Undefined while the config can't be changed. */
+  onChange?: (on: boolean) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const { on, inUse, onChange } = props;
+  const state = props.health?.bluetooth && BLUETOOTH_STATE[props.health.bluetooth];
+  return (
+    <Section
+      title="Bluetooth"
+      action={
+        <Switch
+          label="Allow Bluetooth connections"
+          checked={on}
+          disabled={!onChange}
+          onChange={(v) => (!v && inUse ? setConfirming(true) : onChange?.(v))}
+        />
+      }
+    >
+      <p
+        className={`text-sm ${on && state && !state.ok ? 'text-amber-300' : 'text-slate-400'}`}
+        data-testid="bluetooth-state"
+      >
+        {!on
+          ? 'Off. Phones connect by cable only.'
+          : `On: ${state ? state.text : 'checking the PC…'}`}
+      </p>
+      {on && confirming && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex-1 text-sm text-rose-300">
+            {inUse === 'this'
+              ? 'This phone is connected by Bluetooth. It will disconnect and need the cable.'
+              : 'A phone is connected by Bluetooth. It will disconnect and need the cable.'}
+          </span>
+          <button
+            className="rounded-lg bg-rose-700 px-3 py-1.5 text-sm"
+            disabled={!onChange}
+            onClick={() => {
+              setConfirming(false);
+              onChange?.(false);
+            }}
+          >
+            Turn off
+          </button>
+          <button
+            className="rounded-lg bg-slate-700 px-3 py-1.5 text-sm"
+            onClick={() => setConfirming(false)}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * How a connected device is connected. A browser on the PC looks the same to the daemon as a
+ * phone on the cable, so it is told apart by the name it gets when pairing.
+ */
+function via(d: DeviceEntry): string {
+  if (!d.connected) return '';
+  if (d.bluetooth) return 'By Bluetooth · ';
+  return d.name === PC_BROWSER || (d.current && isPcBrowser()) ? '' : 'By cable · ';
+}
+
 function DevicesPanel(props: {
   devices: DeviceEntry[] | null;
   onRevoke: (deviceId: string) => void;
@@ -119,7 +194,7 @@ function DevicesPanel(props: {
                   {d.current && <span className="ml-2 text-xs text-sky-300">this device</span>}
                 </div>
                 <div className="text-xs text-slate-400">
-                  Paired {when(d.createdAt)} · last seen {when(d.lastSeen)}
+                  {via(d)}Paired {when(d.createdAt)} · last seen {when(d.lastSeen)}
                 </div>
               </div>
               {confirming === d.deviceId ? (
@@ -228,11 +303,19 @@ function ReplacePreview(props: {
  * export / import of config.json and the config history (restore). Import and restore show
  * a summary first and go through the normal validated put.
  */
-export function ManageSheet(props: { link: ManageLink; onClose: () => void }) {
+export function ManageSheet(props: {
+  link: ManageLink;
+  onClose: () => void;
+  /** Bluetooth is being turned off here. */
+  onBluetoothOff?: () => void;
+}) {
   const { link } = props;
   const config = useConfig((s) => (s.stale ? null : s.config));
   const editing = useConfig((s) => s.draft !== null);
   const replace = useConfig((s) => s.replace);
+  const quickSave = useConfig((s) => s.quickSave);
+  const bluetooth = config?.settings.bluetooth === true;
+  const onBluetooth = useConnection((s) => s.active === 'bluetooth');
   const saving = useConfig((s) => s.savingRev !== null);
   const replaceResult = useConfig((s) => s.replaceResult);
   const connectors = useCatalog((s) => s.connectors);
@@ -264,6 +347,15 @@ export function ManageSheet(props: { link: ManageLink; onClose: () => void }) {
     return off;
   }, [link]);
 
+  // Once more when Bluetooth was switched: the PC needs a moment to know whether it works.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      link.send({ type: 'health.get' });
+      link.send({ type: 'devices.list' });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [bluetooth, link]);
+
   // After a replace (ok or not): the outcome, and a fresh history (it gained a version).
   const result = sent ? replaceResult : null;
   useEffect(() => {
@@ -294,10 +386,25 @@ export function ManageSheet(props: { link: ManageLink; onClose: () => void }) {
 
   const canReplace = !!config && !editing;
 
+  /** Over Bluetooth, turning it off closes this sheet's connection: that is the answer. */
+  const setBluetooth = (on: boolean) => {
+    if (!config) return;
+    const ok = quickSave({ ...config, settings: { ...config.settings, bluetooth: on } });
+    setError(ok ? null : 'Not sent: not connected to the PC, or another save is in progress.');
+    if (ok) setHealth((h) => h && { ...h, bluetooth: undefined });
+    if (ok && !on) props.onBluetoothOff?.();
+  };
+
   return (
     <Sheet title="Devices, backup and status" onClose={props.onClose} wide>
       <div className="flex flex-col gap-5">
         <StatusPanel health={health} onRefresh={() => link.send({ type: 'health.get' })} />
+        <BluetoothPanel
+          on={bluetooth}
+          health={health}
+          inUse={onBluetooth ? 'this' : devices?.some((d) => d.bluetooth) ? 'other' : null}
+          onChange={canReplace && !saving ? setBluetooth : undefined}
+        />
         <DevicesPanel
           devices={devices}
           onRevoke={(deviceId) => link.send({ type: 'devices.revoke', deviceId })}
