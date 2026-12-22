@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ClaudeValue, MAX_CLAUDE_SESSIONS } from '@controllerdeck/protocol';
-import { CLAUDE_SESSION_TTL_MS, ClaudeStatus, stateForEvent } from './claude.js';
+import { ClaudeDetail, ClaudeValue, MAX_CLAUDE_SESSIONS } from '@controllerdeck/protocol';
+import { CLAUDE_SESSION_TTL_MS, ClaudeStatus, detailFor, stateForEvent } from './claude.js';
 
 const ev = (hook_event_name: string, extra: Record<string, unknown> = {}) => ({
   hook_event_name,
@@ -136,5 +136,137 @@ describe('ClaudeStatus', () => {
     expect(again).toHaveBeenCalledWith({
       sessions: [expect.objectContaining({ sessionId: 's1', state: 'working' })],
     });
+  });
+});
+
+describe('needs-input detail', () => {
+  const perm = (tool_name: string, tool_input: unknown, extra: Record<string, unknown> = {}) =>
+    ev('PermissionRequest', { tool_name, tool_input, ...extra });
+  const ask = (questions: unknown) =>
+    ev('PreToolUse', { tool_name: 'AskUserQuestion', tool_input: { questions } });
+
+  it('PermissionRequest and AskUserQuestion are needs-input; other PreToolUse is ignored', () => {
+    expect(stateForEvent(perm('Bash', { command: 'ls' }))).toBe('needs-input');
+    expect(stateForEvent(ask([]))).toBe('needs-input');
+    expect(stateForEvent(ev('PreToolUse', { tool_name: 'Bash' }))).toBeNull();
+  });
+
+  it('shows one line per tool kind', () => {
+    expect(
+      detailFor(perm('Bash', { command: 'rm -rf node_modules', description: 'Clean' })),
+    ).toEqual({
+      kind: 'permission',
+      tool: 'Bash',
+      summary: 'rm -rf node_modules',
+      description: 'Clean',
+    });
+    expect(detailFor(perm('WebFetch', { url: 'https://x.dev', prompt: 'p' }))).toEqual({
+      kind: 'permission',
+      tool: 'WebFetch',
+      summary: 'https://x.dev',
+    });
+    expect(detailFor(perm('Grep', { pattern: 'TODO', path: '/src' }))?.summary).toBe(
+      'TODO in /src',
+    );
+    expect(detailFor(perm('WebSearch', { query: 'zod 4' }))?.summary).toBe('zod 4');
+    expect(detailFor(perm('Agent', { description: 'Find it', prompt: 'long' }))?.summary).toBe(
+      'Find it',
+    );
+    expect(detailFor(perm('mcp__gh__create_issue', { title: 't', url: 'https://gh' }))).toEqual({
+      kind: 'permission',
+      tool: 'mcp__gh__create_issue',
+      summary: 'https://gh',
+    });
+    // Odd shapes: the tool alone, never a 400 or a crash.
+    expect(detailFor(perm('Bash', 'not an object'))).toEqual({ kind: 'permission', tool: 'Bash' });
+    expect(detailFor(perm('Bash', { command: 42 }))).toEqual({ kind: 'permission', tool: 'Bash' });
+    expect(detailFor(ev('PermissionRequest'))).toBeUndefined();
+    expect(detailFor(ev('PermissionRequest', { tool_name: ['x'] }))).toBeUndefined();
+  });
+
+  it('never keeps file contents or edits', () => {
+    const c = new ClaudeStatus(() => 1);
+    c.handle(perm('Write', { file_path: '/a/secret.env', content: 'TOKEN=hunter2' }));
+    expect(c.value().sessions[0]!.detail).toEqual({
+      kind: 'permission',
+      tool: 'Write',
+      summary: '/a/secret.env',
+    });
+    c.handle(
+      perm('Edit', { file_path: '/a/b.ts', old_string: 'OLDSECRET', new_string: 'NEWSECRET' }),
+    );
+    const json = JSON.stringify(c.value());
+    for (const secret of ['hunter2', 'OLDSECRET', 'NEWSECRET']) expect(json).not.toContain(secret);
+  });
+
+  it('keeps the questions and options of AskUserQuestion, within the caps', () => {
+    const q = (i: number) => ({
+      question: `Which ${i}?`,
+      header: 'Pick',
+      multiSelect: i === 0,
+      options: Array.from({ length: 9 }, (_, j) => ({ label: `o${j}`, description: `d${j}` })),
+    });
+    const d = detailFor(ask([q(0), { junk: true }, 'x', q(1), q(2), q(3), q(4)]));
+    expect(ClaudeDetail.safeParse(d).success).toBe(true);
+    if (d?.kind !== 'question') throw new Error('not a question');
+    expect(d.questions).toHaveLength(4);
+    expect(d.questions[0]).toMatchObject({
+      header: 'Pick',
+      question: 'Which 0?',
+      multiSelect: true,
+    });
+    expect(d.questions[0]!.options).toHaveLength(6);
+    expect(d.questions[0]!.options[0]).toEqual({ label: 'o0', description: 'd0' });
+    expect(d.questions[1]!.multiSelect).toBe(false);
+    expect(detailFor(ask('nope'))).toBeUndefined();
+  });
+
+  it('clips long strings with "…" and stays valid', () => {
+    const d = detailFor(perm('Bash', { command: 'x'.repeat(5000), description: 'y'.repeat(5000) }));
+    expect(d).toMatchObject({ kind: 'permission' });
+    if (d?.kind !== 'permission') return;
+    expect(d.summary).toHaveLength(1000);
+    expect(d.summary!.endsWith('…')).toBe(true);
+    expect(d.description).toHaveLength(500);
+    const big = detailFor(
+      ask([
+        {
+          question: 'q'.repeat(900),
+          header: 'h'.repeat(90),
+          options: [{ label: 'l'.repeat(900) }],
+        },
+      ]),
+    );
+    expect(ClaudeDetail.safeParse(big).success).toBe(true);
+  });
+
+  it('a later Notification keeps the detail; any other state clears it', () => {
+    let now = 1;
+    const c = new ClaudeStatus(() => now++);
+    c.handle(perm('Bash', { command: 'npm test' }));
+    expect(c.value().sessions[0]).toMatchObject({
+      state: 'needs-input',
+      message: 'Claude needs your permission to use Bash',
+      detail: { summary: 'npm test' },
+    });
+    c.handle(ev('Notification', { notification_type: 'permission_prompt', message: 'Hey' }));
+    expect(c.value().sessions[0]).toMatchObject({
+      message: 'Hey',
+      detail: { summary: 'npm test' },
+    });
+    expect(ClaudeValue.safeParse(c.value()).success).toBe(true);
+    c.handle(ev('PostToolUse'));
+    expect(c.value().sessions[0]).toEqual(
+      expect.objectContaining({ state: 'working', message: '' }),
+    );
+    expect(c.value().sessions[0]!.detail).toBeUndefined();
+
+    c.handle(ask([{ question: 'Which framework?', options: [{ label: 'React' }] }]));
+    expect(c.value().sessions[0]!.message).toBe('Which framework?');
+    c.handle(ev('Stop'));
+    expect(c.value().sessions[0]!.detail).toBeUndefined();
+    // A plain Notification (no hook detail) has none either.
+    c.handle(ev('Notification', { message: 'Claude needs your permission to use Bash' }));
+    expect(c.value().sessions[0]!.detail).toBeUndefined();
   });
 });

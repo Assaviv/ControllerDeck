@@ -115,6 +115,28 @@ describe('POST /hooks/claude', () => {
     expect(app.deck.claude.value()).toEqual(before);
   });
 
+  it('a PermissionRequest with any tool_input shape is accepted and attaches a detail', async () => {
+    for (const tool_input of [null, 'str', [1], { command: { nested: true } }]) {
+      const res = await post({
+        ...stop,
+        hook_event_name: 'PermissionRequest',
+        tool_name: 'Bash',
+        tool_input,
+      });
+      expect(res.statusCode).toBe(204);
+    }
+    await post({
+      ...stop,
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'Bash',
+      tool_input: { command: 'npm test' },
+    });
+    expect(app.deck.claude.value().sessions[0]).toMatchObject({
+      state: 'needs-input',
+      detail: { kind: 'permission', tool: 'Bash', summary: 'npm test' },
+    });
+  });
+
   it('400 for a body without the needed fields or bad JSON', async () => {
     expect((await post({ hook_event_name: 'Stop' })).statusCode).toBe(400);
     expect((await post('{nope')).statusCode).toBe(400);
