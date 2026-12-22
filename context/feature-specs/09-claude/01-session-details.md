@@ -18,7 +18,7 @@ The daemon knows, for every running Claude Code session: its subagents, how full
    - `PreToolUse` runs before every tool call, so it must not slow Claude down: it is registered with `async: true`. The entry for `AskUserQuestion` stays as it is.
    - Async hooks can arrive in the wrong order. The script adds the time it started as a header; the daemon ignores an activity that is older than the last event of that session.
 2. **Body limit:** 64 KiB drops events for large files today ("Known" in 05/03). Raise it to 1 MiB. The token is still checked before the body is read.
-3. **Whose event is it?** Events inside a subagent carry the session's id plus `agent_id`. They must not change the main session's state. Today a subagent's `PostToolUse` turns "Needs input" back into "Working" while a question is still open.
+3. **Whose event is it?** (The main rule is built in [06](06-session-list.md); the subagent's own permission requests are added here.) Events inside a subagent carry the session's id plus `agent_id`. They must not change the main session's state. Today a subagent's `PostToolUse` turns "Needs input" back into "Working" while a question is still open.
    - A permission request from a subagent does set "Needs input", with the subagent's type. Only an event with the same `agent_id` clears it.
 4. **"Done" while work goes on:** `Stop` lists `background_tasks` and `session_crons`. If a task is running, the state is a new one, `background` ("Working in the background"), instead of `done`. Scheduled wake-ups alone keep "Done", with the next one shown.
 5. **Subagents:** `{ id, type, description?, state: running|done, startedAt, endedAt? }`.
