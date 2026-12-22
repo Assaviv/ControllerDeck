@@ -215,7 +215,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 
 ### 02/07 System, clipboard, scripts
 - [ ] **Lock** → the screen locks.
-- [ ] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish). The shutter and "Screenshot saved" come after you took it, not before. Close the tool with Esc → no sound, no error.
+- [x] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish). The shutter and "Screenshot saved" come after you took it, not before. Close the tool with Esc → no sound, no error.
 - [x] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
 - [x] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
 - [x] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
