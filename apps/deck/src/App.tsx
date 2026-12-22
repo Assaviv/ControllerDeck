@@ -4,6 +4,7 @@ import { socket, type ConnState } from './net/socket';
 import { loadSettings, useSettings } from './device/settings';
 import { setVibrationEnabled } from './device/haptics';
 import { initSound, setEffectsVolume } from './device/sound';
+import { initVoice, setVoice, setVoiceVolume } from './device/voice';
 import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
 import { Grid, isTileDragging, type PageTarget } from './ui/Grid';
@@ -47,6 +48,7 @@ initCatalogSync(socket);
 initFocusSync(socket);
 initStatusSync(socket);
 initSound();
+initVoice();
 // Discarding an edit puts back the page this device showed before editing.
 followEditSessions(configStore, navStore);
 // Context rules: show the page for the PC's focused app. Settings are read per event, so
@@ -140,6 +142,8 @@ export function App() {
 
   useEffect(() => setVibrationEnabled(settings.vibration), [settings.vibration]);
   useEffect(() => setEffectsVolume(settings.effectsVolume), [settings.effectsVolume]);
+  useEffect(() => setVoiceVolume(settings.voiceVolume), [settings.voiceVolume]);
+  useEffect(() => setVoice(settings.voiceURI), [settings.voiceURI]);
   useEffect(() => void setKeepAwake(settings.keepAwake), [settings.keepAwake]);
 
   return (

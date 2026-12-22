@@ -18,6 +18,7 @@ import {
 import { tileSurface } from '../../ui/colors';
 import { shortAppName, useFocus } from '../../state/focus';
 import { useStateKey } from '../../state/status';
+import * as announce from '../../device/announce';
 import * as haptics from '../../device/haptics';
 import * as sound from '../../device/sound';
 import { useTilePress } from '../usePress';
@@ -314,9 +315,9 @@ function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
 }
 
 /**
- * Vibrates and plays a sound when the newest Claude session changes to needs-input or done.
+ * Vibrates, plays a sound and says it when the newest Claude session changes to needs-input or done.
  * Only a change counts: the first value after mounting or reconnecting (`undefined` before it)
- * is just remembered, so opening the app or a reconnect never buzzes or chimes.
+ * is just remembered, so opening the app or a reconnect never buzzes, chimes or speaks.
  */
 export function useClaudeAlerts(value: unknown): void {
   const last = useRef<string | undefined>(undefined);
@@ -337,6 +338,7 @@ export function useClaudeAlerts(value: unknown): void {
       haptics.done();
       sound.claudeDone();
     }
+    announce.claude(s);
   }, [value]);
 }
 

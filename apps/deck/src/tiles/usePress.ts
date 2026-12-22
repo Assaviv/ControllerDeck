@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
+import * as announce from '../device/announce';
 import * as haptics from '../device/haptics';
 import * as sound from '../device/sound';
 import { soundFor } from '../device/soundFor';
@@ -11,7 +12,7 @@ import { invokeTimeoutMs } from '../net/timeouts';
 import type { PageTarget } from './define';
 
 // What a tap on a tile with an action does, shared by every add-on that can run one
-// (Button, Status), so they all give the same haptics, sounds, flash and output handling.
+// (Button, Status), so they all give the same haptics, sounds, voice, flash and output handling.
 
 export type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -33,6 +34,7 @@ export function useTilePress(tile: Tile, onNavigate?: (target: PageTarget) => bo
   const settle = (connector: string, ok: boolean) => {
     if (!ok) haptics.error();
     soundFor(connector, ok)?.();
+    announce.result(tile, connector, ok);
     setFlash(ok ? 'ok' : 'err');
     window.setTimeout(() => setFlash('idle'), 600);
   };

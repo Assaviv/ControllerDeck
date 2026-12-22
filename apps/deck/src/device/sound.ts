@@ -105,6 +105,9 @@ export function setEffectsVolume(v: number): void {
   playing.clear();
 }
 
+/** Whether sounds play at all: the volume is above 0 and there has been a gesture. */
+export const isOn = () => audio !== null;
+
 /** Never in edit mode or while the app is hidden; dropped before the first gesture. */
 function play(name: SoundName): void {
   const a = audio;

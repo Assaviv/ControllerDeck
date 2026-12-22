@@ -4,17 +4,23 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Page, ServerMessage, Tile, TileAction } from '@controllerdeck/protocol';
 import { fakeSocket, tick } from '../state/status.fixture';
 
-// Which sound each thing on the deck plays; the engine itself is in sound.test.ts.
+// Which sound each thing on the deck plays, and what it says; the engines themselves are in
+// sound.test.ts and voice.test.ts.
 
 const played: string[] = [];
-vi.mock('./sound', () =>
-  Object.fromEntries(
+let soundOn = true;
+vi.mock('./sound', () => ({
+  ...Object.fromEntries(
     ['press', 'shutter', 'error', 'claudeDone', 'claudeNeedsInput', 'pageTurn'].map((n) => [
       n,
       () => void played.push(n),
     ]),
   ),
-);
+  isOn: () => soundOn,
+}));
+const say = vi.fn();
+vi.mock('./voice', () => ({ say }));
+const said = () => say.mock.calls.map((c) => c[1] as string);
 const invokeTile = vi.fn();
 const invoke = vi.fn();
 const listeners = new Set<(m: ServerMessage) => void>();
@@ -68,6 +74,8 @@ afterEach(async () => {
   cleanup();
   await act(tick);
   played.length = 0;
+  soundOn = true;
+  say.mockReset();
   invokeTile.mockReset();
   invoke.mockReset();
 });
@@ -126,6 +134,100 @@ describe('sounds: actions', () => {
     show(tile('slider'));
     act(() => listeners.forEach((fn) => fn({ type: 'slider.error', tileId: 't', error: 'no' })));
     expect(played).toEqual(['error']);
+  });
+});
+
+describe('announcements: actions', () => {
+  it('a screenshot is said after its shutter, or at once without sounds', async () => {
+    invokeTile.mockResolvedValue({ ok: true });
+    show(tile('button', { action: SHOT }));
+    await tapTile();
+    soundOn = false;
+    await tapTile();
+    expect(say.mock.calls).toEqual([
+      ['tile:t', 'Screenshot saved.', 400],
+      ['tile:t', 'Screenshot saved.', 0],
+    ]);
+  });
+
+  it('a failure says the label only; success and a cancelled prompt say nothing', async () => {
+    const action = { connector: 'web.open', params: {} };
+    invokeTile.mockResolvedValueOnce({ ok: true });
+    invokeTile.mockResolvedValueOnce({ ok: false, error: 'cancelled' });
+    invokeTile.mockResolvedValueOnce({ ok: false, error: 'no such file /secret' });
+    show(tile('button', { label: 'Deploy', action }));
+    await tapTile();
+    await tapTile();
+    expect(said()).toEqual([]);
+    await tapTile();
+    expect(said()).toEqual(['Deploy failed.']);
+    cleanup();
+    invokeTile.mockRejectedValueOnce(new Error('timeout'));
+    show(tile('button', { label: undefined, action }));
+    await tapTile();
+    expect(said()).toEqual(['Deploy failed.', 'Action failed.']);
+  });
+
+  it('keyboard and slider errors are not said', async () => {
+    show(tile('keyboard'));
+    invoke.mockResolvedValueOnce({ ok: false, error: 'no' });
+    await act(async () => void fireEvent.click(screen.getByLabelText('Escape')));
+    cleanup();
+    show(tile('slider'));
+    act(() => listeners.forEach((fn) => fn({ type: 'slider.error', tileId: 't', error: 'no' })));
+    expect(played).toContain('error');
+    expect(say).not.toHaveBeenCalled();
+  });
+});
+
+describe('announcements: Claude', () => {
+  const PERMISSION = { kind: 'permission', tool: 'Bash', summary: 'rm -rf secret' };
+  const QUESTION = {
+    kind: 'question',
+    questions: [{ question: 'secret?', multiSelect: false, options: [] }],
+  };
+  const claude = (state: string, extra: object = {}) =>
+    act(() =>
+      fake.patch('claude', {
+        sessions: [{ sessionId: 's', project: 'Deck', state, message: 'secret', at: 1, ...extra }],
+      }),
+    );
+
+  it('says the event and the project, never the message or details; Esc says nothing', async () => {
+    show(tile('status', { props: { source: 'claude' } }));
+    await act(tick);
+    claude('working');
+    claude('done');
+    claude('working');
+    claude('needs-input', { detail: PERMISSION });
+    claude('working');
+    claude('needs-input', { detail: QUESTION });
+    claude('working');
+    claude('needs-input');
+    claude('idle');
+    claude('done', { project: '' });
+    expect(said()).toEqual([
+      'Claude is done in Deck.',
+      'Claude needs your permission in Deck.',
+      'Claude has a question in Deck.',
+      'Claude needs your input in Deck.',
+      'Claude is done.',
+    ]);
+    expect(say.mock.calls.every((c) => c[0] === 'claude:s')).toBe(true);
+  });
+
+  it('is not repeated after a reload or a reconnect', async () => {
+    show(tile('status', { props: { source: 'claude' } }));
+    await act(tick);
+    claude('done');
+    await act(async () => {
+      fake.drop();
+      fake.reopen();
+      fake.helloOk();
+      await tick();
+    });
+    claude('done');
+    expect(say).not.toHaveBeenCalled();
   });
 });
 

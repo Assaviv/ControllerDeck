@@ -281,6 +281,8 @@ describe('Settings → Add-ons', () => {
         settings={{
           vibration: true,
           effectsVolume: 50,
+          voiceVolume: 70,
+          voiceURI: '',
           keepAwake: true,
           autoSwitch: true,
           focusPopup: true,
