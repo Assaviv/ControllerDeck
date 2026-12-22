@@ -1,5 +1,10 @@
 import { useState } from 'react';
 
+/** A desktop browser pairs as "PC browser" (03/07); anything mobile as a phone. */
+export function isPcBrowser(ua = navigator.userAgent): boolean {
+  return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+}
+
 export function PairingScreen(props: {
   error: string | null;
   codeRequested: boolean;
@@ -7,12 +12,13 @@ export function PairingScreen(props: {
   requestCode: (deviceName: string) => void;
   confirmCode: (code: string) => void;
 }) {
-  const [name, setName] = useState('Android phone');
+  const pc = isPcBrowser();
+  const [name, setName] = useState(pc ? 'PC browser' : 'Android phone');
   const [code, setCode] = useState('');
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Pair this phone</h1>
+      <h1 className="text-2xl font-semibold">Pair this {pc ? 'browser' : 'phone'}</h1>
       <p className="text-slate-400">
         A 6-digit code will appear as a notification on your PC. Type it here.
       </p>

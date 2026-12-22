@@ -8,6 +8,7 @@ import { EditBar } from './EditBar';
 import { GridEditor } from './GridEditor';
 import { PageSettingsSheet } from './PageSettingsSheet';
 import { PagesSheet } from './PagesSheet';
+import { PageRail } from './PageRail';
 import { RulesSheet } from './RulesSheet';
 import { activePages, navStore, shownPage, useNav, viewedProfile } from '../state/nav';
 import { TileInspector } from './TileInspector';
@@ -80,23 +81,47 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
 
   return (
     // Landscape phone: the edit bar becomes a rail on the left, the inspector a side panel.
+    // PC (lg, ≥1024px): page list | the grid in a phone-shaped frame | inspector.
     <div className="relative flex h-full flex-col land:flex-row">
       <div className="flex min-h-0 min-w-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1">
-          <GridEditor
-            page={page}
-            onChange={(p) => {
-              setNotice(null);
-              // The inspector stays open on its tile (and disappears if it was trashed).
-              setDraft(replacePage(draft, page.id, p));
-            }}
-            onAdd={(at) => setSheet({ kind: 'add', at })}
-            onTileMenu={(tile) => setSheet({ kind: 'tile', id: tile.id })}
-            selectedId={selected?.id ?? null}
-            invalidIds={marked}
-            enabled={enabled}
-          />
+        <PageRail
+          profile={profile}
+          currentPageId={page.id}
+          onShowPage={(id) => {
+            setSheet(null);
+            showPage(profile.id, id);
+          }}
+          onManage={() => setSheet({ kind: 'pages' })}
+        />
+        <div className="min-h-0 min-w-0 flex-1 lg:flex lg:items-center lg:justify-center lg:p-6">
+          <div
+            data-testid="grid-frame"
+            className={`h-full lg:overflow-hidden lg:rounded-[2rem] lg:border-4 lg:border-slate-700 ${
+              page.grid.cols > page.grid.rows
+                ? 'lg:aspect-[19.5/9] lg:h-auto lg:max-h-full lg:w-full'
+                : 'lg:aspect-[9/19.5] lg:max-w-full'
+            }`}
+          >
+            <GridEditor
+              page={page}
+              onChange={(p) => {
+                setNotice(null);
+                // The inspector stays open on its tile (and disappears if it was trashed).
+                setDraft(replacePage(draft, page.id, p));
+              }}
+              onAdd={(at) => setSheet({ kind: 'add', at })}
+              onTileMenu={(tile) => setSheet({ kind: 'tile', id: tile.id })}
+              selectedId={selected?.id ?? null}
+              invalidIds={marked}
+              enabled={enabled}
+            />
+          </div>
         </div>
+        {!selected && (
+          <aside className="hidden w-[420px] shrink-0 items-center justify-center border-l border-slate-800 p-6 text-center text-slate-500 lg:flex">
+            Click a button to edit it, or an empty cell to add one.
+          </aside>
+        )}
         {selected && (
           <TileInspector
             key={selected.id}
