@@ -173,7 +173,12 @@ export function createConfigStore(deps: ConfigDeps) {
       },
       disconnected() {
         if (replacing) replaced({ ok: false, error: 'Disconnected from the PC' });
-        if (beforeQuick) set({ config: beforeQuick });
+        // Turning Bluetooth off over Bluetooth: this disconnect is the PC's answer (06/02).
+        const { config } = get();
+        const bluetoothOff =
+          beforeQuick?.settings.bluetooth === true && config?.settings.bluetooth !== true;
+        if (beforeQuick && !bluetoothOff) set({ config: beforeQuick });
+        else if (beforeQuick && config) deps.cache?.(config);
         beforeQuick = null;
         set({ stale: true, savingRev: null });
       },

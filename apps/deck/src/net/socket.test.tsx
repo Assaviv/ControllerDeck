@@ -323,6 +323,7 @@ describe('bluetooth only', () => {
     expect(states.at(-1)).toBe('closed');
     render(<ConnectionBadge state="closed" />);
     expect(screen.getByRole('status').textContent).toBe('Bluetooth not connected');
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
     port.onOpen = async () => {};
     await pass(5000);
     expect(active()).toBe('bluetooth');
@@ -346,6 +347,7 @@ describe('bluetooth only', () => {
     expect(update).toHaveBeenCalledTimes(1);
     render(<ConnectionBadge state="closed" />);
     expect(screen.getByRole('status').textContent).toBe('Plug in the cable once to update the app');
+    expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
     port.onPcMessage = () => port.pc.send(HELLO_OK);
     await pass(2000);
     expect(connectionStore.getState()).toMatchObject({ outdated: false, active: 'bluetooth' });

@@ -52,12 +52,23 @@ export async function updateApp(): Promise<void> {
   }
 }
 
+/** This phone uses Bluetooth, or was told not to. Until then the screens don't mention it. */
+const choiceMade = (s: ConnectionInfo) => s.granted || s.mode !== 'auto';
+
+/** The connection to show an icon for; null while there is none, or there is only the cable. */
+export const useShownKind = () => useConnection((s) => (choiceMade(s) ? s.active : null));
+
 /** The connection state in words. */
-export function useConnLabel(state: ConnState): string {
-  const mode = useConnection((s) => s.mode);
-  const outdated = useConnection((s) => s.outdated);
-  if (state === 'open') return 'Connected';
+export const useConnLabel = (state: ConnState): string => useConnection((s) => connLabel(state, s));
+
+function connLabel(state: ConnState, s: ConnectionInfo): string {
+  if (state === 'open') {
+    if (!choiceMade(s)) return 'Connected';
+    return s.active === 'bluetooth' ? 'Connected by Bluetooth' : 'Connected by cable';
+  }
   if (state === 'connecting') return 'Connecting…';
-  if (outdated) return 'Plug in the cable once to update the app';
-  return mode === 'bluetooth' ? 'Bluetooth not connected' : 'Plug in the cable';
+  if (s.outdated) return 'Plug in the cable once to update the app';
+  if (s.mode === 'bluetooth') return 'Bluetooth not connected';
+  if (s.mode === 'auto' && s.granted) return 'Plug in the cable, or connect by Bluetooth';
+  return 'Plug in the cable';
 }

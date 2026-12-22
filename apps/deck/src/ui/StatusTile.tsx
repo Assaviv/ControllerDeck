@@ -1,5 +1,6 @@
 import { Settings as Gear } from 'lucide-react';
 import { useConnLabel } from '../net/connection';
+import { ConnectionIcon } from './ConnectionBadge';
 import type { ConnState } from '../net/socket';
 import { shortAppName, useFocus } from '../state/focus';
 
@@ -38,9 +39,12 @@ export function StatusTile(props: {
     >
       <span className="flex items-center gap-2">
         <span role="status" className={`h-3 w-3 rounded-full ${DOT[props.conn]}`} />
+        <ConnectionIcon />
         <Gear className="h-6 w-6 opacity-80" />
       </span>
-      <span className="max-w-full truncate px-2 text-sm font-semibold">{text}</span>
+      <span className="line-clamp-2 max-w-full px-2 text-center text-sm font-semibold break-words">
+        {text}
+      </span>
     </button>
   );
 }

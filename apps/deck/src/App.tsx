@@ -19,6 +19,8 @@ import {
   viewedProfile,
 } from './state/nav';
 import { SettingsSheet } from './ui/SettingsSheet';
+import { BluetoothSetup } from './ui/BluetoothSetup';
+import { openSetup, resumeSetup } from './device/bluetoothSetup';
 import { useAuth } from './net/auth';
 import { PairingScreen } from './ui/PairingScreen';
 import { ChangedElsewhereBanner } from './ui/ChangedElsewhereBanner';
@@ -73,6 +75,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showAddons, setShowAddons] = useState(false);
   const [showManage, setShowManage] = useState(false);
+  const [showSetup, setShowSetup] = useState(resumeSetup);
   const auth = useAuth();
   const config = useConfig((s) => s.config);
   const stale = useConfig((s) => s.stale);
@@ -220,11 +223,33 @@ export function App() {
                 }
               : undefined
           }
+          bluetoothAllowed={config ? config.settings.bluetooth === true : undefined}
+          onBluetoothSetup={() => {
+            // The guide starts on the cable, and ends with Bluetooth taking over without it.
+            update({ connection: 'auto' });
+            openSetup();
+            setShowSetup(true);
+            setShowSettings(false);
+          }}
+        />
+      )}
+      {showSetup && auth.phase !== 'pairing' && (
+        <BluetoothSetup
+          link={socket}
+          ready={auth.phase === 'ready'}
+          onClose={() => setShowSetup(false)}
         />
       )}
       {/* Gone once this device is revoked (it shows the pairing screen then). */}
       {showManage && auth.phase === 'ready' && (
-        <ManageSheet link={socket} onClose={() => setShowManage(false)} />
+        <ManageSheet
+          link={socket}
+          onClose={() => setShowManage(false)}
+          // Set to Bluetooth only, this phone would not even use the cable.
+          onBluetoothOff={() =>
+            settings.connection === 'bluetooth' && update({ connection: 'auto' })
+          }
+        />
       )}
       {showAddons && (
         <AddonsSheet
