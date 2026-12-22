@@ -34,6 +34,8 @@ export const CLAUDE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A running subagent not heard from in this long is "no news", and later dropped. */
 export const SUBAGENT_QUIET_MS = 30 * 60 * 1000;
 export const SUBAGENT_DROP_MS = 2 * 60 * 60 * 1000;
+/** A session that says it works, but was not heard from in this long, no longer counts as active. */
+export const ACTIVE_TTL_MS = 60 * 60 * 1000;
 /** Changes other than a session's state reach the phone at most this often. */
 export const EMIT_INTERVAL_MS = 500;
 /** A session's transcript is read at most this often. */
@@ -276,6 +278,8 @@ export class ClaudeStatus {
   private emittedStates = '';
   private emitTimer?: NodeJS.Timeout;
   private tick?: NodeJS.Timeout;
+  /** Called after each event of a main conversation that ended its turn or made it active (09/02). */
+  onTurn?: (what: 'active' | 'ended') => void;
 
   constructor(
     private readonly now: () => number = Date.now,
@@ -285,6 +289,12 @@ export class ClaudeStatus {
   value(): ClaudeValue {
     const now = this.now();
     return { sessions: this.sessions.map((s) => toProtocol(s, now)) };
+  }
+
+  /** Whether any session is in the middle of something. */
+  isActive(): boolean {
+    const now = this.now();
+    return this.sessions.some((s) => isActive(s.main.state) && now - s.heardAt < ACTIVE_TTL_MS);
   }
 
   /**
@@ -411,6 +421,7 @@ export class ClaudeStatus {
     if (event === 'Notification' && s.main.state !== 'needs-input' && openAsk(s)) return;
     const state = stateForEvent(body, s.main.state);
     if (!state) return;
+    const wasActive = isActive(s.main.state);
     if (body.cwd) s.project = clip(basename(body.cwd), 256);
     s.main =
       state === 'needs-input'
@@ -422,8 +433,11 @@ export class ClaudeStatus {
         typeof body.error === 'string' && /^[a-z_]{1,64}$/.test(body.error)
           ? body.error
           : 'unknown';
-    if (state !== 'working' && state !== 'needs-input') this.endTurn(s);
+    const ended = state !== 'working' && state !== 'needs-input';
+    if (ended) this.endTurn(s);
     this.touch(s, now);
+    if (ended) this.onTurn?.('ended');
+    else if (!wasActive) this.onTurn?.('active');
   }
 
   private endTurn(s: Session): void {
@@ -633,6 +647,9 @@ export class ClaudeStatus {
     };
   }
 }
+
+const isActive = (state: ClaudeState) =>
+  state === 'working' || state === 'needs-input' || state === 'background';
 
 /** Whether a subagent's event waits for the user. Its `PreToolUse` is judged apart. */
 const stateIfAsking = (body: ClaudeHookBody) =>

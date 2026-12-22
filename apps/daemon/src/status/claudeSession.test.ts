@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClaudeValue } from '@controllerdeck/protocol';
 import {
+  ACTIVE_TTL_MS,
   ClaudeStatus,
   SUBAGENT_DROP_MS,
   SUBAGENT_QUIET_MS,
@@ -434,6 +435,30 @@ describe('context and tokens', () => {
     expect(s()).toMatchObject({ state: 'working', activity: { text: 'Reading b' } });
     expect(s().context).toEqual({ window: 1000 });
     expect(s().tokens).toBeUndefined();
+  });
+});
+
+describe('for the plan usage (09/02)', () => {
+  it('says when a turn starts and ends, and whether any session is active', () => {
+    const turns: string[] = [];
+    c.onTurn = (what) => turns.push(what);
+    send('SessionStart');
+    expect(c.isActive()).toBe(false);
+    send('UserPromptSubmit');
+    send('PreToolUse', tool('Bash'));
+    expect(c.isActive()).toBe(true);
+    send('PostToolUse', { ...tool('Bash'), ...agent('a') });
+    send('Stop');
+    expect(c.isActive()).toBe(false);
+    send('UserPromptSubmit', { session_id: 's2' });
+    send('StopFailure', { session_id: 's2' });
+    expect(turns).toEqual(['active', 'ended', 'active', 'ended']);
+  });
+
+  it('a session that went silent while working stops counting', () => {
+    send('UserPromptSubmit');
+    now += ACTIVE_TTL_MS;
+    expect(c.isActive()).toBe(false);
   });
 });
 
