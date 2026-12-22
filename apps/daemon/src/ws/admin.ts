@@ -10,6 +10,7 @@ import type { AuthContext } from '../auth/session.js';
 import { revokeDevice } from '../auth/session.js';
 import type { ConfigStore } from '../config/store.js';
 import { ydotoolSocket } from '../connectors/keys/ydotool.js';
+import { BluetoothSocket } from '../bluetooth/socket.js';
 import { send } from './send.js';
 import type { DeckSocket } from '../ws/socket.js';
 
@@ -43,11 +44,15 @@ export function createAdmin(opts: AdminOptions) {
   const { auth } = opts;
 
   const devices = (deviceId: string | null): DeviceEntry[] =>
-    auth.devices.list().map((d) => ({
-      ...d,
-      connected: (auth.sockets.get(d.deviceId)?.size ?? 0) > 0,
-      current: d.deviceId === deviceId,
-    }));
+    auth.devices.list().map((d) => {
+      const open = [...(auth.sockets.get(d.deviceId) ?? [])];
+      return {
+        ...d,
+        connected: open.length > 0,
+        current: d.deviceId === deviceId,
+        bluetooth: open.some((s) => s instanceof BluetoothSocket) || undefined,
+      };
+    });
 
   return {
     devicesList(socket: DeckSocket, deviceId: string | null): void {

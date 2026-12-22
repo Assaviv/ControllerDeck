@@ -191,6 +191,28 @@ describe('a phone over Bluetooth', () => {
     pc.ws.close();
   });
 
+  it('the devices list says who is on Bluetooth, and adds nothing for the others', async () => {
+    const { c, deviceId } = await authed();
+    const { deviceId: pcId, token } = await app.deck.devices.add('PC browser');
+    const pc = await connect(port);
+    pc.send({ type: 'hello', v: 1, token });
+    const device = async (id: string) => {
+      pc.send({ type: 'devices.list' });
+      for (;;) {
+        const m = await pc.next();
+        if (m.type === 'devices')
+          return (m.devices as { deviceId: string }[]).find((d) => d.deviceId === id)!;
+      }
+    };
+    expect(await device(deviceId)).toMatchObject({ connected: true, bluetooth: true });
+    expect(await device(pcId)).toMatchObject({ connected: true });
+    expect(await device(pcId)).not.toHaveProperty('bluetooth');
+    c.close();
+    await c.closed;
+    await expect.poll(async () => 'bluetooth' in (await device(deviceId))).toBe(false);
+    pc.ws.close();
+  });
+
   it('wrong pairing codes count across reconnects', async () => {
     const wrong = () => String((Number(codes.at(-1)) + 1) % 1_000_000).padStart(6, '0');
     const guess = async (times: number) => {
