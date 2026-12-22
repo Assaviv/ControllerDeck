@@ -18,7 +18,7 @@ The phone tells the user when a plan limit gets close, a subagent finishes, or C
 3. **Subagents:** several that finish within 2 s give one tick. None if the whole turn ends at the same moment; "done" is enough.
 4. **On every page.** Today a Claude alert only comes while the Claude tile is on the page shown. Move the alerts out of the tile into the app, which subscribes to `claude` by itself, and to `claude.usage` when limit alerts are on. An alert must not come twice when a tile shows the same value.
 5. **"Done" with work in the background** no longer alerts. It comes when the session is really done ([01](01-session-details.md) step 4).
-6. **Settings → Claude alerts,** per phone: one switch each for done, needs input, plan limit, subagent finished, error. All on, except "subagent finished", which can be frequent. Sound and voice volume apply as they do now.
+6. **Settings → Claude alerts,** per phone: one switch each for done, needs input, plan limit, subagent finished, error. All on by default; "subagent finished" can be frequent, so it is the softest one. Sound and voice volume apply as they do now.
 7. **Context almost full** was offered and not chosen. The tile's colour shows it.
 8. **What is spoken:** the event and the project's name, never a description, command or error text.
 
