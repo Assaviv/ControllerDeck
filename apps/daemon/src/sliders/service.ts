@@ -1,4 +1,3 @@
-import type { WebSocket } from 'ws';
 import {
   SliderProps,
   enabledTileTypes,
@@ -13,6 +12,7 @@ import { run as defaultRun, type Runner } from '../exec.js';
 import { send } from '../ws/send.js';
 import { ScrollDriver, wheelArgs, type Axis } from './scroll.js';
 import { absoluteSetters, type AbsoluteTarget } from './targets.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 // `slider.set` (05/04). The target comes from the saved tile, never from the phone. Each
 // tile has one lane: a value that arrives while a set is still running replaces the waiting
@@ -41,7 +41,7 @@ export interface SliderServiceOptions {
 interface Job {
   value: number;
   target: AbsoluteTarget;
-  socket: WebSocket;
+  socket: DeckSocket;
 }
 
 interface Lane {
@@ -50,7 +50,7 @@ interface Lane {
 
 interface Scroll {
   driver: ScrollDriver;
-  socket: WebSocket;
+  socket: DeckSocket;
 }
 
 type Resolved = { ok: true; props: SliderProps } | { ok: false; error: string };
@@ -69,7 +69,7 @@ export function createSliderService(opts: SliderServiceOptions) {
   const scrolls = new Map<string, Scroll>();
   const lastError = new Map<string, number>();
 
-  const report = (socket: WebSocket, tileId: string, error: string) => {
+  const report = (socket: DeckSocket, tileId: string, error: string) => {
     const t = now();
     if (t - (lastError.get(tileId) ?? -Infinity) < ERROR_INTERVAL_MS) return;
     lastError.set(tileId, t);
@@ -110,7 +110,7 @@ export function createSliderService(opts: SliderServiceOptions) {
     if (key) opts.refresh?.(key);
   };
 
-  const set = (msg: SliderSet, socket: WebSocket): void => {
+  const set = (msg: SliderSet, socket: DeckSocket): void => {
     const { tileId, value } = msg;
     const r = resolve(tileId);
     if (!r.ok) {
@@ -155,7 +155,7 @@ export function createSliderService(opts: SliderServiceOptions) {
   };
 
   /** A socket closed: its scroll sliders stop at once (nobody is holding them any more). */
-  const drop = (socket: WebSocket): void => {
+  const drop = (socket: DeckSocket): void => {
     for (const [tileId, s] of [...scrolls]) if (s.socket === socket) stopScroll(tileId);
   };
 

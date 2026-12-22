@@ -1,5 +1,4 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { WebSocket } from 'ws';
 import {
   GIT_PREFIX,
   stateValueSchema,
@@ -8,6 +7,7 @@ import {
   type StateUnsubscribe,
 } from '@controllerdeck/protocol';
 import { send } from '../ws/send.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 /**
  * A source of live values for some keys. `start` is called once when the first socket
@@ -38,7 +38,7 @@ export const MAX_KEYS_PER_SOCKET = 32;
 
 interface Active {
   provider: StatusProvider;
-  sockets: Set<WebSocket>;
+  sockets: Set<DeckSocket>;
   /** Undefined until the provider's first valid emit. */
   value?: { v: unknown };
 }
@@ -48,11 +48,11 @@ const gitDir = (key: StateKey) =>
 
 export class StatusHub {
   private readonly active = new Map<StateKey, Active>();
-  private readonly bySocket = new Map<WebSocket, Set<StateKey>>();
+  private readonly bySocket = new Map<DeckSocket, Set<StateKey>>();
 
   constructor(private readonly opts: StatusHubOptions) {}
 
-  subscribe(msg: StateSubscribe, socket: WebSocket): void {
+  subscribe(msg: StateSubscribe, socket: DeckSocket): void {
     let mine = this.bySocket.get(socket);
     for (const key of msg.keys) {
       if (mine?.has(key)) continue;
@@ -94,12 +94,12 @@ export class StatusHub {
     }
   }
 
-  unsubscribe(msg: StateUnsubscribe, socket: WebSocket): void {
+  unsubscribe(msg: StateUnsubscribe, socket: DeckSocket): void {
     for (const key of msg.keys) this.leave(socket, key);
   }
 
   /** The socket closed: drop everything it held. */
-  drop(socket: WebSocket): void {
+  drop(socket: DeckSocket): void {
     for (const key of [...(this.bySocket.get(socket) ?? [])]) this.leave(socket, key);
     this.bySocket.delete(socket);
   }
@@ -157,7 +157,7 @@ export class StatusHub {
     }
   }
 
-  private leave(socket: WebSocket, key: StateKey): void {
+  private leave(socket: DeckSocket, key: StateKey): void {
     const mine = this.bySocket.get(socket);
     if (!mine?.delete(key)) return;
     if (mine.size === 0) this.bySocket.delete(socket);
