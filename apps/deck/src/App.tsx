@@ -61,6 +61,12 @@ const autoSwitch = createAutoSwitch({
   busy: () => isDeckPressed() || isTileDragging(),
 });
 
+// Moving from Bluetooth back to the cable waits for all of these.
+socket.busy = () => {
+  const { draft, savingRev } = configStore.getState();
+  return draft !== null || savingRev !== null || isDeckPressed() || isTileDragging();
+};
+
 export function App() {
   const [conn, setConn] = useState<ConnState>(socket.state);
   const [settings, update] = useSettings();
@@ -108,6 +114,8 @@ export function App() {
     setShowSettings(false);
   };
 
+  // Before the effect that starts the socket: set to the cable, it must not look for Bluetooth.
+  useEffect(() => socket.setMode(settings.connection), [settings.connection]);
   useEffect(() => {
     const off = socket.onState(setConn);
     socket.start();

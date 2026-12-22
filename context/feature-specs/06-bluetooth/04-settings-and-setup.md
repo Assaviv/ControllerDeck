@@ -11,6 +11,8 @@ Anyone can set up Bluetooth once by following the screen, always see which conne
 2. **Setup guide**, started while connected by cable. Each step checks itself where it can:
    1. Turn on "Allow Bluetooth connections" (`settings.bluetooth` from [02](02-daemon-link.md)). The daemon reports whether the adapter is ready.
    2. Pair the phone and the PC in the system Bluetooth settings. The guide says where, on both. Pairing must come after step 1, or the phone doesn't know about the service. If the two were already paired, remove the PC on the phone and pair again.
+      - Start the pairing on the phone only. In the 06/02–03 trial, a second request from the PC made the phone drop the pairing at once, while the PC still showed it as paired. Chrome's list was then empty.
+      - Turn off **Audio** and **Calls** for the PC in the phone's Bluetooth settings (gear next to its name). Otherwise the PC acts as a Bluetooth speaker, and all of the phone's sound comes out of it.
    3. **Restart Chrome:** Settings → Apps → Chrome → Force stop, then open the deck again. Until then Chrome's list says "No compatible devices found". The guide continues here after the restart.
    4. **Choose PC** opens Chrome's device list.
    5. Test: connect over Bluetooth and get an answer. Then "You can unplug the cable".

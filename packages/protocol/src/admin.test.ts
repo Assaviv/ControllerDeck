@@ -55,6 +55,13 @@ describe('management messages (03/07)', () => {
       ydotoold: true,
       shellExtension: true,
     },
+    {
+      type: 'health',
+      adb: null,
+      ydotoold: true,
+      shellExtension: true,
+      bluetooth: 'waiting',
+    },
   ])('server accepts %o', (msg) => {
     expect(ServerMessage.safeParse(msg).success).toBe(true);
   });

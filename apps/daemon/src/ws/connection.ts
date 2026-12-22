@@ -1,5 +1,4 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { WebSocket } from 'ws';
 import {
   ClientMessage,
   isInputMessage,
@@ -15,13 +14,14 @@ import type { ConfigSync } from './config-sync.js';
 import type { Admin } from './admin.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 export { CLOSE_POLICY, CLOSE_UNAUTHORIZED, send } from './send.js';
 
 /** Parses one frame. Returns null (after sending `error` and closing 1008) when invalid. */
 export function parseFrame(
-  socket: WebSocket,
-  raw: Buffer | ArrayBuffer | Buffer[],
+  socket: DeckSocket,
+  raw: { toString(): string },
   isBinary: boolean,
   log: FastifyBaseLogger,
 ): ClientMessage | null {
@@ -44,37 +44,37 @@ export function parseFrame(
 
 export interface ConnectionContext extends AuthContext {
   /** Handles an `invoke` from an authenticated socket. */
-  invoke: (msg: Invoke, socket: WebSocket, session: Session) => Promise<void>;
+  invoke: (msg: Invoke, socket: DeckSocket, session: Session) => Promise<void>;
   /** `config.get` / `config.put` from an authenticated socket. */
   config: Pick<ConfigSync, 'get' | 'put'>;
   /** Handles `catalog.options` from an authenticated socket. */
-  catalogOptions: (msg: CatalogOptions, socket: WebSocket) => Promise<void>;
+  catalogOptions: (msg: CatalogOptions, socket: DeckSocket) => Promise<void>;
   /** Called right after a socket authenticates (`hello.ok`): sends the catalog. */
-  onAuthenticated: (socket: WebSocket) => void;
+  onAuthenticated: (socket: DeckSocket) => void;
   /** `prompt.response` from an authenticated socket (02/04). */
-  promptResponse?: (msg: PromptResponse, socket: WebSocket) => void;
+  promptResponse?: (msg: PromptResponse, socket: DeckSocket) => void;
   /** Live status keys (05/02): subscribe/unsubscribe from authenticated sockets, drop on close. */
   state?: {
-    subscribe(msg: StateSubscribe, socket: WebSocket): void;
-    unsubscribe(msg: StateUnsubscribe, socket: WebSocket): void;
-    drop(socket: WebSocket): void;
+    subscribe(msg: StateSubscribe, socket: DeckSocket): void;
+    unsubscribe(msg: StateUnsubscribe, socket: DeckSocket): void;
+    drop(socket: DeckSocket): void;
   };
   /** Devices, history and health for the management screens (03/07). */
   admin?: Admin;
   /** `slider.set` from authenticated sockets (05/04); `drop` stops a socket's scrolling. */
   sliders?: {
-    set(msg: SliderSet, socket: WebSocket): void;
-    drop(socket: WebSocket): void;
+    set(msg: SliderSet, socket: DeckSocket): void;
+    drop(socket: DeckSocket): void;
   };
   /** Trackpad and keyboard input (05/05): `input.*` from authenticated sockets. */
   input?: {
-    handle(msg: InputMessage, socket: WebSocket): void;
+    handle(msg: InputMessage, socket: DeckSocket): void;
     /** The socket closed: release any button it holds (drag lock). */
-    drop(socket: WebSocket): void;
+    drop(socket: DeckSocket): void;
   };
 }
 
-export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
+export function handleConnection(socket: DeckSocket, ctx: ConnectionContext): void {
   const session = new Session(socket, ctx);
   // Frames are handled one at a time, in order, so auth state never races.
   let queue: Promise<void> = Promise.resolve();

@@ -28,6 +28,9 @@ import { createSliderService, type SliderServiceOptions } from './sliders/servic
 import { InputService } from './input/service.js';
 import { YdotooldSink, type InputSink } from './input/ydotoold.js';
 import { typeText } from './connectors/keys/ydotool.js';
+import { BluetoothService } from './bluetooth/service.js';
+import { BluetoothSocket } from './bluetooth/socket.js';
+import type { Piper } from './exec.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -74,6 +77,8 @@ export interface ServerOptions {
   sliders?: Pick<SliderServiceOptions, 'run' | 'wheel' | 'scroll'>;
   /** Where trackpad events go (05/05). Defaults to ydotoold's socket; tests pass a fake. */
   inputSink?: InputSink;
+  /** Starts the Bluetooth helper (06/02); tests pass a fake, so BlueZ is never touched. */
+  bluetoothPipe?: Piper;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -155,7 +160,10 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', async () => input.close());
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
-    pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
+    pairing: new PairingManager({
+      notify: opts.notify ?? notifyPairingCode,
+      limited: (owner) => owner instanceof BluetoothSocket,
+    }),
     sockets,
     log: app.log,
     invoke: invoker.invoke,
@@ -171,12 +179,29 @@ export async function buildServer(opts: ServerOptions) {
     sliders,
     input,
   };
+  const bluetooth = new BluetoothService({
+    connect: (socket) => handleConnection(socket, ctx),
+    isPairing: (socket) => ctx.pairing.isPending(socket),
+    log: app.log.child({ module: 'bluetooth' }),
+    pipe: opts.bluetoothPipe,
+  });
+  const applyBluetooth = () => bluetooth.setEnabled(config.get().settings.bluetooth === true);
+  // Only once the port is ours: a second daemon that fails to start never registers anything.
+  app.addHook('onListen', async () => {
+    applyBluetooth();
+    config.on('change', applyBluetooth);
+  });
+  app.addHook('onClose', async () => {
+    config.off('change', applyBluetooth);
+    await bluetooth.close();
+  });
   ctx.admin = createAdmin({
     auth: ctx,
     config,
     shellAvailable: () => context.available,
     adbDevices: opts.adbDevices,
     ydotoold: opts.ydotoold,
+    bluetooth: () => bluetooth.state,
   });
 
   // `context` is also broadcast to authenticated sockets on change.

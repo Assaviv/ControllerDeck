@@ -440,6 +440,37 @@ Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Ch
 - [ ] Edit mode → nothing is said.
 - [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).
 
+### 06/02 Bluetooth link on the PC
+Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone **over the cable** (an older deck refuses the new setting). There is no switch in the app yet (06/04): add `"bluetooth": true` to `"settings"` in `~/.config/controllerdeck/config.json` and save. The items that need the phone also need 06/03.
+- [ ] The daemon log says `waiting for a phone`, and `bluetoothctl show | grep -i dc660719` finds our UUID.
+- [ ] Set it to `false` → the UUID is gone at once, a phone on Bluetooth disconnects, and the cable still works. Back to `true` → the UUID returns.
+- [ ] Turn Bluetooth off in GNOME → one log line with `adapter-off`, no more after that. Turn it on again → `waiting for a phone`, and the phone can connect.
+- [ ] `systemctl restart bluetooth` (asks for your password) → registered again by itself.
+- [ ] Phone connected by Bluetooth: buttons, status tiles, sliders, trackpad, prompts and saving a layout all work.
+- [ ] Remove the phone under Devices on the PC → its Bluetooth link closes and it shows the pairing screen.
+- [ ] Hold a drag lock on the trackpad and turn Bluetooth off on the phone → the mouse button is released within about 15 s.
+- [ ] `pkill -f controllerdeck/bluetooth` (kills the helper) → back within a few seconds, and the phone reconnects.
+- [ ] Walk out of range and back → the phone reconnects, and isn't blocked by its old link.
+- [ ] A phone or laptop that isn't paired with the PC cannot connect.
+- [ ] `ss -ltnp 'sport = :7420'` still shows only `127.0.0.1`.
+- [ ] Stop the daemon → no `python3` helper is left running, and the UUID is gone.
+
+### 06/03 Bluetooth on the phone
+Needs the PC side (06/02) running and turned on, the phone paired with the PC in the system settings, and Chrome force-stopped once after pairing. There is no screen for choosing the PC or the setting before 06/04. Until then, use Chrome's remote debugging: a PC that was already chosen stays chosen, and the setting is `connection` (`auto`, `usb`, `bluetooth`) in the `controllerdeck.settings` entry of local storage (reload afterwards).
+- [ ] No PC chosen: the cable works as before; pulled out → "Plug in the cable", plugged in → back within 5 s.
+- [x] PC chosen, `auto`: pull the cable → connected again within a few seconds, no error shown. Plug it in → back on the cable within about 5 s once you let go of the screen.
+- [x] Force-stop the app and open it with the cable out → it connects by itself, without a tap.
+- [ ] Press a button exactly while pulling the cable (try several times) → the action never runs twice; at most the error flash.
+- [ ] Buttons, status tiles, sliders, trackpad, keyboard, a prompt and the builder (edit and save) all work over Bluetooth.
+- [ ] Trackpad over Bluetooth: draw circles for 10 s and stop → the pointer stops with the finger, without catching up. A click lands where the pointer is. Try a fast flick: is the distance acceptable?
+- [ ] Volume slider over Bluetooth: drag fast up and down → the PC ends at the value shown.
+- [ ] Claude tile on "Done": pull the cable, wait, plug it in → no sound, vibration or speech.
+- [ ] Edit the layout without saving, pull the cable → the edit is still there, and saves over Bluetooth. Plug the cable in while editing → it stays on Bluetooth until you save or discard.
+- [ ] Switch to another app for 1 minute and for 10 minutes, come back → connected within a few seconds.
+- [ ] Walk out of range, or turn the phone's Bluetooth off → disconnected within about 15 s. Come back → it reconnects by itself.
+- [ ] Revoke the phone on the PC while it is on Bluetooth → the pairing screen.
+- [ ] `usb`: cable out → no Bluetooth connection. `bluetooth`: stays on Bluetooth with the cable in; with the PC away it says "Bluetooth not connected".
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |

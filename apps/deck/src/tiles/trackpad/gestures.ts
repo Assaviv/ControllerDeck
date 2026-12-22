@@ -9,7 +9,8 @@ import type { InputMessage, TrackpadProps } from '@controllerdeck/protocol';
 //                                                          until the next tap
 //
 // Motion is added up and sent at most once per animation frame (the daemon applies the
-// latest sum; no queue). A button message first flushes pending motion, so a click lands
+// latest sum; no queue), and less often on a slow connection, so it never lags behind the
+// finger. A button message first flushes pending motion, so a click lands
 // where the pointer is.
 
 /** Longest touch that still counts as a tap (ms). */
@@ -36,6 +37,8 @@ export function gain(speed: number, p: Pick<TrackpadProps, 'sensitivity' | 'acce
 
 export interface GestureDeps {
   send: (msg: InputMessage) => void;
+  /** Earlier messages are still on their way: keep adding up motion instead of sending it. */
+  congested?: () => boolean;
   /** A light haptic tick (clicks, drag lock). */
   tick: () => void;
   /** Drag lock started (true) or ended (false). */
@@ -174,7 +177,8 @@ export class TrackpadGestures {
     if (this.frame !== null) return;
     this.frame = this.raf(() => {
       this.frame = null;
-      this.flush();
+      if (this.deps.congested?.()) this.schedule();
+      else this.flush();
     });
   }
 
@@ -199,5 +203,5 @@ export class TrackpadGestures {
   }
 }
 
-/** Two decimals is plenty and keeps frames short. */
-const round = (v: number) => Math.round(v * 100) / 100;
+/** Two decimals is plenty and keeps frames short. The PC refuses more than ±10,000. */
+const round = (v: number) => Math.max(-10_000, Math.min(10_000, Math.round(v * 100) / 100));

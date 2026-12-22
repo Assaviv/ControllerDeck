@@ -14,8 +14,12 @@ import { fakeSocket, tick } from '../../state/status.fixture';
 const sent: ClientMessage[] = [];
 const listeners = new Set<(m: ServerMessage) => void>();
 const deliver = (m: ServerMessage) => listeners.forEach((fn) => fn(m));
+let congested = false;
 vi.mock('../../net/socket', () => ({
   socket: {
+    get congested() {
+      return congested;
+    },
     invokeTile: vi.fn(),
     send: (m: ClientMessage) => (sent.push(m), true),
     onMessage: (fn: (m: ServerMessage) => void) => {
@@ -176,6 +180,28 @@ describe('slider tile: dragging', () => {
       { type: 'slider.set', tileId: 'v', value: 0.6 },
       { type: 'slider.set', tileId: 'v', value: 0.65 },
     ]);
+  });
+
+  it('slow connection: waits, then sends only the latest value; release always sends', async () => {
+    await show([sl('v')], { volume: { percent: 30, muted: false } });
+    const t = track();
+    congested = true;
+    down(t, 20, 100);
+    move(t, 20, 80);
+    runFrame();
+    move(t, 20, 60);
+    runFrame();
+    expect(sets()).toEqual([]);
+    expect(t.getAttribute('aria-valuenow')).toBe('50'); // the thumb still follows the finger
+    congested = false;
+    runFrame();
+    expect(sets().map((m) => (m as { value: number }).value)).toEqual([0.5]);
+    congested = true;
+    move(t, 20, 40);
+    runFrame();
+    up(t, 20, 40);
+    congested = false;
+    expect(sets().map((m) => (m as { value: number }).value)).toEqual([0.5, 0.6]);
   });
 
   it("ignores the PC's values while dragging, and shows them again after release", async () => {

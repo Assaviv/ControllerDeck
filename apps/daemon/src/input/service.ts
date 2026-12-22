@@ -1,9 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { WebSocket } from 'ws';
 import type { InputMessage, MouseButton } from '@controllerdeck/protocol';
 import { send } from '../ws/send.js';
 import { buttonEvents, moveEvents, wheelEvents } from './events.js';
 import type { InputSink } from './ydotoold.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 /** Largest move per message and per flush (px), as the spec says. */
 export const MAX_POINTER = 200;
@@ -48,17 +48,17 @@ export class InputService {
   private lastMotion = -Infinity;
   /** A click's release, waiting out `clickGapMs`. */
   private clickUp: { button: MouseButton; timer: NodeJS.Timeout } | null = null;
-  private held = new Map<WebSocket, Set<MouseButton>>();
+  private held = new Map<DeckSocket, Set<MouseButton>>();
   private typing: Promise<void> = Promise.resolve();
-  private lastError = new WeakMap<WebSocket, number>();
-  private lastSocket: WebSocket | null = null;
+  private lastError = new WeakMap<DeckSocket, number>();
+  private lastSocket: DeckSocket | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: InputServiceOptions) {
     this.now = opts.now ?? Date.now;
   }
 
-  handle(msg: InputMessage, socket: WebSocket): void {
+  handle(msg: InputMessage, socket: DeckSocket): void {
     this.lastSocket = socket;
     switch (msg.type) {
       case 'input.pointer':
@@ -90,7 +90,7 @@ export class InputService {
   }
 
   /** The socket closed: let go of any button it was holding. */
-  drop(socket: WebSocket): void {
+  drop(socket: DeckSocket): void {
     const held = this.held.get(socket);
     this.held.delete(socket);
     if (this.lastSocket === socket) this.lastSocket = null;
@@ -152,7 +152,7 @@ export class InputService {
     this.opts.sink.write(events);
   }
 
-  private button(socket: WebSocket, button: MouseButton, state: 'down' | 'up' | 'click'): void {
+  private button(socket: DeckSocket, button: MouseButton, state: 'down' | 'up' | 'click'): void {
     this.finishClick();
     let held = this.held.get(socket);
     if (state === 'down') {

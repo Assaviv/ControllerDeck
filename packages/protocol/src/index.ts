@@ -8,3 +8,4 @@ export * from './status.js';
 export * from './slider.js';
 export * from './admin.js';
 export * from './input.js';
+export * from './serial-link.js';

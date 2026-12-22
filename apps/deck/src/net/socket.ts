@@ -1,5 +1,10 @@
 import { ServerMessage, type ClientMessage, type Result } from '@controllerdeck/protocol';
+import type { ConnectionMode } from '../device/settings';
+import { cableAnswers, connectionStore, kindsFor, updateApp } from './connection';
+import { bluetoothGranted, bluetoothSupported, choosePc, serialTransport } from './serialTransport';
 import { DEFAULT_INVOKE_TIMEOUT_MS } from './timeouts';
+import type { Link, Transport, TransportKind } from './transport';
+import { wsTransport } from './wsTransport';
 
 export type ConnState = 'connecting' | 'open' | 'closed';
 
@@ -8,11 +13,28 @@ type Pending = { resolve: (r: Result) => void; reject: (e: Error) => void; timer
 const MAX_BACKOFF_MS = 5000;
 /** The daemon waits 60s for a prompt answer; give the waiting invoke a little longer. */
 const PROMPT_WAIT_MS = 65_000;
+/** A cable that neither answers nor fails within this gives way to Bluetooth, if there is one. */
+const ANSWER_MS = 3000;
+/** On Bluetooth in `auto`: how often to look for the cable. */
+const CABLE_CHECK_MS = 5000;
 
-/** One WebSocket to the daemon, reconnecting forever with capped exponential backoff. */
+/**
+ * The one connection to the daemon, by cable or Bluetooth (`connection.ts` says which),
+ * reconnecting forever with capped exponential backoff.
+ */
 export class DeckSocket {
   state: ConnState = 'connecting';
-  private ws: WebSocket | null = null;
+  /** Set by the app: something is going on that a change of connection would disturb. */
+  busy: () => boolean = () => false;
+  private readonly transports: Record<TransportKind, Transport>;
+  private link: Link | null = null;
+  private kind: TransportKind = 'usb';
+  /** `hello.ok` seen on this link. */
+  private ready = false;
+  /** The previous link is still being closed. */
+  private closing = false;
+  private started = false;
+  private answerTimer: number | undefined;
   private attempt = 0;
   private retryTimer: number | undefined;
   private pending = new Map<string, Pending>();
@@ -20,12 +42,42 @@ export class DeckSocket {
   private messageListeners = new Set<(m: ServerMessage) => void>();
   private openListeners = new Set<() => void>();
 
-  constructor(private readonly url: string) {}
+  constructor(url: string) {
+    this.transports = { usb: wsTransport(url), bluetooth: serialTransport() };
+  }
 
   start(): void {
+    if (!this.started) window.setInterval(() => void this.checkCable(), CABLE_CHECK_MS);
+    this.started = true;
     document.addEventListener('visibilitychange', this.onVisible);
     window.addEventListener('online', this.retryNow);
     this.connect();
+    void this.checkGranted();
+  }
+
+  /** The phone's connection setting. Call before `start()`, and when it changes. */
+  setMode(mode: ConnectionMode): void {
+    if (mode === connectionStore.getState().mode) return;
+    connectionStore.setState({ mode });
+    if (!this.started) return;
+    void this.checkGranted();
+    if (!this.link || !kindsFor(connectionStore.getState()).includes(this.kind)) this.switchLink();
+  }
+
+  /** Chrome's Bluetooth list, to choose the PC. Call from a tap. False when none was chosen. */
+  async choose(): Promise<boolean> {
+    if (!(await choosePc())) return false;
+    connectionStore.setState({ granted: true });
+    this.retryNow();
+    return true;
+  }
+
+  /**
+   * The connection is slower than what is being sent. Streams where only the latest matters
+   * (trackpad, sliders) hold back and merge until it is false. Never true over the cable.
+   */
+  get congested(): boolean {
+    return this.link?.congested ?? false;
   }
 
   onState(fn: (s: ConnState) => void): () => void {
@@ -45,9 +97,7 @@ export class DeckSocket {
   }
 
   send(msg: ClientMessage): boolean {
-    if (this.ws?.readyState !== WebSocket.OPEN) return false;
-    this.ws.send(JSON.stringify(msg));
-    return true;
+    return this.link?.send(JSON.stringify(msg)) ?? false;
   }
 
   /**
@@ -85,29 +135,109 @@ export class DeckSocket {
 
   private connect(): void {
     window.clearTimeout(this.retryTimer);
-    if (this.ws) return;
+    if (this.link || this.closing) return;
     this.setState('connecting');
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(this.url || `${proto}://${location.host}/ws`);
-    this.ws = ws;
-    ws.onopen = () => {
-      this.attempt = 0;
-      this.setState('open');
-      this.openListeners.forEach((fn) => fn());
-    };
-    ws.onmessage = (ev) => this.handleMessage(ev.data);
-    ws.onclose = () => {
-      if (this.ws !== ws) return;
-      this.ws = null;
-      for (const [id, p] of this.pending) {
-        window.clearTimeout(p.timer);
-        p.reject(new Error('disconnected'));
-        this.pending.delete(id);
-      }
-      this.setState('closed');
-      const delay = Math.min(MAX_BACKOFF_MS, 250 * 2 ** this.attempt++);
-      this.retryTimer = window.setTimeout(() => this.connect(), delay);
-    };
+    this.open(kindsFor(connectionStore.getState())[0]!);
+  }
+
+  /** What to try when `kind` can't be reached; undefined when it was the last. */
+  private after(kind: TransportKind): TransportKind | undefined {
+    const kinds = kindsFor(connectionStore.getState());
+    return kinds[kinds.indexOf(kind) + 1];
+  }
+
+  private open(kind: TransportKind): void {
+    let opened = false;
+    const link = this.transports[kind].open({
+      onOpen: () => {
+        if (this.link !== link) return;
+        opened = true;
+        window.clearTimeout(this.answerTimer);
+        this.attempt = 0;
+        connectionStore.setState({ active: kind });
+        this.setState('open');
+        this.openListeners.forEach((fn) => fn());
+      },
+      onMessage: (data) => {
+        if (this.link === link) this.handleMessage(data);
+      },
+      onClose: () => {
+        if (this.link !== link) return;
+        const next = opened ? undefined : this.after(kind);
+        const wasReady = this.ready;
+        this.forgetLink();
+        if (next) return this.open(next);
+        this.setState('closed');
+        void this.checkGranted();
+        // The cable was pulled out: go to Bluetooth now. Only after a working connection, so a
+        // PC that refuses us right after connecting is not asked again and again without pause.
+        if (wasReady && this.after(kind)) return this.connect();
+        const delay = Math.min(MAX_BACKOFF_MS, 250 * 2 ** this.attempt++);
+        this.retryTimer = window.setTimeout(() => this.connect(), delay);
+      },
+    });
+    this.link = link;
+    this.kind = kind;
+    this.answerTimer = window.setTimeout(() => {
+      const next = this.after(kind);
+      if (!next) return;
+      this.forgetLink();
+      void link.close();
+      this.open(next);
+    }, ANSWER_MS);
+  }
+
+  /** The link is gone or no longer wanted. Whatever waits for an answer fails; nothing is resent. */
+  private forgetLink(): void {
+    window.clearTimeout(this.answerTimer);
+    this.link = null;
+    this.ready = false;
+    connectionStore.setState({ active: null });
+    for (const [id, p] of this.pending) {
+      window.clearTimeout(p.timer);
+      p.reject(new Error('disconnected'));
+      this.pending.delete(id);
+    }
+  }
+
+  /** Leaves the current link for another. The old one is closed before the new one opens. */
+  private switchLink(): void {
+    const old = this.link;
+    if (!old) return this.retryNow();
+    this.forgetLink();
+    this.attempt = 0;
+    this.closing = true;
+    this.setState('connecting');
+    void old.close().then(() => {
+      this.closing = false;
+      this.connect();
+    });
+  }
+
+  /** On Bluetooth in `auto`: back to the cable once it answers and nobody would notice. */
+  private checkCable = async () => {
+    const link = this.link;
+    const canSwitch = () =>
+      this.link === link &&
+      link !== null &&
+      this.kind === 'bluetooth' &&
+      connectionStore.getState().mode === 'auto' &&
+      document.visibilityState === 'visible' &&
+      this.pending.size === 0 &&
+      // Connected but not signed in: a pairing code may be on its way.
+      (this.state !== 'open' || this.ready) &&
+      !this.busy();
+    if (canSwitch() && (await cableAnswers()) && canSwitch()) this.switchLink();
+  };
+
+  /** Asks Chrome whether a PC was chosen; if that is news, tries it at once. */
+  private async checkGranted(): Promise<void> {
+    if (connectionStore.getState().mode === 'usb' || !bluetoothSupported()) return;
+    const granted = await bluetoothGranted();
+    const before = connectionStore.getState();
+    if (granted === before.granted || before.mode === 'usb') return;
+    connectionStore.setState({ granted });
+    if (granted && this.state === 'closed') this.retryNow();
   }
 
   private handleMessage(data: unknown): void {
@@ -120,6 +250,11 @@ export class DeckSocket {
     const parsed = ServerMessage.safeParse(json);
     if (!parsed.success) return;
     const msg = parsed.data;
+    if (msg.type === 'hello.ok') {
+      this.ready = true;
+      connectionStore.setState({ outdated: false });
+    }
+    if (msg.type === 'error' && msg.code === 'version_mismatch') this.tooOld();
     if (msg.type === 'prompt.request') this.extendPending(PROMPT_WAIT_MS);
     if (msg.type === 'result') {
       const p = this.pending.get(msg.reqId);
@@ -130,6 +265,17 @@ export class DeckSocket {
       }
     }
     this.messageListeners.forEach((fn) => fn(msg));
+  }
+
+  /**
+   * The app comes from the phone's cache, so over Bluetooth it can be older than the daemon.
+   * Only the cable brings a new one: keep looking for that, slowly.
+   */
+  private tooOld(): void {
+    if (this.kind === 'bluetooth') connectionStore.setState({ outdated: true });
+    if (!connectionStore.getState().outdated) return;
+    this.attempt = Infinity; // the longest delay
+    void updateApp();
   }
 
   /** A prompt is open: the invoke behind it may take up to `ms` now. */
@@ -148,8 +294,9 @@ export class DeckSocket {
     this.stateListeners.forEach((fn) => fn(s));
   }
 
-  private retryNow = () => {
-    if (!this.ws) {
+  /** Connects now instead of after the reconnect delay; nothing while there is a link. */
+  retryNow = () => {
+    if (!this.link) {
       this.attempt = 0;
       this.connect();
     }

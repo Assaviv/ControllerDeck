@@ -1,4 +1,3 @@
-import type { WebSocket } from 'ws';
 import {
   tileTypeInfos,
   type CatalogOptions,
@@ -8,11 +7,12 @@ import {
 import { CANCELLED, ConnectorError, type ConnectorContext } from './connectors/define.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
 import { send } from './ws/send.js';
+import type { DeckSocket } from './ws/socket.js';
 
 export interface InvokerOptions {
   registry: ConnectorRegistry;
   /** Builds the `ctx` for one request; gets the socket so 02/04 can prompt on that phone. */
-  makeCtx: (socket: WebSocket) => ConnectorContext;
+  makeCtx: (socket: DeckSocket) => ConnectorContext;
   /** Looks up a saved tile's action (`ConfigStore.resolveTileAction`). Absent → tiles refused. */
   resolveTile?: (tileId: string) => TileAction | undefined;
   /** Token bucket per socket: `capacity` burst, refilled at `perSecond`. */
@@ -28,8 +28,8 @@ interface Bucket {
 
 /** Per-socket token bucket. Returns false when the socket is over its budget. */
 export function createRateLimiter(capacity = 20, perSecond = 20, now: () => number = Date.now) {
-  const buckets = new WeakMap<WebSocket, Bucket>();
-  return (socket: WebSocket): boolean => {
+  const buckets = new WeakMap<DeckSocket, Bucket>();
+  return (socket: DeckSocket): boolean => {
     const t = now();
     const b = buckets.get(socket) ?? { tokens: capacity, at: t };
     b.tokens = Math.min(capacity, b.tokens + ((t - b.at) / 1000) * perSecond);
@@ -53,7 +53,7 @@ export function createInvoker(opts: InvokerOptions) {
   // `singleFlight` connectors (flow.sequence) that are running, by tile.
   const running = new Set<string>();
 
-  const invoke = async (msg: Invoke, socket: WebSocket): Promise<void> => {
+  const invoke = async (msg: Invoke, socket: DeckSocket): Promise<void> => {
     const reply = (ok: boolean, error?: string, output?: string) =>
       send(socket, { type: 'result', reqId: msg.reqId, ok, error, output });
 
@@ -98,7 +98,7 @@ export function createInvoker(opts: InvokerOptions) {
     }
   };
 
-  const options = async (msg: CatalogOptions, socket: WebSocket): Promise<void> => {
+  const options = async (msg: CatalogOptions, socket: DeckSocket): Promise<void> => {
     const reply = (items: { value: string; label: string; icon?: string }[], error?: string) =>
       send(socket, { type: 'catalog.options.result', reqId: msg.reqId, items, error });
     if (!take(socket)) return reply([], 'rate_limited');
@@ -107,7 +107,7 @@ export function createInvoker(opts: InvokerOptions) {
     else reply([], r.error);
   };
 
-  const catalog = (socket: WebSocket): void =>
+  const catalog = (socket: DeckSocket): void =>
     send(socket, {
       type: 'catalog',
       connectors: opts.registry.catalog(),

@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
-import type { WebSocket } from 'ws';
 import type {
   AdbDeviceInfo,
+  BluetoothState,
   DevicesRevoke,
   DeviceEntry,
   HistoryGet,
@@ -11,6 +11,7 @@ import { revokeDevice } from '../auth/session.js';
 import type { ConfigStore } from '../config/store.js';
 import { ydotoolSocket } from '../connectors/keys/ydotool.js';
 import { send } from './send.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 export interface AdminOptions {
   auth: AuthContext;
@@ -21,6 +22,8 @@ export interface AdminOptions {
   adbDevices?: () => AdbDeviceInfo[] | undefined;
   /** Defaults to checking that the ydotoold socket exists. */
   ydotoold?: () => Promise<boolean>;
+  /** The Bluetooth link's state (06/02); undefined while it is switched off. */
+  bluetooth?: () => BluetoothState | undefined;
 }
 
 async function ydotooldSocketExists(): Promise<boolean> {
@@ -47,12 +50,12 @@ export function createAdmin(opts: AdminOptions) {
     }));
 
   return {
-    devicesList(socket: WebSocket, deviceId: string | null): void {
+    devicesList(socket: DeckSocket, deviceId: string | null): void {
       send(socket, { type: 'devices', devices: devices(deviceId) });
     },
 
     /** Revoking this socket's own device closes it too (4401), so it gets no reply. */
-    async devicesRevoke(msg: DevicesRevoke, socket: WebSocket, deviceId: string | null) {
+    async devicesRevoke(msg: DevicesRevoke, socket: DeckSocket, deviceId: string | null) {
       const removed = await revokeDevice(auth, msg.deviceId);
       if (!removed) {
         send(socket, { type: 'error', code: 'unknown_device' });
@@ -62,11 +65,11 @@ export function createAdmin(opts: AdminOptions) {
       send(socket, { type: 'devices', devices: devices(deviceId) });
     },
 
-    async historyList(socket: WebSocket): Promise<void> {
+    async historyList(socket: DeckSocket): Promise<void> {
       send(socket, { type: 'history', entries: await opts.config.listHistory() });
     },
 
-    async historyGet(msg: HistoryGet, socket: WebSocket): Promise<void> {
+    async historyGet(msg: HistoryGet, socket: DeckSocket): Promise<void> {
       const r = await opts.config.readHistory(msg.rev);
       if (!r) send(socket, { type: 'error', code: 'history_not_found' });
       else if (!r.ok)
@@ -74,12 +77,13 @@ export function createAdmin(opts: AdminOptions) {
       else send(socket, { type: 'history.version', rev: msg.rev, config: r.config });
     },
 
-    async health(socket: WebSocket): Promise<void> {
+    async health(socket: DeckSocket): Promise<void> {
       send(socket, {
         type: 'health',
         adb: opts.adbDevices?.() ?? null,
         ydotoold: await (opts.ydotoold ?? ydotooldSocketExists)(),
         shellExtension: opts.shellAvailable(),
+        bluetooth: opts.bluetooth?.(),
       });
     },
   };

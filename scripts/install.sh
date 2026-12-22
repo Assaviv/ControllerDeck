@@ -73,6 +73,15 @@ systemctl --user enable --now ydotoold.service
 if [[ ${UNIT_CHANGED} -eq 1 ]]; then systemctl --user restart ydotoold.service; fi
 echo "enabled: $(systemctl --user is-active ydotoold.service)"
 
+step "Bluetooth packages (optional)"
+# Only for connecting the phone over Bluetooth (06). Fedora Workstation ships both.
+if /usr/bin/python3 -I -c 'import dbus; from gi.repository import GLib' 2>/dev/null; then
+  echo "python3-dbus and python3-gobject: already installed"
+else
+  echo "warning: python3-dbus or python3-gobject is missing; connecting by Bluetooth won't work." >&2
+  echo "         sudo dnf install python3-dbus python3-gobject   (the USB cable works without them)" >&2
+fi
+
 step "Claude Code hooks"
 # The phone's Claude status tile (05/03). The hook reads the token the daemon writes to
 # ~/.config/controllerdeck/hook-token on start, and does nothing while the daemon is down.
