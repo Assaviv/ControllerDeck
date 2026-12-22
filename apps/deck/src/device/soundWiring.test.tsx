@@ -205,6 +205,8 @@ describe('announcements: Claude', () => {
     claude('working');
     claude('needs-input');
     claude('idle');
+    claude('error');
+    claude('background');
     claude('done', { project: '' });
     expect(said()).toEqual([
       'Claude is done in Deck.',
@@ -246,6 +248,7 @@ describe('sounds: Claude and pages', () => {
     expect(played).toEqual([]);
     claude('working');
     claude('needs-input');
+    claude('background');
     claude('done');
     claude('done');
     expect(played).toEqual(['claudeNeedsInput', 'claudeDone']);

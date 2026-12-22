@@ -59,8 +59,16 @@ describe('ClaudeStatus', () => {
         project: 'ControllerDeck',
         message: 'Claude needs your permission to use Bash',
         at: 3000,
+        turnStartedAt: 1000,
       },
-      { sessionId: 's2', state: 'working', project: 'other', message: '', at: 2000 },
+      {
+        sessionId: 's2',
+        state: 'working',
+        project: 'other',
+        message: '',
+        at: 2000,
+        turnStartedAt: 2000,
+      },
     ]);
     // The prompt text is never kept.
     expect(JSON.stringify(v)).not.toContain('secret');
@@ -114,7 +122,7 @@ describe('ClaudeStatus', () => {
     const emit = vi.fn();
     c.provider().start('claude', emit);
     emit.mockClear();
-    expect(c.handle(ev('SessionStart'))).toBe(false);
+    expect(c.handle(ev('ConfigChange'))).toBe(false);
     expect(emit).not.toHaveBeenCalled();
   });
 
@@ -145,10 +153,12 @@ describe('needs-input detail', () => {
   const ask = (questions: unknown) =>
     ev('PreToolUse', { tool_name: 'AskUserQuestion', tool_input: { questions } });
 
-  it('PermissionRequest and AskUserQuestion are needs-input; other PreToolUse is ignored', () => {
+  it('PermissionRequest and AskUserQuestion are needs-input; other tools mean working', () => {
     expect(stateForEvent(perm('Bash', { command: 'ls' }))).toBe('needs-input');
     expect(stateForEvent(ask([]))).toBe('needs-input');
-    expect(stateForEvent(ev('PreToolUse', { tool_name: 'Bash' }))).toBeNull();
+    expect(stateForEvent(ev('PreToolUse', { tool_name: 'Bash' }), 'done')).toBe('working');
+    // A tool running next to an open question doesn't answer it.
+    expect(stateForEvent(ev('PreToolUse', { tool_name: 'Bash' }), 'needs-input')).toBeNull();
   });
 
   it('shows one line per tool kind', () => {

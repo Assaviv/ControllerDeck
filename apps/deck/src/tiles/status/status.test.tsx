@@ -237,6 +237,18 @@ describe('status tile: Claude Code', () => {
     expect(vibrate).toHaveBeenCalledTimes(3);
   });
 
+  it('background and error have their own text; only the later "done" vibrates', async () => {
+    await show([st('c', { source: 'claude' })], { claude: claude(session('working')) });
+    act(() => fake.patch('claude', claude(session('error', { error: 'rate_limit' }))));
+    expect(text('c')).toBe('ControllerDeckStopped on an error');
+    act(() => fake.patch('claude', claude(session('background'))));
+    expect(text('c')).toBe('ControllerDeckWorking in the background');
+    expect(vibrate).not.toHaveBeenCalled();
+    act(() => fake.patch('claude', claude(session('done'))));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenLastCalledWith(200);
+  });
+
   it('a reconnect does not vibrate for the state it finds', async () => {
     await show([st('c', { source: 'claude' })], { claude: claude(session('working')) });
     act(() => fake.drop());

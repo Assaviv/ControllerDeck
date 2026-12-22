@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Adds ControllerDeck's Claude Code hook (claude-hook.sh) to a Claude Code settings file for
-# Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure,
-# PermissionRequest and PreToolUse (matcher AskUserQuestion only) (05/03). Idempotent: an
-# existing ControllerDeck entry (any command ending in /claude-hook.sh) is updated in place
-# (command and matcher), never duplicated; everything else in the file is kept. The file is backed up before it is changed, and left alone when nothing
-# changes.
+# Adds ControllerDeck's Claude Code hook (claude-hook.sh) to a Claude Code settings file, for
+# the events listed below (05/03, 09/01). PreToolUse gets two entries: AskUserQuestion, and one
+# for all tools that runs in the background (async), so it never delays a tool call.
+# Idempotent: an existing ControllerDeck entry (any command ending in /claude-hook.sh) is
+# updated in place (command and matcher), never duplicated; everything else in the file is
+# kept. The file is backed up before it is changed, and left alone when nothing changes.
 #
 #   install-claude-hooks.sh [settings.json] [hook command]
 # Defaults: ~/.claude/settings.json and this folder's claude-hook.sh. Needs jq.
@@ -34,23 +34,28 @@ fi
 
 # shellcheck disable=SC2016 # $cmd is a jq variable
 merged="$(jq --arg cmd "${HOOK_CMD}" '
-  def ours: (.command? // "") | test("/claude-hook\\.sh\"?$");
-  def has_ours: (.hooks | type) == "array" and any(.hooks[]; ours);
+  # An event can have two entries of ours: async tells them apart.
+  def ours($async): ((.command? // "") | test("/claude-hook\\.sh\"?$")) and (.async? == true) == $async;
+  def has_ours($async): (.hooks | type) == "array" and any(.hooks[]; ours($async));
   .hooks = (.hooks // {})
   | reduce (
-      ("Notification", "Stop", "UserPromptSubmit", "Interrupt", "SessionEnd", "PostToolUse",
-       "PostToolUseFailure", "PermissionRequest" | { event: . }),
-      # Only this tool: every other tool call would POST to the daemon for nothing.
-      { event: "PreToolUse", matcher: "AskUserQuestion" }
+      ("Notification", "Stop", "StopFailure", "UserPromptSubmit", "Interrupt", "SessionStart",
+       "SessionEnd", "PostToolUse", "PostToolUseFailure", "PermissionRequest", "SubagentStart",
+       "SubagentStop", "PreCompact", "PostCompact", "PostModelSwitch" | { event: . }),
+      # Claude waits for this one, so the question is on the phone as it opens on the PC.
+      { event: "PreToolUse", matcher: "AskUserQuestion" },
+      { event: "PreToolUse", async: true }
     ) as $spec (.;
       $spec.event as $event
+      | ($spec.async == true) as $async
       | (if $spec.matcher then { matcher: $spec.matcher } else {} end) as $m
+      | (if $async then { async: true } else {} end) as $a
       | (.hooks[$event] // []) as $entries
       | .hooks[$event] =
-          if any($entries[]; has_ours)
+          if any($entries[]; has_ours($async))
           # Already there: point it at this checkout, in place (the repo may have moved).
-          then $entries | map(if has_ours then (.hooks |= map(if ours then .command = $cmd else . end)) + $m else . end)
-          else $entries + [ $m + { hooks: [ { type: "command", command: $cmd } ] } ]
+          then $entries | map(if has_ours($async) then (.hooks |= map(if ours($async) then .command = $cmd else . end)) + $m else . end)
+          else $entries + [ $m + { hooks: [ { type: "command", command: $cmd } + $a ] } ]
           end)
 ' <<<"${current}")"
 
@@ -68,4 +73,4 @@ tmp="$(mktemp "${SETTINGS}.XXXXXX")"
 printf '%s\n' "${merged}" >"${tmp}"
 if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
-echo "Claude Code hooks added to ${SETTINGS} (Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure, PermissionRequest, PreToolUse: AskUserQuestion)"
+echo "Claude Code hooks added to ${SETTINGS}. Restart running Claude Code sessions to use them."

@@ -35,7 +35,7 @@ The user puts small Claude tiles, or one large overview, on the deck. Tapping an
 - No charts.
 
 ## Dependencies
-- [01](01-session-details.md), [02](02-plan-usage.md).
+- [01](01-session-details.md), [02](02-plan-usage.md). The rows of [06](06-session-list.md) open this sheet too.
 
 ## Check When Done
 - [ ] Every source in every format at 1×1, 2×1 and 2×2, portrait and landscape: nothing is cut off in the middle of a number.

@@ -87,7 +87,16 @@ export const GitValue = z.union([
   z.strictObject({ error: z.string().max(200) }),
 ]);
 
-export const CLAUDE_STATES = ['working', 'needs-input', 'done', 'idle'] as const;
+/** `background`: the turn ended, but a background task still runs ("done" comes later).
+ * `idle`: stopped by the user (Esc). `error`: the turn ended on an API error. */
+export const CLAUDE_STATES = [
+  'working',
+  'needs-input',
+  'background',
+  'done',
+  'idle',
+  'error',
+] as const;
 export type ClaudeState = (typeof CLAUDE_STATES)[number];
 /** Most sessions the daemon keeps (the oldest is dropped). */
 export const MAX_CLAUDE_SESSIONS = 8;
@@ -144,7 +153,60 @@ export const ClaudeDetail = z.discriminatedUnion('kind', [
 ]);
 export type ClaudeDetail = z.infer<typeof ClaudeDetail>;
 
-/** One Claude Code session, as its hooks last reported it (05/03). */
+/** Caps for a session's details (09/01); the daemon clips to them. */
+export const CLAUDE_SESSION_LIMITS = {
+  id: 256,
+  /** A subagent's or background task's type. */
+  type: 128,
+  /** A description or the activity line. */
+  text: 200,
+  model: 128,
+  /** Effort, mode, error type. */
+  word: 64,
+  runningSubagents: 16,
+  doneSubagents: 8,
+  tasks: 16,
+} as const;
+const S = CLAUDE_SESSION_LIMITS;
+const Count = z.number().int().min(0);
+/** Epoch ms on the PC's clock. */
+const Time = z.number().int().min(0);
+
+export const ClaudeSubagent = z.strictObject({
+  id: z.string().min(1).max(S.id),
+  type: z.string().min(1).max(S.type),
+  description: z.string().max(S.text).optional(),
+  state: z.enum(['running', 'done']),
+  startedAt: Time,
+  endedAt: Time.optional(),
+  /** Running, but not heard from in 30 minutes: "no news". */
+  quiet: z.literal(true).optional(),
+});
+
+/** Every part is optional: `tokens` without `window` means no percentage. */
+export const ClaudeContext = z.strictObject({
+  /** Size of the main conversation at Claude's last answer. */
+  tokens: Count.optional(),
+  /** The model's context window. */
+  window: Count.optional(),
+  /** `done`: compacted, and the new size isn't known until the next answer. */
+  compaction: z.enum(['running', 'done']).optional(),
+});
+
+/** What the main conversation used, one count per answer; subagents are not in it. */
+export const ClaudeTokens = z.strictObject({
+  input: Count,
+  output: Count,
+  cacheRead: Count,
+  cacheWrite: Count,
+  /** Set when the start of the session wasn't counted: the total begins here. */
+  since: Time.optional(),
+  /** Claude Code's own estimate, only while nothing was used after it was written. */
+  costUsd: z.number().min(0).optional(),
+});
+
+/** One Claude Code session, as its hooks last reported it (05/03). Details (09/01) are
+ * optional: a source that is missing or broken leaves its field out. */
 export const ClaudeSession = z.strictObject({
   sessionId: z.string().min(1).max(128),
   state: z.enum(CLAUDE_STATES),
@@ -152,12 +214,51 @@ export const ClaudeSession = z.strictObject({
   project: z.string().max(256),
   /** The notification text for needs-input; "" otherwise. */
   message: z.string().max(500),
-  /** When the last hook for this session arrived (epoch ms). */
+  /** When the last hook about this session's state arrived (epoch ms). */
   at: z.number().int().min(0),
   /** What Claude is asking, only while needs-input (and only when a hook told us). */
   detail: ClaudeDetail.optional(),
+  /** Running ones and the last few finished, oldest first. */
+  subagents: z
+    .array(ClaudeSubagent)
+    .max(S.runningSubagents + S.doneSubagents)
+    .optional(),
+  context: ClaudeContext.optional(),
+  /** The last tool Claude started in this turn. Never a command or a path. */
+  activity: z
+    .strictObject({
+      tool: z.string().min(1).max(S.type),
+      text: z.string().min(1).max(S.text),
+      since: Time,
+    })
+    .optional(),
+  /** When the user sent the prompt Claude is working on. */
+  turnStartedAt: Time.optional(),
+  /** A readable name ("Opus 5.6"), or the model's id when it isn't recognised. */
+  model: z.string().min(1).max(S.model).optional(),
+  effort: z.string().min(1).max(S.word).optional(),
+  /** Claude Code's permission mode, as its hooks name it ("default", "plan", …). */
+  mode: z.string().min(1).max(S.word).optional(),
+  /** What was still running or scheduled when the last turn (or a subagent) ended. */
+  background: z
+    .strictObject({
+      tasks: z
+        .array(
+          z.strictObject({
+            type: z.string().min(1).max(S.type),
+            description: z.string().max(S.text).optional(),
+          }),
+        )
+        .max(S.tasks),
+      nextWakeupAt: Time.optional(),
+    })
+    .optional(),
+  tokens: ClaudeTokens.optional(),
+  /** Why the turn failed (`rate_limit`, `server_error`, …), only in state `error`. */
+  error: z.string().min(1).max(S.word).optional(),
 });
-/** Pushed by Claude Code hooks (`POST /hooks/claude`), not polled. Newest session first. */
+/** Pushed by Claude Code hooks (`POST /hooks/claude`), not polled. The session whose state
+ * was reported last comes first; one that has only started comes last. */
 export const ClaudeValue = z.strictObject({
   sessions: z.array(ClaudeSession).max(MAX_CLAUDE_SESSIONS),
 });
@@ -169,6 +270,9 @@ export type VolumeValue = z.infer<typeof VolumeValue>;
 export type BrightnessValue = z.infer<typeof BrightnessValue>;
 export type MediaPositionValue = z.infer<typeof MediaPositionValue>;
 export type GitValue = z.infer<typeof GitValue>;
+export type ClaudeSubagent = z.infer<typeof ClaudeSubagent>;
+export type ClaudeContext = z.infer<typeof ClaudeContext>;
+export type ClaudeTokens = z.infer<typeof ClaudeTokens>;
 export type ClaudeSession = z.infer<typeof ClaudeSession>;
 export type ClaudeValue = z.infer<typeof ClaudeValue>;
 

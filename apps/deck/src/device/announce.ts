@@ -22,7 +22,7 @@ const SOUND_MS = 400;
 const afterSound = (subject: string, text: string) =>
   voice.say(subject, text, sound.isOn() ? SOUND_MS : 0);
 
-/** The newest Claude session changed state. Working and stopped (Esc) say nothing. */
+/** The newest Claude session changed state. Only done and needs-input are said. */
 export function claude({ sessionId, state, project, detail }: ClaudeSession): void {
   const phrase =
     state === 'done'

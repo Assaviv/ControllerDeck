@@ -12,7 +12,10 @@ import { ClaudeHookBody, type ClaudeStatus } from '../status/claude.js';
 
 export const HOOK_TOKEN_FILE = 'hook-token';
 export const HOOK_HEADER = 'x-controllerdeck-hook';
-export const HOOK_BODY_LIMIT = 64 * 1024;
+/** When the hook script started (epoch ms): async hooks can arrive in the wrong order. */
+export const HOOK_SENT_HEADER = 'x-controllerdeck-sent';
+/** Large enough for a tool call that writes a big file (its content is in the hook JSON). */
+export const HOOK_BODY_LIMIT = 1024 * 1024;
 
 /** Reads `<dir>/hook-token`, creating it (mode 0600) when missing or empty. */
 export async function loadHookToken(dir: string): Promise<string> {
@@ -52,7 +55,8 @@ export function registerClaudeHook(app: FastifyInstance, token: string, status: 
       const body = ClaudeHookBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'bad_request' });
       // Events we don't track get the same answer: the hook has nothing to do differently.
-      status.handle(body.data);
+      const sent = Number(req.headers[HOOK_SENT_HEADER]);
+      status.handle(body.data, Number.isSafeInteger(sent) && sent > 0 ? sent : undefined);
       return reply.code(204).send();
     },
   );
