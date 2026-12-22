@@ -23,7 +23,7 @@ The phone tells the user when a plan limit gets close, a subagent finishes, or C
 5. **"Done" with work in the background** no longer alerts. It comes when the session is really done ([01](01-session-details.md) step 4).
 6. **Settings → Claude alerts,** per phone: one switch each for done, needs input, plan limit, subagent finished, error. All on by default; "subagent finished" can be frequent, so it is the softest one. Sound and voice volume apply as they do now.
 7. **Context almost full** was offered and not chosen. The tile's colour shows it.
-8. **What is spoken:** the event and the session's project (its title once [06](06-session-list.md) step 9 is built), never a description, command or error text.
+8. **What is spoken:** the event and the session's project (or its title: [06](06-session-list.md) step 9), never a description, command or error text.
 
 ## Scope Limits
 - Only while the app is open and in front. No push notifications.

@@ -570,6 +570,17 @@ t SessionEnd                                            # removes the session
 - [ ] A 5 hour limit that is full, with the app open and in front when it resets → a short vibration, a soft tick, "The 5 hour limit has reset."
 - [ ] Turn off the plan limit switch, on a page without a usage tile and with the detail sheet closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes.
 
+### 09/06 All Claude sessions in one list
+Setup, **in this order**: `corepack pnpm -r build`, reload the app on the phone **over the cable**, then **restart the daemon**. An older app refuses the new fields, and its Claude tiles stop updating. No hook has to be installed again. If "Claude sessions" is missing from "+", switch it on in Settings → Add-ons. After the restart a session appears with its next event, so send a prompt in each.
+
+- [ ] Two real sessions in VS Code in the same project: both are in the list with the names VS Code shows (a new one is "Controller" until Claude has named it), and a tap opens the right one.
+- [ ] Let one ask for permission while the other works: it moves to the top as "Needs input" and stays there. Both alert.
+- [ ] With two sessions, the voice says the title: "Claude is done: Fix login bug." Switch off Settings → Voice → **Say session titles** → "Claude is done in Controller."
+- [ ] Close VS Code while a session works → it leaves the list, or says "No news" after 30 minutes.
+- [ ] Swipe the page with a finger that starts on a row → the page turns and nothing opens. Hold a row → the tile is picked up as usual.
+- [ ] The tile at 2×1, 2×2 and 4×3, with the phone upright and turned: no row is cut in half.
+- [ ] With TalkBack, a row reads "Phone controller, needs input, 2 minutes".
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
