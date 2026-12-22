@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode }
 import type { Page } from '@controllerdeck/protocol';
 import { isTileDragging } from './Grid';
 import { PageVisible } from '../state/status';
+import { NO_SWIPE_ATTR } from './gestures';
 
 /** Share of the width a swipe must travel to change page. */
 const FLIP = 0.18;
@@ -15,9 +16,6 @@ let pressed = false;
  * about to be dragged. Auto-switch waits, so the page never changes under the finger.
  */
 export const isDeckPressed = () => pressed;
-
-/** Attribute for an element whose drags belong to it, not to the page swipe (05/05). */
-export const NO_SWIPE = 'data-no-swipe';
 
 const offset = (index: number, dx: number) => `translateX(calc(${-index * 100}% + ${dx}px))`;
 
@@ -72,8 +70,8 @@ export function PageDeck(props: {
     if (!e.isPrimary) return;
     pressed = true;
     if (pages.length < 2) return;
-    // Surfaces with their own drag gestures (the trackpad) never start a page swipe.
-    if ((e.target as Element | null)?.closest?.(`[${NO_SWIPE}]`)) return;
+    // Surfaces with their own drag gestures (slider track, trackpad) never start a page swipe.
+    if (e.target instanceof Element && e.target.closest(`[${NO_SWIPE_ATTR}]`)) return;
     start.current = { x: e.clientX, y: e.clientY, index, pointerId: e.pointerId, swiping: false };
   };
   const onPointerMove = (e: PointerEvent) => {

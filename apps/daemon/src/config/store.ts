@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdir, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
-import { Config, type TileAction } from '@controllerdeck/protocol';
+import { Config, type Tile, type TileAction } from '@controllerdeck/protocol';
 import type { ActionValidator } from './actions.js';
 import { atomicWrite, type AtomicFs } from './atomic.js';
 import { defaultConfig } from './defaults.js';
@@ -129,10 +129,15 @@ export class ConfigStore extends EventEmitter {
 
   /** The action saved on a tile, looked up across every profile and page. */
   resolveTileAction(tileId: string): TileAction | undefined {
+    return this.findTile(tileId)?.action;
+  }
+
+  /** A saved tile by id, across every profile and page. */
+  findTile(tileId: string): Tile | undefined {
     for (const profile of this.get().profiles) {
       for (const page of profile.pages) {
         const tile = page.tiles.find((t) => t.id === tileId);
-        if (tile) return tile.action;
+        if (tile) return tile;
       }
     }
     return undefined;

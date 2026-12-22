@@ -178,4 +178,19 @@ describe('StatusHub', () => {
     hub.close();
     expect(provider.stop).toHaveBeenCalledTimes(2);
   });
+
+  it('refresh asks a running provider for a fresh value, and is a no-op otherwise', () => {
+    const refresh = vi.fn();
+    const provider = { ...fakeProvider(), refresh };
+    const hub = new StatusHub({
+      providers: [provider],
+      allowedGitDirs: () => new Set(),
+      log: { warn: vi.fn() },
+    });
+    hub.refresh('volume');
+    expect(refresh).not.toHaveBeenCalled();
+    hub.subscribe(sub('volume'), fakeSocket().socket);
+    hub.refresh('volume');
+    expect(refresh).toHaveBeenCalledWith('volume');
+  });
 });
