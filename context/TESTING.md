@@ -190,18 +190,18 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 ### 02/02 Keys (ydotool)
 - [x] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
 - [ ] (Optional, via the builder later or a hand edit) a `keys.combo` tile with `Ctrl+Shift+T` reopens a closed tab; `keys.type` "hello world" types into a text editor.
-- [ ] `scripts/install.sh` run a second time only prints "already …" lines.
+- [x] `scripts/install.sh` run a second time only prints "already …" lines.
 
 ### 02/03 Apps, terminal, Claude Code, VS Code
 - [x] **Terminal** → a new Ptyxis window in your home folder.
 - [x] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
-- [ ] **VS Code** → VS Code opens the ControllerDeck folder, and its window comes to the front. Also when VS Code is already open with another folder.
+- [x] **VS Code** → VS Code opens the ControllerDeck folder, and its window comes to the front. Also when VS Code is already open with another folder.
 - [x] **Repos** → Files opens `~/Repositories`.
-- [ ] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
+- [x] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
 
 ### 02/04 Web search + prompt on the phone
-- [ ] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
-- [ ] **GitHub** → same, opens a GitHub search.
+- [x] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
+- [x] **GitHub** → same, opens a GitHub search.
 - [x] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
 
 ### 02/05 Media + volume (needs `playerctl`)
@@ -214,7 +214,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
 
 ### 02/07 System, clipboard, scripts
-- [ ] **Lock** → the screen locks.
+- [x] **Lock** → the screen locks.
 - [x] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish). The shutter and "Screenshot saved" come after you took it, not before. Close the tool with Esc → no sound, no error.
 - [x] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
 - [x] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
