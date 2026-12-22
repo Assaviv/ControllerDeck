@@ -87,6 +87,57 @@ export function follow(file: string, args: readonly string[]): FollowProcess {
 
 export type Follower = typeof follow;
 
+export interface CaptureOptions {
+  cwd: string;
+  /** The child's whole environment; nothing is added to it. */
+  env: NodeJS.ProcessEnv;
+  timeoutMs: number;
+  /** More output than this ends the process. */
+  maxChars: number;
+  /** Ends the process early (the daemon is shutting down). */
+  signal: AbortSignal;
+}
+
+/**
+ * `run` for a program that can start children of its own: they are gone too when this settles.
+ * Never rejects. `ended` says why the program was stopped; a non-zero exit code is not a reason,
+ * its output still counts.
+ */
+export async function capture(
+  file: string,
+  args: readonly string[],
+  o: CaptureOptions,
+): Promise<{ stdout: string; ended?: 'timeout' | 'aborted' | 'output' | 'not started' }> {
+  if (o.signal.aborted) return { stdout: '', ended: 'aborted' };
+  const child = execa(file, args, {
+    shell: false,
+    reject: false,
+    cwd: o.cwd,
+    env: o.env,
+    extendEnv: false,
+    stdin: 'ignore',
+    stderr: 'ignore',
+    timeout: o.timeoutMs,
+    cancelSignal: o.signal,
+    maxBuffer: o.maxChars,
+    killDescendants: true,
+    forceKillAfterDelay: 2000,
+  });
+  const r = await child;
+  // Children that outlived it.
+  child.kill('SIGKILL');
+  const ended = r.timedOut
+    ? 'timeout'
+    : r.isCanceled
+      ? 'aborted'
+      : r.isMaxBuffer
+        ? 'output'
+        : child.pid === undefined
+          ? 'not started'
+          : undefined;
+  return { stdout: typeof r.stdout === 'string' ? r.stdout : '', ...(ended ? { ended } : {}) };
+}
+
 /** A long-running child fed through stdin (the ydotoold and Bluetooth helpers, 05/05, 06/02). */
 export interface PipeProcess {
   /** Writes to the child's stdin; false once it has exited (the bytes are dropped). */
