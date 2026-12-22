@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Mic } from 'lucide-react';
 import { KeyboardProps, type Tile } from '@controllerdeck/protocol';
 import { socket } from '../../net/socket';
 import * as haptics from '../../device/haptics';
@@ -6,6 +7,7 @@ import { isEditing } from '../../state/config';
 import { tileSurface } from '../../ui/colors';
 import { TileIcon } from '../../ui/icons';
 import type { TilePreviewProps, TileRenderProps } from '../define';
+import { useDictation } from './dictation';
 
 /** The tile's settings, or the defaults while they don't parse. */
 export function keyboardProps(tile: Pick<Tile, 'props'>): KeyboardProps {
@@ -61,6 +63,24 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
   const [text, setText] = useState('');
   const [flash, setFlash] = useState<Flash>('idle');
   const [error, setError] = useState<string | null>(null);
+  /** The field's text when dictation started: heard words are appended to it. */
+  const before = useRef('');
+  const dictation = useDictation(
+    (heard) => setText((before.current ? `${before.current} ${heard}` : heard).slice(0, MAX_TEXT)),
+    (msg) => {
+      haptics.error();
+      setError(msg);
+    },
+  );
+
+  const toggleDictation = () => {
+    if (disabled || isEditing()) return;
+    haptics.tap();
+    if (dictation.listening) return dictation.stop();
+    setError(null);
+    before.current = text.trim();
+    dictation.start();
+  };
 
   const settle = (ok: boolean, err?: string) => {
     if (!ok) haptics.error();
@@ -120,7 +140,7 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
         </span>
       </div>
       <form
-        className="flex min-w-0 shrink-0"
+        className="flex min-w-0 shrink-0 gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           void sendText();
@@ -142,9 +162,23 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
           aria-label="Text to type on the PC"
           className="min-w-0 flex-1 rounded-xl bg-black/25 px-3 py-2 text-base text-white placeholder:text-white/50 outline-none focus:ring-2 focus:ring-white/60"
         />
+        {dictation.supported && (
+          <button
+            type="button"
+            aria-label={dictation.listening ? 'Stop voice typing' : 'Voice typing'}
+            aria-pressed={dictation.listening}
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleDictation}
+            className={`flex w-11 shrink-0 items-center justify-center rounded-xl disabled:opacity-50 ${dictation.listening ? 'animate-pulse bg-red-500/80' : 'bg-black/25 active:bg-black/45'}`}
+          >
+            <Mic aria-hidden className="h-5 w-5" />
+          </button>
+        )}
       </form>
       {quickKeys && (
-        <div className="flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-hidden">
+        // The keys stretch to fill the rest of the tile: rows grow taller, keys share each row.
+        <div className="flex min-h-0 flex-1 flex-wrap content-stretch gap-1 overflow-hidden">
           {QUICK_KEYS.map((k) => (
             <button
               key={k.combo}
@@ -154,7 +188,7 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
               // Keep the text field focused, so the phone's keyboard stays open.
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void press(k.combo)}
-              className="min-h-9 min-w-10 flex-1 rounded-lg bg-black/25 px-2 text-sm font-semibold active:bg-black/45 disabled:opacity-50"
+              className="min-h-9 min-w-12 flex-1 basis-12 rounded-lg bg-black/25 px-2 text-base font-semibold active:bg-black/45 disabled:opacity-50"
             >
               {k.label}
             </button>

@@ -110,3 +110,62 @@ describe('Keyboard tile', () => {
     expect(onChange).toHaveBeenLastCalledWith({ props: { quickKeys: true, sendEnter: true } });
   });
 });
+
+describe('Keyboard tile: voice typing', () => {
+  class FakeRecognition {
+    static last: FakeRecognition | null = null;
+    lang = '';
+    interimResults = false;
+    continuous = true;
+    onresult: ((e: unknown) => void) | null = null;
+    onerror: ((e: { error: string }) => void) | null = null;
+    onend: (() => void) | null = null;
+    start = vi.fn(() => {
+      FakeRecognition.last = this;
+    });
+    stop = vi.fn(() => this.onend?.());
+    abort = vi.fn();
+    say(...parts: string[]) {
+      this.onresult?.({
+        resultIndex: 0,
+        results: parts.map((t) => ({ isFinal: true, 0: { transcript: t } })),
+      });
+    }
+  }
+
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    FakeRecognition.last = null;
+  });
+
+  it('has no mic button when the browser has no speech recognition', () => {
+    show(kb());
+    expect(screen.queryByLabelText('Voice typing')).toBeNull();
+  });
+
+  it('fills the field with what was heard, after any text already there; Enter sends it', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    show(kb());
+    fireEvent.change(field(), { target: { value: 'git' } });
+    fireEvent.click(screen.getByLabelText('Voice typing'));
+    const rec = FakeRecognition.last!;
+    expect(rec.interimResults).toBe(true);
+    expect(screen.getByLabelText('Stop voice typing').getAttribute('aria-pressed')).toBe('true');
+    act(() => rec.say('status ', 'please'));
+    expect(field().value).toBe('git status please');
+    expect(invoke).not.toHaveBeenCalled(); // nothing is sent until Enter
+    fireEvent.click(screen.getByLabelText('Stop voice typing'));
+    expect(rec.stop).toHaveBeenCalled();
+    expect(screen.getByLabelText('Voice typing')).toBeTruthy();
+    await act(async () => void fireEvent.submit(field().form!));
+    expect(invoke.mock.calls).toEqual([['keys.type', { text: 'git status please' }]]);
+  });
+
+  it('shows why when the microphone is blocked', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    show(kb());
+    fireEvent.click(screen.getByLabelText('Voice typing'));
+    act(() => FakeRecognition.last!.onerror?.({ error: 'not-allowed' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Microphone blocked/);
+  });
+});
