@@ -145,12 +145,7 @@ describe('decideSwitch', () => {
   const none = { profileId: null, pageByProfile: {} };
   const gimp = win({ id: '9', wmClass: 'gimp', appId: null, title: 'GIMP' });
 
-  it('targets the rule page and its profile when focus moves to a matching window', () => {
-    expect(decideSwitch(c, none, firefox, win()).go).toEqual({
-      profileId: 'dev',
-      pageId: 'd1',
-      by: 'rule',
-    });
+  it('targets the rule page when focus moves to a matching window', () => {
     expect(decideSwitch(c, none, win(), firefox).go).toEqual({
       profileId: 'home',
       pageId: 'h2',
@@ -166,18 +161,29 @@ describe('decideSwitch', () => {
     expect(decideSwitch(c, none, win(), null).go).toBeNull();
   });
 
-  it("compares with this device's own profile, not the config default", () => {
-    // Showing Dev locally: Home's remembered page h2 is not on screen, so switch.
-    const onDev = { profileId: 'dev', pageByProfile: { home: 'h2' } };
-    expect(decideSwitch(c, onDev, win(), firefox).go).toMatchObject({ pageId: 'h2' });
-    expect(
-      decideSwitch(c, { profileId: 'dev', pageByProfile: { dev: 'd1' } }, firefox, win()).go,
-    ).toBeNull();
+  it("only uses the rules of this device's own profile", () => {
+    // On Home, the rule for a page of Dev doesn't count, and the other way round.
+    expect(decideSwitch(c, none, firefox, win()).go).toBeNull();
+    expect(decideSwitch(c, { profileId: 'dev', pageByProfile: {} }, win(), firefox).go).toBeNull();
+    // Another profile's rule for the same app comes first in the list: it is skipped.
+    const both = config([
+      { match: { wmClass: 'code' }, pageId: 'd1' },
+      { match: { wmClass: 'code' }, pageId: 'h3' },
+    ]);
+    expect(decideSwitch(both, none, firefox, win()).go).toMatchObject({ pageId: 'h3' });
   });
 
   it('defaults to "back" when the config has no fallback', () => {
-    expect(fallbackOf(c)).toEqual({ mode: 'back' });
-    expect(fallbackOf(config([], { mode: 'stay' }))).toEqual({ mode: 'stay' });
+    expect(fallbackOf(c, 'home')).toEqual({ mode: 'back' });
+    expect(fallbackOf(config([], { mode: 'stay' }), 'home')).toEqual({ mode: 'stay' });
+  });
+
+  it("uses the profile's own fallback, else a shared one that stays in the profile", () => {
+    const shared = config([], { mode: 'page', pageId: 'h3' });
+    expect(fallbackOf(shared, 'home')).toEqual({ mode: 'page', pageId: 'h3' });
+    expect(fallbackOf(shared, 'dev')).toEqual({ mode: 'back' });
+    shared.profiles[0]!.contextFallback = { mode: 'stay' };
+    expect(fallbackOf(shared, 'home')).toEqual({ mode: 'stay' });
   });
 
   it('remembers where a rule switch started from', () => {
@@ -194,7 +200,7 @@ describe('decideSwitch', () => {
   describe('fallback "back"', () => {
     const rules = config([
       { match: { wmClass: 'spotify' }, pageId: 'h2' }, // Media
-      { match: { wmClass: 'slack' }, pageId: 'd1' }, // Chat, another profile
+      { match: { wmClass: 'slack' }, pageId: 'h3' }, // Chat
     ]);
     const at = (profileId: string, pageId: string) => ({
       profileId,
@@ -209,13 +215,12 @@ describe('decideSwitch', () => {
     });
 
     it('chained rules go back to the page before the first automatic switch', () => {
-      // Essentials (h1) → Spotify (Media h2) → Slack (Chat d1) → VS Code: back to h1.
+      // Essentials (h1) → Spotify (Media h2) → Slack (Chat h3) → VS Code: back to h1.
       const a = decideSwitch(rules, at('home', 'h1'), win(), spotify);
       const b = decideSwitch(rules, at('home', 'h2'), spotify, slack, a.back);
-      expect(b.go).toMatchObject({ profileId: 'dev', pageId: 'd1' });
+      expect(b.go).toMatchObject({ pageId: 'h3' });
       expect(b.back?.origin).toEqual({ profileId: 'home', pageId: 'h1' });
-      const nav = { profileId: 'dev', pageByProfile: { home: 'h2', dev: 'd1' } };
-      expect(decideSwitch(rules, nav, slack, win(), b.back).go).toEqual({
+      expect(decideSwitch(rules, at('home', 'h3'), slack, win(), b.back).go).toEqual({
         profileId: 'home',
         pageId: 'h1',
         by: 'fallback',
@@ -232,7 +237,7 @@ describe('decideSwitch', () => {
         back: null,
       });
       // A rule switch from there starts a fresh chain from where the user is.
-      expect(decideSwitch(rules, at('home', 'h3'), win(), slack, back).back?.origin).toEqual({
+      expect(decideSwitch(rules, at('home', 'h3'), win(), spotify, back).back?.origin).toEqual({
         profileId: 'home',
         pageId: 'h3',
       });
@@ -265,14 +270,14 @@ describe('decideSwitch', () => {
     });
   });
 
-  it('fallback "page" shows that page, in another profile too; rules still win', () => {
+  it('fallback "page" shows that page, but not from another profile; rules still win', () => {
     const p = config([{ match: { wmClass: 'firefox' }, pageId: 'h2' }], {
       mode: 'page',
-      pageId: 'd1',
+      pageId: 'h3',
     });
     expect(decideSwitch(p, none, firefox, win()).go).toEqual({
-      profileId: 'dev',
-      pageId: 'd1',
+      profileId: 'home',
+      pageId: 'h3',
       by: 'fallback',
     });
     expect(decideSwitch(p, none, win(), firefox).go).toMatchObject({ pageId: 'h2', by: 'rule' });
@@ -337,9 +342,10 @@ describe('createAutoSwitch', () => {
     return { sent, cfg, nav, focus, auto, send, focusOn, shown, tick: (ms: number) => (t += ms) };
   }
 
-  it('switches the page and the profile locally when focus moves, never writing the config', () => {
+  it('switches the page locally when focus moves, never the profile or the config', () => {
     const s = setup([
       { match: { wmClass: 'firefox' }, pageId: 'h2' },
+      { match: { wmClass: 'slack' }, pageId: 'h3' },
       { match: { wmClass: 'code' }, pageId: 'd1' },
     ]);
     s.focusOn(win()); // first context: never a switch
@@ -347,8 +353,11 @@ describe('createAutoSwitch', () => {
     s.focusOn(firefox);
     expect(s.nav.getState().pageByProfile).toEqual({ home: 'h2' });
     expect(s.sent).toEqual([]);
-    s.focusOn(win());
-    expect(s.nav.getState()).toMatchObject({ profileId: 'dev', pageByProfile: { dev: 'd1' } });
+    s.focusOn(slack);
+    expect(s.shown()).toBe('home/h3');
+    s.focusOn(win()); // only Dev has a rule for it: the fallback answers
+    expect(s.nav.getState().profileId).toBe('home');
+    expect(s.shown()).not.toBe('dev/d1');
     expect(s.sent).toEqual([]);
     expect(s.cfg.getState().config?.activeProfileId).toBe('home');
   });
@@ -413,7 +422,7 @@ describe('createAutoSwitch', () => {
   it('goes back after a chain of rule switches, and the mark follows', () => {
     const s = setup([
       { match: { wmClass: 'spotify' }, pageId: 'h2' },
-      { match: { wmClass: 'slack' }, pageId: 'd1' },
+      { match: { wmClass: 'slack' }, pageId: 'h3' },
     ]);
     s.nav.getState().setPage('home', 'h1');
     s.focusOn(win());
@@ -426,10 +435,10 @@ describe('createAutoSwitch', () => {
       app: 'Spotify',
     });
     s.focusOn(slack);
-    expect(s.shown()).toBe('dev/d1');
+    expect(s.shown()).toBe('home/h3');
     // A dialog of Slack: not a focus change.
     s.focusOn({ ...slack, id: '44', title: 'Preferences' });
-    expect(s.shown()).toBe('dev/d1');
+    expect(s.shown()).toBe('home/h3');
     s.focusOn(win());
     expect(s.shown()).toBe('home/h1');
     expect(s.auto.mark.getState().mark).toMatchObject({ pageId: 'h1', by: 'fallback' });
@@ -450,23 +459,23 @@ describe('createAutoSwitch', () => {
   });
 
   it('still switches while a tile reorder is being saved (no dependency on quickSave)', () => {
-    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }]);
+    const s = setup([{ match: { wmClass: 'code' }, pageId: 'h2' }]);
     s.focusOn(firefox);
     expect(s.cfg.getState().quickSave({ ...s.cfg.getState().config! })).toBe(true);
     s.focusOn(win());
-    expect(s.nav.getState().profileId).toBe('dev');
+    expect(s.shown()).toBe('home/h2');
   });
 
   it('waits while a finger is on the deck (swipe or tile drag)', () => {
     let pressed = true;
-    const s = setup([{ match: { wmClass: 'code' }, pageId: 'd1' }], { busy: () => pressed });
+    const s = setup([{ match: { wmClass: 'code' }, pageId: 'h2' }], { busy: () => pressed });
     s.focusOn(firefox);
     s.focusOn(win());
     expect(s.nav.getState().profileId).toBeNull();
     pressed = false;
     s.focusOn(firefox);
     s.focusOn(win());
-    expect(s.nav.getState().profileId).toBe('dev');
+    expect(s.shown()).toBe('home/h2');
   });
 
   it('pauses after a manual page change, and stays off when disabled or editing', () => {

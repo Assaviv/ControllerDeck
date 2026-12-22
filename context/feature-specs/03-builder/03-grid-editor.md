@@ -35,3 +35,9 @@ In edit mode the user can add, move, resize and delete tiles on a page, and chan
 - `save()` now validates the draft with the protocol `Config` schema first and sets `saveError` (also "not connected to the PC" when the socket is down). The bar shows `config.invalid` / local errors and the conflict text; the existing banner offers Reload.
 - Page shown/edited is still the active profile's first page; 03/06 can make `currentPage` take a page id.
 - Tests: `builder/layout.test.ts`, `builder/EditableDeck.test.tsx` (happy-dom + Testing Library: add, delete, page settings, blocked shrink, save → put), `ui/Grid.test.tsx` (no invoke while editing), store tests in `state/config.test.ts`. Root `vitest.config.ts` now includes `*.test.tsx`.
+
+## Turned pages (2026-12-22)
+- A page made for the other way of holding the phone is turned with it: every tile keeps its physical place on the glass, and only its icon and text turn. A 6×3 page held upright shows as 3×6, its left column on top. Chosen over a setting that locks a page to one orientation.
+- Only the view turns (`apps/deck/src/ui/turn.ts`). The config keeps the page as it was made. Reordering, folders and edit mode work on the turned view, and changes are turned back when stored; "Page settings" shows the saved columns and rows.
+- Square pages and PCs (no coarse pointer) are never turned. It goes by `screen.orientation`, not by the window's shape, because the on-screen keyboard changes that.
+- Held upright, the phone can't tell which side was up before, so it assumes the usual one (turned to the left).

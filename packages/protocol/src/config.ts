@@ -135,10 +135,22 @@ for (let level = 0; level < MAX_FOLDER_DEPTH; level++) {
 export const Tile = nested;
 export const Page = pageSchema(Tile);
 
+/**
+ * What the deck does when focus moves to a window no rule matches (rules always win):
+ * `back` returns to the page shown before a rule switched it (the default, also when the
+ * field is absent), `page` shows `pageId`, `stay` leaves the page alone.
+ */
+export const ContextFallback = z.strictObject({
+  mode: z.enum(['back', 'page', 'stay']),
+  pageId: Id.optional(),
+});
+
 export const Profile = z.strictObject({
   id: Id,
   name: Name,
   pages: z.array(Page).min(1).max(MAX_PAGES_PER_PROFILE),
+  /** This profile's own fallback; absent = `Config.contextFallback`. */
+  contextFallback: ContextFallback.optional(),
 });
 
 /** Is there a repeat (`*`, `+`, `{n,}`, `{n,m}` with m > 1) starting at `src[i]`? */
@@ -203,7 +215,8 @@ export function titleRegexProblem(src: string): string | undefined {
 }
 
 /**
- * "When this window is focused, show page X" (evaluated on the deck, first match wins).
+ * "When this window is focused, show page X" (evaluated on the deck, first match wins). A rule
+ * counts only while the deck shows the profile that has its page.
  * `wmClass` also matches the app id without `.desktop`, case-insensitively; with both
  * fields, both must match.
  */
@@ -225,16 +238,6 @@ export const ContextRule = z.strictObject({
       message: 'A rule needs wmClass or titleRegex',
     }),
   pageId: Id,
-});
-
-/**
- * What the deck does when focus moves to a window no rule matches (rules always win):
- * `back` returns to the page shown before a rule switched it (the default, also when the
- * field is absent), `page` shows `pageId`, `stay` leaves the page alone.
- */
-export const ContextFallback = z.strictObject({
-  mode: z.enum(['back', 'page', 'stay']),
-  pageId: Id.optional(),
 });
 
 /** Config-wide settings (synced to every device; per-device ones live on the phone). */
@@ -275,6 +278,14 @@ export const Config = z
     };
     config.profiles.forEach((profile, p) => {
       dup(profile.id, ['profiles', p, 'id']);
+      const own = profile.contextFallback;
+      if (own?.mode === 'page' && !profile.pages.some((g) => g.id === own.pageId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['profiles', p, 'contextFallback', 'pageId'],
+          message: own.pageId ? `Unknown page ${own.pageId}` : 'Pick a page',
+        });
+      }
       profile.pages.forEach((page, g) => {
         // Rules may only point at top-level pages, never at a folder's.
         pageIds.add(page.id);

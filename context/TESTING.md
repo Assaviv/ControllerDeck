@@ -237,6 +237,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [ ] Open the deck: every button has its own vivid colour from what it does (no config change): Web/search blue (GitHub search graphite, YouTube red, Stack Overflow orange), keys violet, apps green, terminal teal, Claude Code coral, VS Code blue, media pink, volume/mic cyan, lock rose, screenshot purple, brightness amber, clipboard lime, scripts gold (dark text), windows indigo, sequences rainbow. Tiles without an action stay grey and dim.
 - [ ] Tap a button: it shrinks and brightens while pressed. On success a white ring pulses around it; on failure a red ring and a short shake; while a slow action runs it gently "breathes". In every case it keeps its colour.
 - [ ] Portrait and landscape both look right (colours, glow, labels readable on yellow/lime).
+- [ ] Turn the phone on a 6×3 page: every tile stays in its physical place, its text turns, sliders run along their long side. Add and move a tile upright, save, turn back → it is where you put it.
 
 ### 03/04–05 Build a tile in the UI (tile inspector + action picker)
 Start: phone in the deck, paired. Long-press empty background (or Settings → **Edit layout**; PC browser: **Edit**).
@@ -287,9 +288,9 @@ Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter
 Set up a rule Spotify → Media (and, for the chain, Slack → a page in another profile). VS Code has no rule.
 - [ ] Rules sheet: the bottom says **When no rule matches** with **Go back** selected and a one-line explanation. A live config without `contextFallback` behaves as Go back.
 - [x] Go back: on Essentials, focus Spotify → Media; focus VS Code → back to Essentials. _(checked 2026-12-22 with simulated touches)_
-- [ ] Chain: Essentials → Spotify (Media) → Slack (its page, other profile) → VS Code → Essentials (not Media).
+- [ ] Chain: Essentials → Spotify (Media) → Slack (its page) → VS Code → Essentials (not Media).
 - [x] Spotify → Media, swipe to another page yourself, focus VS Code → the phone stays where you swiped. _(checked 2026-12-22 with simulated touches)_
-- [ ] **Go to page** + pick a page (try one in another profile) + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
+- [ ] **Go to page** + pick a page + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
 - [x] **Stay** + Save → VS Code leaves the page alone. _(checked 2026-12-22 with simulated touches)_
 - [x] Alt+Tab past Spotify quickly to another app → Media does not flash. Resting on Spotify switches within about a third of a second. _(checked 2026-12-22 with simulated touches)_
 - [ ] Super (Activities overview) and back to the same window → no jump. Overview → a different app → that app's rule / fallback applies.
@@ -301,7 +302,8 @@ Set up a rule Spotify → Media (and, for the chain, Slack → a page in another
 ### Profile per phone
 Needs two devices (phone + PC browser) and two profiles.
 - [ ] Phone: Settings → pick profile B. PC browser stays on profile A. Reload the phone → still B. The PC config's rev does not change (no save, no "changed elsewhere" on the other device even while it is in edit mode).
-- [ ] A "Go to page" button to a page in another profile, and an auto-switch rule to one, move only that device.
+- [ ] A "Go to page" button to a page in another profile moves only that device.
+- [ ] Rules stay in their profile: on Daily, focus VS Code (which only Smart has a rule for) → the phone stays on Daily. On Smart it shows the Code page.
 - [ ] Edit mode → Pages: the chips switch which profile this phone edits (★ marks the default). "Make B the default for new phones" + Save → a newly paired device (or one with cleared site data) opens on B.
 - [ ] Delete the profile the phone is showing (from the other device) → the phone falls back to the default profile.
 - [x] Edit mode → Pages → **Add page** → **Discard** → the deck shows the page you were on before editing (not page 1). _(checked 2026-12-22 with simulated touches)_

@@ -27,6 +27,7 @@ import {
   viewedProfile,
 } from '../state/nav';
 import { FolderBar } from '../ui/FolderBar';
+import { useTurnedPage } from '../ui/turn';
 import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
 import { addTile, removeTile, replacePage, type Cell } from './layout';
@@ -93,10 +94,12 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
   );
   const server = serverTileError(saveError);
   const enabled = useMemo(() => enabledTypes(draft), [draft]);
-  if (!draft || !page || !profile) return null;
   /** The grid being edited: the page's, or that of the innermost open folder. */
   const folder = trail.at(-1);
-  const grid = (folder && folderPage(folder)) ?? page;
+  const saved = (folder && folderPage(folder)) ?? page;
+  // Edited as this phone shows it; everything but the size sheets works on the turned view.
+  const { view: grid, back, turn } = useTurnedPage(saved);
+  if (!draft || !page || !profile || !saved || !grid) return null;
   const marked = new Set(invalid.keys());
   if (server) marked.add(server.tileId);
   // A folder shows the mark of a tile inside it, so the way to the problem is visible.
@@ -117,9 +120,14 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
         : null,
     );
   };
-  const apply = (next: Page | null) => {
-    if (next) setDraft(replacePage(draft, next.id, next));
+  const setGrid = (next: Page) => setDraft(replacePage(draft, saved.id, back(next)));
+  const added = (next: Page | null) => {
+    if (next) setGrid(next);
     else setNotice('That cell is taken.');
+    setSheet(null);
+  };
+  const resized = (next: Page) => {
+    setDraft(replacePage(draft, next.id, next));
     setSheet(null);
   };
 
@@ -172,12 +180,12 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
             )}
             <div className="min-h-0 flex-1">
               <GridEditor
-                key={grid.id}
+                key={`${grid.id} ${turn}`}
                 page={grid}
                 onChange={(p) => {
                   noteDeleted(p);
                   // The inspector stays open on its tile (and disappears if it was trashed).
-                  setDraft(replacePage(draft, grid.id, p));
+                  setGrid(p);
                 }}
                 onAdd={(at) => setSheet({ kind: 'add', at, on: grid.id })}
                 // Tapping a folder goes inside; holding it (or the pencil inside) edits the tile.
@@ -203,11 +211,12 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
             key={selected.id}
             tile={selected}
             page={grid}
-            onPage={(p) => setDraft(replacePage(draft, grid.id, p))}
+            onPage={setGrid}
             onDelete={() => {
               const next = removeTile(grid, selected.id);
               noteDeleted(next);
-              apply(next);
+              setGrid(next);
+              setSheet(null);
             }}
             onClose={() => setSheet(null)}
             serverError={server?.tileId === selected.id ? server.message : undefined}
@@ -238,7 +247,7 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
           types={addableTypes(enabled, pcTileTypes).filter(
             (d) => d.type !== 'folder' || trail.length < MAX_FOLDER_DEPTH,
           )}
-          onAdd={(t) => apply(addTile(grid, t))}
+          onAdd={(t) => added(addTile(grid, t))}
           onClose={() => setSheet(null)}
         />
       )}
@@ -265,10 +274,10 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
         />
       )}
       {sheet?.kind === 'page' && (
-        <PageSettingsSheet page={page} onApply={apply} onClose={() => setSheet(null)} />
+        <PageSettingsSheet page={page} onApply={resized} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'folder-size' && sheet.on === grid.id && (
-        <PageSettingsSheet folder page={grid} onApply={apply} onClose={() => setSheet(null)} />
+        <PageSettingsSheet folder page={saved} onApply={resized} onClose={() => setSheet(null)} />
       )}
     </div>
   );
