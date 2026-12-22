@@ -6,7 +6,7 @@ The deck works the same over Bluetooth as over the cable, and moves between the 
 ## Implementation
 1. **Split `DeckSocket`** (`apps/deck/src/net/socket.ts`) into the part that stays (requests, timeouts, listeners, reconnecting) and a `Transport` with `open`, `send`, `close` and events:
    - `net/wsTransport.ts`: today's WebSocket code, moved without changes in behaviour.
-   - `net/serialTransport.ts`: Web Serial, with the shared framing and link messages from [02](02-daemon-link.md).
+   - `net/serialTransport.ts`: Web Serial, with the shared `SerialLink` from [02](02-daemon-link.md).
 
    Tiles, stores and the builder keep using `socket` and don't know which one is active.
 2. **Serial transport:**
@@ -27,7 +27,7 @@ The deck works the same over Bluetooth as over the cable, and moves between the 
    - Only one connection is live. The old one is closed before `hello` is sent on the new one.
 4. **Switching is a reconnect.** `hello`, the subscriptions and the config are sent again, as after a cable replug today. Unsaved edits survive, and Claude sounds, vibration and speech don't repeat: the existing reconnect rules cover both.
 5. **An action in flight when the link drops** fails with the normal error feedback. It is **never sent again** on the other connection, because it may already have run.
-6. **Trackpad and sliders:** still at most one message per frame. If the previous write hasn't finished, add the movement to the next one instead of queueing it, so the pointer never lags further and further behind. 01 measured almost 2 s of lag without this. Count a write as finished when it is confirmed, with a few allowed in flight: waiting for each one gave only about 10 updates a second.
+6. **Trackpad and sliders:** still at most one message per frame. If the previous write hasn't finished, add the movement to the next one instead of queueing it, so the pointer never lags further and further behind. 01 measured almost 2 s of lag without this. `SerialLink.inFlight` shows when to merge.
 7. **Hidden app:** the link may be closed by Android. On return, reconnect as today.
 8. **Version check:** a deck cached on the phone can now be older than the daemon. A `version_mismatch` over Bluetooth shows "Plug in the cable once to update the app".
 

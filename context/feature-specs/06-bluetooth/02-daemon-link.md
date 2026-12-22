@@ -4,11 +4,12 @@
 When Bluetooth is turned on for ControllerDeck, a paired phone can connect to the daemon over RFCOMM and use every feature it has over the cable.
 
 ## Implementation
-1. **Shared framing** (`packages/protocol/src/framing.ts`, used by both ends): one JSON message per line, ending in `\n`, UTF-8. `JSON.stringify` never produces a raw newline, so no escaping is needed. The decoder takes arbitrary chunks, handles a character split across two chunks, and fails the link when a line is over its limit: 4 KiB before `hello`, 1 MiB after (the same as the WebSocket).
-   - **Sent in pieces.** One large write locks the link up ([01](01-feasibility.md), row 9). A sender writes at most 4 KiB, then waits for the other side's `{"link":"ack"}` before writing more. The receiver confirms every 4 KiB it has read. Small messages fit in the allowance and never wait.
-2. **Link messages:** a serial link has no close codes and no built-in ping, so besides `ack` these lines exist only at this level and never reach the message handlers:
-   - `{"link":"ping"}` and `{"link":"pong"}`: each side pings after 5 s without receiving anything, and drops the link after 12 s of silence.
-   - `{"link":"close","code":4401,"reason":"…"}`: sent before hanging up, so the phone can tell "revoked" from "out of range".
+1. **Shared link code** (`packages/protocol/src/serial-link.ts`, class `SerialLink`, used by both ends; written before 02 and 03 so they can't disagree). It turns the byte stream into messages and back, and has no timers or sockets of its own.
+   - Small frames: kind (1 byte), length (2 bytes), payload up to 900 bytes. Messages are split over frames. Lines of JSON, the first idea, could deadlock: with a large message going each way, a confirmation could not get out in the middle of a line.
+   - **Confirmed pieces.** One large write locks the link up ([01](01-feasibility.md), row 9), so at most 8 KiB is on its way unconfirmed.
+   - Messages stay in order: a small one waits for a large one ahead of it.
+   - The daemon sets `maxMessage` to 4 KiB until `hello`; after that it is 1 MiB, the same as the WebSocket.
+2. **Link frames** besides messages: confirmation, ping / pong (ping after 5 s of silence, give up after 12 s) and close with a code and reason, so the phone can tell "revoked" from "out of range".
 3. **Small socket interface** (`apps/daemon/src/ws/socket.ts`): `handleConnection` and the services take the `ws` library's `WebSocket` type but use only `send`, `close`, `readyState`, `OPEN` and the `message` / `close` events. Introduce a `DeckSocket` interface with just those, and use it in their place. The WebSocket already satisfies it, so the cable path does not change.
 4. **Helper process** (`apps/daemon/src/bluetooth/helper.py`): Node has no RFCOMM sockets, so a small Python helper does it, as the trackpad already does for ydotoold. It registers the service, accepts a connection and copies bytes between it and its stdin/stdout. It does not parse messages.
    - Options: our UUID, `Name: "ControllerDeck"`, `Role: "server"`, `RequireAuthentication: true` and `RequireAuthorization: false` (the pairing is the permission; 01 saw no prompt).
@@ -33,12 +34,12 @@ When Bluetooth is turned on for ControllerDeck, a paired phone can connect to th
 - `python3-dbus` and `python3-gobject` (system packages). `install.sh` checks for them.
 
 ## Check When Done
-- [ ] Framing tests: chunks split anywhere, including inside a Hebrew character; several messages in one chunk; a line over the limit; invalid JSON.
+- [x] Link tests: pieces split anywhere, including inside a Hebrew character; a message over the limit; bad data; the window; ping and close. (`packages/protocol/src/serial-link.test.ts`)
 - [ ] The existing server tests for pairing, invoke, config and status also pass over a fake Bluetooth link.
 - [ ] Any message before `hello` other than `hello` / `pair.*` closes the link. So does 10 s of silence.
 - [ ] Revoking the phone closes its Bluetooth link, and the phone shows that it was revoked.
 - [ ] With the setting off, `bluetoothctl show` does not list our UUID.
-- [ ] 200 KB each way arrives complete, and small messages still get through during the transfer.
+- [ ] 200 KB each way arrives complete, also both ways at once.
 - [ ] A device that isn't paired with the PC cannot connect.
 - [ ] Killing the helper: it comes back, and the phone reconnects.
 - [ ] A drag lock on the trackpad is released when the link drops.

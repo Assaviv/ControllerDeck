@@ -9,7 +9,7 @@ A second way to connect the phone to the PC: **Bluetooth**, next to the USB cabl
 | 03 | [Bluetooth transport on the phone](03-deck-transport.md) | Deck | 01 (testing needs 02) | ⬜ Not started | |
 | 04 | [Connection settings and setup guide](04-settings-and-setup.md) | Deck + Daemon | 02, 03 | ⬜ Not started | |
 
-01 is done, and 02–04 include what it found. 02 and 03 can then run in parallel: they share only the framing described below.
+01 is done, and 02–04 include what it found. 02 and 03 can then run in parallel: they share only `SerialLink` in `packages/protocol`, which is written first and is on both branches.
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
