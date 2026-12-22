@@ -67,13 +67,13 @@ export function FactBody(props: { caption: string; fact: Fact; format: StatusFor
   if (format === 'bar' && percent !== undefined) {
     return (
       <>
-        <div className="flex w-full min-w-0 flex-col gap-1.5 px-3">
+        <div className="flex w-full min-w-0 flex-col gap-1.5 px-2.5">
           {/* The bar has a name of its own for screen readers: "Context, 62 percent". */}
           <div
             aria-hidden
-            className="flex min-w-0 items-baseline justify-between gap-1 text-sm font-semibold"
+            className="flex flex-wrap items-baseline justify-between gap-x-1 text-sm font-semibold"
           >
-            <span className="min-w-0 truncate">{caption}</span>
+            <span className="max-w-full truncate">{caption}</span>
             <span className={`shrink-0 tabular-nums ${levelCls(percent)}`}>{value}</span>
           </div>
           {/* Inside a button only text is read, not a meter. */}

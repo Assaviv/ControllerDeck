@@ -103,9 +103,11 @@ export function setupLine(s: ClaudeSession): string {
   return [s.model, s.effort && `${s.effort} effort`, mode].filter(Boolean).join(' · ');
 }
 
+const needsInput = (s: ClaudeSession) => s.state === 'needs-input';
+
 /**
- * Sessions in an order that doesn't follow the events, so tabs stay where they are, with a
- * name each: two sessions of one project are "Deck" and "Deck 2".
+ * Sessions with a name each: two of one project are "Deck" and "Deck 2". Those that need input
+ * come first. Otherwise the order doesn't follow the events, so tabs stay where they are.
  */
 export function sessionTabs(sessions: readonly ClaudeSession[]) {
   const seen = new Map<string, number>();
@@ -116,5 +118,6 @@ export function sessionTabs(sessions: readonly ClaudeSession[]) {
       const n = (seen.get(name) ?? 0) + 1;
       seen.set(name, n);
       return { session, name: n > 1 ? `${name} ${n}` : name };
-    });
+    })
+    .sort((a, b) => Number(needsInput(b.session)) - Number(needsInput(a.session)));
 }

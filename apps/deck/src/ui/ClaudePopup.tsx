@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ClaudeDetail, ClaudeSession, ClaudeValue } from '@controllerdeck/protocol';
 import { Sheet } from '../builder/Sheet';
 import { useClaudePopup } from '../state/claudePopup';
@@ -73,17 +73,31 @@ function Asking({ s }: { s: ClaudeSession }) {
   );
 }
 
-/** One button per session. They wrap, so one that needs input is never out of sight. */
+/**
+ * One button per session. They wrap, but on a low landscape screen they share one line that
+ * scrolls, or eight of them would push everything else out of sight.
+ */
 function Tabs(props: { sessions: ClaudeSession[]; id: string; onPick: (id: string) => void }) {
+  const picked = useRef<HTMLButtonElement>(null);
+  useEffect(
+    () => picked.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' }),
+    [props.id],
+  );
   return (
-    <div role="group" aria-label="Sessions" className="flex flex-wrap gap-2">
+    <div
+      role="group"
+      aria-label="Sessions"
+      // The padding leaves room for the ring, which scrolling would cut off.
+      className="-m-1 flex flex-wrap gap-2 p-1 land:flex-nowrap land:overflow-x-auto land:[scrollbar-width:none]"
+    >
       {sessionTabs(props.sessions).map(({ session: s, name }) => (
         <button
           key={s.sessionId}
+          ref={s.sessionId === props.id ? picked : undefined}
           type="button"
           aria-pressed={s.sessionId === props.id}
           onClick={() => props.onPick(s.sessionId)}
-          className={`flex min-h-11 max-w-full items-center gap-2 rounded-xl px-3 ${
+          className={`flex min-h-11 max-w-full shrink-0 scroll-mx-1 items-center gap-2 rounded-xl px-3 land:max-w-48 ${
             s.sessionId === props.id ? 'bg-sky-900/60 ring-2 ring-sky-400' : 'bg-slate-800'
           }`}
         >
