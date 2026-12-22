@@ -440,6 +440,21 @@ Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Ch
 - [ ] Edit mode → nothing is said.
 - [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).
 
+### 06/02 Bluetooth link on the PC
+Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone **over the cable** (an older deck refuses the new setting). There is no switch in the app yet (06/04): add `"bluetooth": true` to `"settings"` in `~/.config/controllerdeck/config.json` and save. The items that need the phone also need 06/03.
+- [ ] The daemon log says `waiting for a phone`, and `bluetoothctl show | grep -i dc660719` finds our UUID.
+- [ ] Set it to `false` → the UUID is gone at once, a phone on Bluetooth disconnects, and the cable still works. Back to `true` → the UUID returns.
+- [ ] Turn Bluetooth off in GNOME → one log line with `adapter-off`, no more after that. Turn it on again → `waiting for a phone`, and the phone can connect.
+- [ ] `systemctl restart bluetooth` (asks for your password) → registered again by itself.
+- [ ] Phone connected by Bluetooth: buttons, status tiles, sliders, trackpad, prompts and saving a layout all work.
+- [ ] Remove the phone under Devices on the PC → its Bluetooth link closes and it shows the pairing screen.
+- [ ] Hold a drag lock on the trackpad and turn Bluetooth off on the phone → the mouse button is released within about 15 s.
+- [ ] `pkill -f controllerdeck/bluetooth` (kills the helper) → back within a few seconds, and the phone reconnects.
+- [ ] Walk out of range and back → the phone reconnects, and isn't blocked by its old link.
+- [ ] A phone or laptop that isn't paired with the PC cannot connect.
+- [ ] `ss -ltnp 'sport = :7420'` still shows only `127.0.0.1`.
+- [ ] Stop the daemon → no `python3` helper is left running, and the UUID is gone.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
