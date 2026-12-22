@@ -80,6 +80,28 @@ describe('state keys', () => {
   });
 });
 
+describe('claude.usage', () => {
+  const schema = stateValueSchema('claude.usage');
+  const limit = { kind: 'session', group: 'session', percent: 37, severity: 'normal' };
+
+  it('is a key with one shape per state', () => {
+    expect(StateKey.safeParse('claude.usage').success).toBe(true);
+    const ok = { state: 'ok', at: 1, limits: [{ ...limit, active: true }] };
+    expect(schema.safeParse(ok).success).toBe(true);
+    for (const state of ['signed-out', 'no-limits', 'unavailable', 'no-cli'])
+      expect(schema.safeParse({ state, at: 1 }).success, state).toBe(true);
+  });
+
+  it('refuses anything else, such as an account name', () => {
+    for (const v of [
+      { state: 'ok', at: 1 },
+      { state: 'no-cli', at: 1, email: 'a@example.com' },
+      { state: 'ok', at: 1, limits: [{ ...limit, active: true, percent: -1 }] },
+    ])
+      expect(schema.safeParse(v).success).toBe(false);
+  });
+});
+
 describe('status tile props', () => {
   it('git needs a repo and only git has one; format defaults to text', () => {
     expect(StatusProps.parse({ source: 'sys.cpu' })).toEqual({ source: 'sys.cpu', format: 'text' });

@@ -18,6 +18,7 @@ export const FIXED_STATE_KEYS = [
   'claude',
   'system.brightness',
   'media.position',
+  'claude.usage',
 ] as const;
 export type FixedStateKey = (typeof FIXED_STATE_KEYS)[number];
 
@@ -263,6 +264,57 @@ export const ClaudeValue = z.strictObject({
   sessions: z.array(ClaudeSession).max(MAX_CLAUDE_SESSIONS),
 });
 
+/** Caps for the plan usage (09/02); the daemon clips to them. */
+export const CLAUDE_USAGE_LIMITS = { word: 64, label: 128, rows: 16 } as const;
+const U = CLAUDE_USAGE_LIMITS;
+
+/** One plan limit, as Claude Code reports it. The plan decides which ones exist. */
+export const ClaudeLimit = z.strictObject({
+  /** `session` = 5 hours, `weekly_all` = week. Others can appear at any time, and several rows
+   * can share a kind (one per model): `kind` + `label` tell them apart. */
+  kind: z.string().min(1).max(U.word),
+  group: z.string().max(U.word),
+  /** Share used. 100 = full; not capped, so clamp it for a bar. */
+  percent: z.number().min(0),
+  /** Epoch ms, rounded to the minute. Missing when the report has no reset time. */
+  resetsAt: Time.optional(),
+  /** What the row is for (a model's name), when it isn't the whole plan. */
+  label: z.string().min(1).max(U.label).optional(),
+  /** Claude Code's own reading: `normal`, `warning`, `critical`, or a new word. */
+  severity: z.string().max(U.word),
+  /** The row Claude Code itself would show if it could show only one. */
+  active: z.boolean(),
+});
+
+/** Usage credits, only while they are switched on. Amounts are in the currency's smallest unit
+ * (cents for USD). */
+export const ClaudeCredits = z.strictObject({
+  used: z.number().min(0).optional(),
+  limit: z.number().min(0).optional(),
+  percent: z.number().min(0).optional(),
+  currency: z.string().min(1).max(U.word).optional(),
+});
+
+/**
+ * How much of the Claude plan is used (09/02). `at` = when the PC got this answer. When asking
+ * fails, the last `ok` value stays, with its old `at`.
+ */
+export const ClaudeUsageValue = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('ok'),
+    at: Time,
+    /** In Claude Code's order. Empty only when there are `credits`. */
+    limits: z.array(ClaudeLimit).max(U.rows),
+    credits: ClaudeCredits.optional(),
+  }),
+  z.strictObject({
+    /** `no-limits`: an account without a plan (API key). `unavailable`: no answer that could be
+     * read, and none before it. `no-cli`: only the VS Code extension is installed, or nothing. */
+    state: z.enum(['signed-out', 'no-limits', 'unavailable', 'no-cli']),
+    at: Time,
+  }),
+]);
+
 export type CpuValue = z.infer<typeof CpuValue>;
 export type MemValue = z.infer<typeof MemValue>;
 export type NowPlayingValue = z.infer<typeof NowPlayingValue>;
@@ -275,6 +327,8 @@ export type ClaudeContext = z.infer<typeof ClaudeContext>;
 export type ClaudeTokens = z.infer<typeof ClaudeTokens>;
 export type ClaudeSession = z.infer<typeof ClaudeSession>;
 export type ClaudeValue = z.infer<typeof ClaudeValue>;
+export type ClaudeLimit = z.infer<typeof ClaudeLimit>;
+export type ClaudeUsageValue = z.infer<typeof ClaudeUsageValue>;
 
 /** The value schema for a key (git keys share one). */
 export function stateValueSchema(key: StateKey): z.ZodType {
@@ -293,6 +347,8 @@ export function stateValueSchema(key: StateKey): z.ZodType {
       return BrightnessValue;
     case 'media.position':
       return MediaPositionValue;
+    case 'claude.usage':
+      return ClaudeUsageValue;
     default:
       return GitValue;
   }
