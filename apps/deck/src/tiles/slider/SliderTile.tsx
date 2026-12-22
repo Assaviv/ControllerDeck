@@ -29,8 +29,8 @@ import {
 
 // The slider tile (05/04). Dragging the track sends `slider.set` at most once per animation
 // frame and once more on release; the PC's value (the target's state key) moves the thumb
-// otherwise. A drag is relative (a tap never jumps the volume), never turns the page and
-// never picks the tile up for reordering; the caption above the track still does.
+// otherwise. A drag is relative (a tap never jumps the volume) and never turns the page.
+// Held still first, the tile is picked up for reordering instead, like every other tile.
 
 /** After release the dragged value stays up this long, so the PC's next poll can catch up. */
 export const HOLD_MS = 1500;
@@ -219,6 +219,19 @@ export function SliderTile({ tile, host, disabled }: TileRenderProps) {
     [scroll, tile.id],
   );
 
+  // Held still: the tile was picked up, so this is a move and not a slider drag. Undo what a
+  // slight movement before that may have sent.
+  useEffect(() => {
+    const d = drag.current;
+    if (!lifted || !d) return;
+    drag.current = null;
+    cancelAnimationFrame(d.raf);
+    window.clearInterval(d.keepalive);
+    if (d.sent !== null && d.sent !== d.start)
+      socket.send({ type: 'slider.set', tileId: tile.id, value: d.start });
+    setLocal(null);
+  }, [lifted, tile.id]);
+
   const send = (value: number) =>
     socket.send({ type: 'slider.set', tileId: tile.id, value: Math.round(value * 1e4) / 1e4 });
 
@@ -349,9 +362,6 @@ export function SliderTile({ tile, host, disabled }: TileRenderProps) {
           onPointerUp: end,
           onPointerCancel: end,
           onLostPointerCapture: end,
-          // The tile's long-press reorder (dnd-kit) listens for these: not on the track.
-          onMouseDown: (e) => e.stopPropagation(),
-          onTouchStart: (e) => e.stopPropagation(),
         }}
       />
     </div>
