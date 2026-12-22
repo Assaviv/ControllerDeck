@@ -22,6 +22,8 @@ import { ContextStore } from './context/store.js';
 import type { ShellApi } from './dbus/shell.js';
 import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
+import { ClaudeStatus } from './status/claude.js';
+import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -33,6 +35,8 @@ declare module 'fastify' {
       context: ContextStore;
       /** Live status-tile values (05/02). */
       status: StatusHub;
+      /** Claude Code sessions, fed by `POST /hooks/claude` (05/03). */
+      claude: ClaudeStatus;
     };
     /** The config file, synced to clients by `ws/config-sync.ts`. */
     config: ConfigStore;
@@ -55,7 +59,8 @@ export interface ServerOptions {
   context?: ContextStore;
   /** The GNOME extension client, handed to connectors as `ctx.shell`. */
   shell?: ShellApi;
-  /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. */
+  /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. The
+   * `claude` provider (fed by the hook route) is always added in front. */
   statusProviders?: StatusProvider[];
   /** Phones the adb watcher sees, for the status panel (03/07). main.ts wires the watcher. */
   adbDevices?: () => AdbDeviceInfo[] | undefined;
@@ -109,8 +114,10 @@ export async function buildServer(opts: ServerOptions) {
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());
   const statusLog = app.log.child({ module: 'status' });
+  const claude = new ClaudeStatus();
+  registerClaudeHook(app, await loadHookToken(cfgDir), claude);
   const status = new StatusHub({
-    providers: opts.statusProviders ?? defaultStatusProviders(statusLog),
+    providers: [claude.provider(), ...(opts.statusProviders ?? defaultStatusProviders(statusLog))],
     allowedGitDirs: () => gitDirsInConfig(config.get()),
     log: statusLog,
   });
@@ -160,6 +167,7 @@ export async function buildServer(opts: ServerOptions) {
     prompts,
     context,
     status,
+    claude,
     revokeDevice: (id: string) => revokeDevice(ctx, id),
   });
   app.get('/ws', { websocket: true }, (socket) => handleConnection(socket, ctx));

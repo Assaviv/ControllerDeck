@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CirclePause, CirclePlay, CircleStop, GitBranch } from 'lucide-react';
 import {
   STATUS_SOURCES,
   StatusProps,
   stateKeyOf,
+  type ClaudeState,
+  type ClaudeValue,
   type CpuValue,
   type GitValue,
   type MemValue,
@@ -16,6 +18,7 @@ import {
 import { tileSurface } from '../../ui/colors';
 import { shortAppName, useFocus } from '../../state/focus';
 import { useStateKey } from '../../state/status';
+import * as haptics from '../../device/haptics';
 import { useTilePress } from '../usePress';
 import type { TilePreviewProps, TileRenderProps } from '../define';
 
@@ -35,6 +38,7 @@ export const FORMATS_FOR: Record<StatusSource, readonly StatusFormat[]> = {
   volume: ['text', 'big-number', 'bar'],
   git: ['text'],
   'window.active': ['text'],
+  claude: ['text'],
 };
 
 /**
@@ -271,6 +275,61 @@ function WindowBody({ label }: { label?: string }) {
   );
 }
 
+const CLAUDE_LOOK: Record<ClaudeState, { text: string; dot: string }> = {
+  working: { text: 'Working…', dot: 'bg-sky-400' },
+  'needs-input': { text: 'Needs input', dot: 'bg-amber-400 animate-pulse' },
+  done: { text: 'Done', dot: 'bg-emerald-400' },
+};
+
+function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
+  const newest = v === undefined ? undefined : (v as ClaudeValue).sessions[0];
+  if (!newest) {
+    return (
+      <>
+        <Caption>{label || 'Claude'}</Caption>
+        <Line className="text-sm opacity-70">{v === undefined ? NO_DATA : 'No session'}</Line>
+      </>
+    );
+  }
+  const look = CLAUDE_LOOK[newest.state];
+  return (
+    <>
+      <Caption>{label || newest.project || 'Claude'}</Caption>
+      <span className="flex max-w-full min-w-0 items-center gap-1.5 px-2">
+        <span
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${look.dot}`}
+          data-testid="claude-state"
+          data-state={newest.state}
+        />
+        <span className="min-w-0 truncate text-sm font-semibold">{look.text}</span>
+      </span>
+      {newest.message && <Line className="text-xs opacity-80">{newest.message}</Line>}
+    </>
+  );
+}
+
+/**
+ * Vibrates when the newest Claude session changes to needs-input or done. Only a change
+ * counts: the first value after mounting or reconnecting (`undefined` before it) is just
+ * remembered, so opening the app or a reconnect never buzzes.
+ */
+export function useClaudeHaptics(value: unknown): void {
+  const last = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (value === undefined) {
+      last.current = undefined;
+      return;
+    }
+    const s = (value as ClaudeValue).sessions[0];
+    const now = s ? `${s.sessionId}\n${s.state}` : '';
+    const prev = last.current;
+    last.current = now;
+    if (prev === undefined || prev === now || !s) return;
+    if (s.state === 'needs-input') haptics.needsInput();
+    else if (s.state === 'done') haptics.done();
+  }, [value]);
+}
+
 /** What the tile shows for `props`, given the key's value (ignored by deck-local sources). */
 export function StatusBody(props: { tile: Tile; props: StatusProps; value: unknown }) {
   const { source, format, repo } = props.props;
@@ -288,6 +347,9 @@ export function StatusBody(props: { tile: Tile; props: StatusProps; value: unkno
       break;
     case 'git':
       body = <GitBody label={label} repo={repo} v={props.value} />;
+      break;
+    case 'claude':
+      body = <ClaudeBody label={label} v={props.value} />;
       break;
     default:
       body = (
@@ -323,6 +385,7 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
   const { flash, flashCls, press } = useTilePress(tile, onNavigate);
   const { props, valid } = readProps(tile);
   const value = useStateKey(valid ? stateKeyOf(props) : null);
+  useClaudeHaptics(props.source === 'claude' ? value : undefined);
   const surface = tileSurface(tile);
   const act = !!tile.action;
 

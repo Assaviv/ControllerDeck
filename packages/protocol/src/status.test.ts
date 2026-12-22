@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_CLAUDE_SESSIONS,
   ClientMessage,
   ServerMessage,
   StateKey,
@@ -47,6 +48,24 @@ describe('state keys', () => {
     expect(git.safeParse({ branch: null, ahead: 0, behind: 0, changed: 2 }).success).toBe(true);
     expect(git.safeParse({ error: 'not a git repository' }).success).toBe(true);
   });
+
+  it('claude is a key with a capped, typed session list', () => {
+    expect(StateKey.safeParse('claude').success).toBe(true);
+    const schema = stateValueSchema('claude');
+    const session = {
+      sessionId: 's1',
+      state: 'needs-input',
+      project: 'ControllerDeck',
+      message: 'Claude needs your permission to use Bash',
+      at: 1,
+    };
+    expect(schema.safeParse({ sessions: [] }).success).toBe(true);
+    expect(schema.safeParse({ sessions: [session] }).success).toBe(true);
+    expect(schema.safeParse({ sessions: [{ ...session, state: 'idle' }] }).success).toBe(false);
+    expect(schema.safeParse({ sessions: [{ ...session, extra: 1 }] }).success).toBe(false);
+    const many = Array.from({ length: MAX_CLAUDE_SESSIONS + 1 }, () => session);
+    expect(schema.safeParse({ sessions: many }).success).toBe(false);
+  });
 });
 
 describe('status tile props', () => {
@@ -61,6 +80,7 @@ describe('status tile props', () => {
     expect(stateKeyOf(StatusProps.parse({ source: 'clock' }))).toBeNull();
     expect(stateKeyOf(StatusProps.parse({ source: 'window.active' }))).toBeNull();
     expect(stateKeyOf(StatusProps.parse({ source: 'volume' }))).toBe('volume');
+    expect(stateKeyOf(StatusProps.parse({ source: 'claude' }))).toBe('claude');
     expect(stateKeyOf(StatusProps.parse({ source: 'git', repo: '/r' }))).toBe('git:/r');
   });
 

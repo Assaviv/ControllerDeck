@@ -1,6 +1,6 @@
 # ControllerDeck — manual test guide
 
-One guide for everything that is built so far (features 01, 02, 03/01–07, 04/01–04, 05/01–02, plus the colourful deck).
+One guide for everything that is built so far (features 01, 02, 03/01–07, 04/01–04, 05/01–03, plus the colourful deck).
 Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
 
 Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch `main`).
@@ -352,6 +352,18 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
    - [ ] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes.
    - [ ] While in edit mode, Import and Restore are disabled ("Finish editing…").
 6. **History** — the list shows the saved revs with times (newest first) → **Restore…** on an older one → the same summary → **Replace config** → the layout goes back; the history now also lists the version you just replaced, so you can undo the restore.
+
+### 05/03 Claude Code hooks
+Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/controllerdeck/hook-token`, mode 0600, on first start), then **rerun `scripts/install.sh`** (it backs up `~/.claude/settings.json` to `settings.json.controllerdeck-bak.<date>.<pid>` and adds the hook for Notification, Stop and UserPromptSubmit; needs `jq`). Restart any open Claude Code sessions so they load the hooks. Reload the app on the phone.
+- [ ] `jq .hooks ~/.claude/settings.json` shows one `…/scripts/hooks/claude-hook.sh` entry under each of the three events, your other settings unchanged. Rerun `install.sh` → "already set", no new backup, no duplicates.
+- [ ] Edit mode → add a Status tile → Shows **Claude Code**: the Action section gets "Switch to app" → Ptyxis (change it if you use another terminal). Save. The tile shows "Claude" / "No session" (or the latest session).
+- [ ] Start a `claude` session in a project and send a prompt → the tile shows the project name and a blue "Working…". When it finishes → green "Done" and **one long vibration**.
+- [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working…
+- [ ] A second session in another project → the tile follows whichever session reported last.
+- [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
+- [ ] Tap the tile → the terminal comes to the front on the PC (needs the GNOME extension).
+- [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
+- [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
 
 ## 6. Troubleshooting
 
