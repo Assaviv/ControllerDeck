@@ -2,6 +2,6 @@
   "uuid": "controllerdeck@local",
   "name": "ControllerDeck",
   "description": "Reports the focused window and carries out window actions over D-Bus (org.controllerdeck.Shell) for the ControllerDeck daemon.",
-  "shell-version": ["50"],
+  "shell-version": ["46", "47", "48", "49", "50"],
   "version-name": "0.1.0"
 }
