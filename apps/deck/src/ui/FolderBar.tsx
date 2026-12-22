@@ -33,7 +33,8 @@ export function FolderBar(props: {
         {names.map((name, level) => {
           const here = level === trail.length;
           return (
-            <li key={level} className="flex min-w-0 items-center">
+            // The open folder's own name is the last to be cut off.
+            <li key={level} className={`flex min-w-0 items-center ${here ? '' : 'shrink-10'}`}>
               {level > 0 && (
                 <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-slate-500" />
               )}

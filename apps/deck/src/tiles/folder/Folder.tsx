@@ -17,7 +17,7 @@ function Chips({ tile, compact }: TilePreviewProps) {
       <span
         key={t.id}
         data-testid="folder-chip"
-        className={`flex items-center justify-center overflow-hidden rounded-md ${surface.text}`}
+        className={`flex min-h-0 items-center justify-center overflow-hidden rounded-md ${surface.text}`}
         style={{ ...surface.style, boxShadow: undefined }}
       >
         {isEmojiIcon(t.icon) ? (
@@ -33,7 +33,7 @@ function Chips({ tile, compact }: TilePreviewProps) {
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 grid-cols-2 grid-rows-2 gap-1 rounded-xl bg-black/25 p-1 ${compact ? 'h-10 w-10' : 'h-14 w-14'}`}
+      className={`grid aspect-square shrink-0 grid-cols-2 grid-rows-2 gap-1 rounded-xl bg-black/25 p-1 ${compact ? 'h-10' : 'h-14 max-h-[55%]'}`}
     >
       {first.map(chip)}
     </span>
