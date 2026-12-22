@@ -19,6 +19,7 @@ import { tileSurface } from '../../ui/colors';
 import { shortAppName, useFocus } from '../../state/focus';
 import { useStateKey } from '../../state/status';
 import * as haptics from '../../device/haptics';
+import * as sound from '../../device/sound';
 import { useTilePress } from '../usePress';
 import { isEditing } from '../../state/config';
 import { claudePopupStore } from '../../state/claudePopup';
@@ -313,11 +314,11 @@ function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
 }
 
 /**
- * Vibrates when the newest Claude session changes to needs-input or done. Only a change
- * counts: the first value after mounting or reconnecting (`undefined` before it) is just
- * remembered, so opening the app or a reconnect never buzzes.
+ * Vibrates and plays a sound when the newest Claude session changes to needs-input or done.
+ * Only a change counts: the first value after mounting or reconnecting (`undefined` before it)
+ * is just remembered, so opening the app or a reconnect never buzzes or chimes.
  */
-export function useClaudeHaptics(value: unknown): void {
+export function useClaudeAlerts(value: unknown): void {
   const last = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (value === undefined) {
@@ -329,8 +330,13 @@ export function useClaudeHaptics(value: unknown): void {
     const prev = last.current;
     last.current = now;
     if (prev === undefined || prev === now || !s) return;
-    if (s.state === 'needs-input') haptics.needsInput();
-    else if (s.state === 'done') haptics.done();
+    if (s.state === 'needs-input') {
+      haptics.needsInput();
+      sound.claudeNeedsInput();
+    } else if (s.state === 'done') {
+      haptics.done();
+      sound.claudeDone();
+    }
   }, [value]);
 }
 
@@ -389,7 +395,7 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
   const { flash, flashCls, press } = useTilePress(tile, onNavigate);
   const { props, valid } = readProps(tile);
   const value = useStateKey(valid ? stateKeyOf(props) : null);
-  useClaudeHaptics(props.source === 'claude' ? value : undefined);
+  useClaudeAlerts(props.source === 'claude' ? value : undefined);
   const surface = tileSurface(tile);
   const act = !!tile.action;
   // Claude waiting on the user: the tap also shows what it is asking (its action still runs).

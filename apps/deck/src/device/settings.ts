@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 
 export interface Settings {
   vibration: boolean;
+  /** Loudness of the sound effects, 0–100; 0 = off. */
+  effectsVolume: number;
   keepAwake: boolean;
   /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
   autoSwitch: boolean;
@@ -10,7 +12,13 @@ export interface Settings {
 }
 
 const KEY = 'controllerdeck.settings';
-const DEFAULTS: Settings = { vibration: true, keepAwake: true, autoSwitch: true, focusPopup: true };
+const DEFAULTS: Settings = {
+  vibration: true,
+  effectsVolume: 50,
+  keepAwake: true,
+  autoSwitch: true,
+  focusPopup: true,
+};
 
 export function loadSettings(): Settings {
   try {

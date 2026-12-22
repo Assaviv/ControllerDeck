@@ -1,5 +1,6 @@
-import { MonitorSmartphone, Pencil, Puzzle, Wand2 } from 'lucide-react';
+import { MonitorSmartphone, Pencil, Puzzle, Volume2, VolumeX, Wand2 } from 'lucide-react';
 import type { Settings } from '../device/settings';
+import * as sound from '../device/sound';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
 import { shortAppName, useFocus } from '../state/focus';
@@ -44,6 +45,35 @@ function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean)
         className="h-6 w-6 accent-sky-500"
         checked={props.checked}
         onChange={(e) => props.onChange(e.target.checked)}
+      />
+    </label>
+  );
+}
+
+/** The native `change` fires once, on release (React's `onChange` is every step of the drag). */
+function previewOnRelease(el: HTMLInputElement | null) {
+  if (!el) return;
+  const release = () => sound.preview(Number(el.value));
+  el.addEventListener('change', release);
+  return () => el.removeEventListener('change', release);
+}
+
+function EffectsSlider(props: { value: number; onChange: (v: number) => void }) {
+  const Icon = props.value === 0 ? VolumeX : Volume2;
+  return (
+    <label className="flex items-center gap-3 py-3">
+      <span>Sound effects</span>
+      <Icon className="ml-auto h-5 w-5 shrink-0 text-slate-400" aria-hidden />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        aria-label="Sound effects"
+        className="h-6 w-40 accent-sky-500"
+        value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+        ref={previewOnRelease}
       />
     </label>
   );
@@ -114,6 +144,10 @@ export function SettingsSheet(props: {
           label="Vibration"
           checked={settings.vibration}
           onChange={(v) => update({ vibration: v })}
+        />
+        <EffectsSlider
+          value={settings.effectsVolume}
+          onChange={(v) => update({ effectsVolume: v })}
         />
         <Toggle
           label="Keep screen awake"

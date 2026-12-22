@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { Tile } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import * as haptics from '../device/haptics';
+import * as sound from '../device/sound';
+import { soundFor } from '../device/soundFor';
 import { isNeutral } from '../state/prompt';
 import { isEditing } from '../state/config';
 import { outputStore } from '../state/output';
@@ -9,7 +11,7 @@ import { invokeTimeoutMs } from '../net/timeouts';
 import type { PageTarget } from './define';
 
 // What a tap on a tile with an action does, shared by every add-on that can run one
-// (Button, Status), so they all give the same haptics, flash and output handling.
+// (Button, Status), so they all give the same haptics, sounds, flash and output handling.
 
 export type Flash = 'idle' | 'busy' | 'ok' | 'err';
 
@@ -28,17 +30,20 @@ const FLASH_CLS: Record<Flash, string> = {
 export function useTilePress(tile: Tile, onNavigate?: (target: PageTarget) => boolean) {
   const [flash, setFlash] = useState<Flash>('idle');
 
-  const settle = (ok: boolean) => {
+  const settle = (connector: string, ok: boolean) => {
     if (!ok) haptics.error();
+    soundFor(connector, ok)?.();
     setFlash(ok ? 'ok' : 'err');
     window.setTimeout(() => setFlash('idle'), 600);
   };
 
   const press = async () => {
     if (isEditing() || !tile.action) return;
+    const { connector, params } = tile.action;
     haptics.tap();
-    if (tile.action.connector === 'flow.page') {
-      return settle(onNavigate?.(tile.action.params as PageTarget) ?? false);
+    sound.press();
+    if (connector === 'flow.page') {
+      return settle(connector, onNavigate?.(params as PageTarget) ?? false);
     }
     setFlash('busy');
     let ok: boolean;
@@ -51,7 +56,7 @@ export function useTilePress(tile: Tile, onNavigate?: (target: PageTarget) => bo
     } catch {
       ok = false;
     }
-    settle(ok);
+    settle(connector, ok);
   };
 
   return { flash, flashCls: FLASH_CLS[flash], press };

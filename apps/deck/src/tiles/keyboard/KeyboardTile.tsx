@@ -3,6 +3,7 @@ import { Mic, SendHorizontal } from 'lucide-react';
 import { KeyboardProps, type Tile } from '@controllerdeck/protocol';
 import { socket } from '../../net/socket';
 import * as haptics from '../../device/haptics';
+import * as sound from '../../device/sound';
 import { isEditing } from '../../state/config';
 import { tileSurface } from '../../ui/colors';
 import { TileIcon } from '../../ui/icons';
@@ -83,7 +84,10 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
   };
 
   const settle = (ok: boolean, err?: string) => {
-    if (!ok) haptics.error();
+    if (!ok) {
+      haptics.error();
+      sound.error();
+    }
     setError(ok ? null : err || 'Failed');
     setFlash(ok ? 'ok' : 'err');
     window.setTimeout(() => setFlash('idle'), 600);
@@ -101,6 +105,7 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
   const sendText = async () => {
     if (disabled || isEditing() || !text || flash === 'busy') return;
     haptics.tap();
+    sound.press();
     // Words heard after this would refill the field that is about to be cleared.
     dictation.cancel();
     setFlash('busy');
@@ -116,6 +121,7 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
   const press = async (combo: string) => {
     if (disabled || isEditing()) return;
     haptics.tap();
+    sound.press();
     const r = await run('keys.combo', { combo });
     if (!r.ok) settle(false, r.error);
   };
