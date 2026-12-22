@@ -9,11 +9,14 @@ import {
   parseCombo,
   type Modifier,
 } from '../keys';
+import { isPcBrowser } from '../../ui/PairingScreen';
 import { inputCls } from './ui';
 
-/** A real keyboard is likely (PC browser): offer "Record". */
-const hasKeyboard = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(any-pointer: fine)').matches;
+/**
+ * A real keyboard is likely: offer "Record". Every PC browser, because some don't report the
+ * mouse; on a phone or tablet, only with a mouse connected.
+ */
+const hasKeyboard = () => isPcBrowser() || !!window.matchMedia?.('(any-pointer: fine)').matches;
 
 /**
  * Keyboard shortcut picker: tap modifier chips (Ctrl/Alt/Shift/Super) and choose a key.
@@ -42,13 +45,15 @@ export function KeyComboField(props: { value: string; onChange: (v: string) => v
         setRecording(false);
       } else held = modsOf(e);
     };
-    // Only modifiers pressed and released (e.g. Super alone): record them.
+    // Only modifiers pressed and released (e.g. Super alone): record them. A key released here
+    // was never seen going down: the browser kept it for itself (Alt+Left is Back in Zen).
+    // Without a modifier it is the Enter that pressed "Record".
     const up = (e: KeyboardEvent) => {
       e.preventDefault();
-      if (held.length && keyFromCode(e.code) === undefined) {
-        onChange(formatCombo({ mods: held, key: '' }));
-        setRecording(false);
-      }
+      if (!held.length) return;
+      const key = keyFromCode(e.code);
+      onChange(formatCombo({ mods: key ? modsOf(e) : held, key: key ?? '' }));
+      setRecording(false);
     };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);

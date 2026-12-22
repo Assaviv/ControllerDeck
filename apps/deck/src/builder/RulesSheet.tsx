@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { nanoid } from 'nanoid';
 import { ArrowDown, ArrowUp, Crosshair, Plus, Trash2 } from 'lucide-react';
-import { ContextRule, type Config, type WindowInfo } from '@controllerdeck/protocol';
+import { ContextRule, type Config, type Profile, type WindowInfo } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
 import { inputCls } from './form/ui';
 import {
   addRule,
   deleteRule,
   moveRule,
+  ruleBeside,
   ruleForWindow,
   setFallback,
   updateRule,
   withMatch,
 } from './contextRules';
-import { appKeyOf, badRegex, fallbackOf, matchRule } from '../state/rules';
+import { profileOfPage } from '../state/nav';
+import { appKeyOf, badRegex, fallbackOf, matchRule, rulesOf } from '../state/rules';
 import { shortAppName, useFocus } from '../state/focus';
 
 const iconBtn = 'rounded-lg bg-slate-800 p-2 disabled:opacity-30';
@@ -28,16 +30,12 @@ function problem(rule: ContextRule): string | undefined {
   return parsed.success ? undefined : parsed.error.issues[0]?.message;
 }
 
-/** Every page, grouped by profile (named with its profile when there are several). */
-function PageOptions({ draft }: { draft: Config }) {
-  return draft.profiles.map((p) => (
-    <optgroup key={p.id} label={p.name}>
-      {p.pages.map((g) => (
-        <option key={g.id} value={g.id}>
-          {draft.profiles.length > 1 ? `${p.name} › ${g.name}` : g.name}
-        </option>
-      ))}
-    </optgroup>
+/** The profile's pages: a rule never leads to another profile. */
+function PageOptions({ profile }: { profile: Profile }) {
+  return profile.pages.map((g) => (
+    <option key={g.id} value={g.id}>
+      {g.name}
+    </option>
   ));
 }
 
@@ -54,13 +52,14 @@ const FALLBACKS = [
 /** "When no rule matches": back (default) / a page / stay. Edits the draft like the rules. */
 function FallbackPicker(props: {
   draft: Config;
+  profile: Profile;
   currentPageId: string;
   onChange: (next: Config) => void;
 }) {
-  const { draft } = props;
-  const fallback = fallbackOf(draft);
+  const { draft, profile } = props;
+  const fallback = fallbackOf(draft, profile.id);
   const set = (mode: (typeof FALLBACKS)[number]['mode'], pageId?: string) =>
-    props.onChange(setFallback(draft, mode, props.currentPageId, pageId));
+    props.onChange(setFallback(draft, profile.id, mode, props.currentPageId, pageId));
   return (
     <section className="mt-5 border-t border-slate-800 pt-4" data-testid="rules-fallback">
       <h3 id="fallback-label" className={`${labelCls} mb-2`}>
@@ -88,7 +87,7 @@ function FallbackPicker(props: {
           value={fallback.pageId ?? ''}
           onChange={(e) => set('page', e.target.value)}
         >
-          <PageOptions draft={draft} />
+          <PageOptions profile={profile} />
         </select>
       )}
       <p className="mt-2 text-sm text-slate-400">
@@ -100,9 +99,12 @@ function FallbackPicker(props: {
 
 function RuleCard(props: {
   rule: ContextRule;
+  /** Its place in `draft.contextRules`, which holds every profile's rules. */
   index: number;
-  count: number;
+  /** Its number in this list. */
+  n: number;
   draft: Config;
+  profile: Profile;
   window: WindowInfo | null;
   /** This rule is the one the focused window matches now. */
   active: boolean;
@@ -114,7 +116,7 @@ function RuleCard(props: {
   /** Just added from Settings: scroll to it and focus its page picker. */
   focus?: boolean;
 }) {
-  const { rule, index: i, draft } = props;
+  const { rule, index: i, n, draft, profile } = props;
   const pageRef = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (!props.focus) return;
@@ -193,27 +195,27 @@ function RuleCard(props: {
               value={rule.pageId}
               onChange={(e) => set({ ...rule, pageId: e.target.value })}
             >
-              <PageOptions draft={draft} />
+              <PageOptions profile={profile} />
             </select>
           </div>
           <button
-            aria-label={`Move rule ${i + 1} up`}
+            aria-label={`Move rule ${n} up`}
             className={iconBtn}
-            disabled={i === 0}
+            disabled={ruleBeside(draft, i, -1) === null}
             onClick={() => props.onMove(-1)}
           >
             <ArrowUp className="h-5 w-5" />
           </button>
           <button
-            aria-label={`Move rule ${i + 1} down`}
+            aria-label={`Move rule ${n} down`}
             className={iconBtn}
-            disabled={i === props.count - 1}
+            disabled={ruleBeside(draft, i, 1) === null}
             onClick={() => props.onMove(1)}
           >
             <ArrowDown className="h-5 w-5" />
           </button>
           <button
-            aria-label={`Delete rule ${i + 1}`}
+            aria-label={`Delete rule ${n}`}
             className={`${iconBtn} text-rose-300`}
             onClick={props.onDelete}
           >
@@ -250,8 +252,10 @@ export function RulesSheet(props: {
   const ctx = useFocus((s) => s.ctx);
   const win = ctx?.window ?? null;
   const apply = (next: Config | null) => next && props.onDraft(next);
-  const live = matchRule(draft.contextRules, win);
   const rules = draft.contextRules;
+  const profile = draft.profiles.find((p) => p.id === profileOfPage(draft, props.currentPageId));
+  const own = rulesOf(draft, profile?.id);
+  const live = matchRule(own, win);
 
   // Rules have no id in the config. Client-side keys follow them through add / move /
   // delete, so React keeps each card (and the focused field) with its rule. Anything else
@@ -264,6 +268,7 @@ export function RulesSheet(props: {
     apply(next);
   };
 
+  if (!profile) return null;
   return (
     <Sheet
       title="Auto-switch rules"
@@ -287,7 +292,9 @@ export function RulesSheet(props: {
     >
       <p className="mb-3 text-sm text-slate-400">
         When the PC focuses a matching window, the deck shows the page. The first matching rule
-        wins. Turn it off for this device in Settings.
+        wins. These rules only work while the phone shows the profile{' '}
+        <span className="font-medium text-slate-200">{profile.name}</span>. Turn them off for this
+        device in Settings.
       </p>
       <p className="mb-3 truncate text-sm" data-testid="rules-focused">
         <span className="text-slate-400">Focused now: </span>
@@ -299,31 +306,36 @@ export function RulesSheet(props: {
               ? `${shortAppName(win)} (${appKeyOf(win) || 'no app id'})`
               : 'no window'}
       </p>
-      {rules.length === 0 ? (
+      {own.length === 0 ? (
         <p className="rounded-xl bg-slate-800/50 p-4 text-center text-slate-400">No rules yet.</p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {rules.map((rule, i) => (
-            <RuleCard
-              key={keys[i] ?? i}
-              uid={keys[i] ?? String(i)}
-              rule={rule}
-              index={i}
-              count={rules.length}
-              draft={draft}
-              window={win}
-              active={rule === live}
-              onChange={apply}
-              onMove={(d) =>
-                withKeys(moveRule(draft, i, d), (k) => {
-                  [k[i], k[i + d]] = [k[i + d]!, k[i]!];
-                  return k;
-                })
-              }
-              onDelete={() => withKeys(deleteRule(draft, i), (k) => k.filter((_, j) => j !== i))}
-              focus={i === props.focusRule}
-            />
-          ))}
+          {own.map((rule, n) => {
+            const i = rules.indexOf(rule);
+            return (
+              <RuleCard
+                key={keys[i] ?? i}
+                uid={keys[i] ?? String(i)}
+                rule={rule}
+                index={i}
+                n={n + 1}
+                draft={draft}
+                profile={profile}
+                window={win}
+                active={rule === live}
+                onChange={apply}
+                onMove={(d) =>
+                  withKeys(moveRule(draft, i, d), (k) => {
+                    const to = ruleBeside(draft, i, d)!;
+                    [k[i], k[to]] = [k[to]!, k[i]!];
+                    return k;
+                  })
+                }
+                onDelete={() => withKeys(deleteRule(draft, i), (k) => k.filter((_, j) => j !== i))}
+                focus={i === props.focusRule}
+              />
+            );
+          })}
         </ul>
       )}
       <button
@@ -336,7 +348,12 @@ export function RulesSheet(props: {
         <Plus className="h-5 w-5" />
         {win && appKeyOf(win) ? `Add rule for ${shortAppName(win)}` : 'Add rule'}
       </button>
-      <FallbackPicker draft={draft} currentPageId={props.currentPageId} onChange={apply} />
+      <FallbackPicker
+        draft={draft}
+        profile={profile}
+        currentPageId={props.currentPageId}
+        onChange={apply}
+      />
     </Sheet>
   );
 }

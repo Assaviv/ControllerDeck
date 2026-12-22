@@ -64,7 +64,12 @@ beforeEach(() => {
   cable = 'in';
   wss = [];
   onCable = (ws, text) => {
-    if (JSON.parse(text).type === 'hello') ws.onmessage?.({ data: HELLO_OK });
+    if (cable !== 'in') return;
+    const msg = JSON.parse(text);
+    if (msg.type === 'hello') ws.onmessage?.({ data: HELLO_OK });
+    // An unknown connector is refused at once: the deck uses that to see if we are still here.
+    const refusal = { type: 'result', reqId: msg.reqId, ok: false, error: 'unknown_connector' };
+    if (msg.connector === 'deck.probe') ws.onmessage?.({ data: JSON.stringify(refusal) });
   };
   vi.stubGlobal('WebSocket', FakeWs);
   fetchHead.mockReset().mockImplementation(async () => {
@@ -118,6 +123,43 @@ describe('by cable, no PC chosen for Bluetooth', () => {
     await lost;
     expect(active()).toBe(null);
     await expect(s.invokeTile('t1')).rejects.toThrow('disconnected');
+  });
+
+  it('notices within 10 s a pulled cable that nobody reported, and comes back', async () => {
+    const { s, states } = start();
+    await pass(60_000);
+    expect(states).toEqual(['connecting', 'open']); // silent, but it answers
+    cable = 'hang';
+    await pass(10_000);
+    expect(states.slice(2)).toContain('closed');
+    expect(active()).toBe(null);
+    await expect(s.invokeTile('t1')).rejects.toThrow('disconnected');
+  });
+
+  it('a cable that is back before anyone noticed gets a new connection', async () => {
+    start();
+    await pass(5);
+    const dead = live()[0]!;
+    onCable = (
+      (answer) => (ws, text) =>
+        void (ws !== dead && answer(ws, text))
+    )(onCable);
+    await pass(15_000);
+    expect(live()).toHaveLength(1);
+    expect(live()[0]).not.toBe(dead);
+    expect(active()).toBe('usb');
+  });
+
+  it('checks at once when the app comes back, and not while it is hidden', async () => {
+    const { states } = start();
+    await pass(5);
+    setVisibility('hidden');
+    cable = 'hang';
+    await pass(30_000);
+    expect(states).toEqual(['connecting', 'open']);
+    setVisibility('visible');
+    await pass(3_000);
+    expect(states[2]).toBe('closed');
   });
 
   it('retries after 250 ms, doubling up to 5 s, and at once when the app comes back', async () => {

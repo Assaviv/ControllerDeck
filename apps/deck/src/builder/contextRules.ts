@@ -1,5 +1,6 @@
 import type { Config, ContextFallback, ContextRule, WindowInfo } from '@controllerdeck/protocol';
-import { appKeyOf } from '../state/rules';
+import { profileOfPage } from '../state/nav';
+import { appKeyOf, fallbackOf } from '../state/rules';
 
 /** Pure edits of `config.contextRules` (by index: rule order is their priority). */
 
@@ -15,14 +16,26 @@ export function updateRule(c: Config, index: number, rule: ContextRule): Config 
   return { ...c, contextRules: c.contextRules.map((r, i) => (i === index ? rule : r)) };
 }
 
+/** Index of the same profile's next (or previous) rule, or null at the end. */
+export function ruleBeside(c: Config, index: number, delta: -1 | 1): number | null {
+  const own = c.contextRules[index];
+  if (!own) return null;
+  const profileId = profileOfPage(c, own.pageId);
+  for (let i = index + delta; c.contextRules[i]; i += delta) {
+    if (profileOfPage(c, c.contextRules[i]!.pageId) === profileId) return i;
+  }
+  return null;
+}
+
 export function deleteRule(c: Config, index: number): Config | null {
   if (!c.contextRules[index]) return null;
   return { ...c, contextRules: c.contextRules.filter((_, i) => i !== index) };
 }
 
+/** Swaps a rule with the one before or after it in the same profile (others keep their place). */
 export function moveRule(c: Config, index: number, delta: -1 | 1): Config | null {
-  const to = index + delta;
-  if (!c.contextRules[index] || !c.contextRules[to]) return null;
+  const to = ruleBeside(c, index, delta);
+  if (to === null) return null;
   const rules = [...c.contextRules];
   [rules[index], rules[to]] = [rules[to]!, rules[index]!];
   return { ...c, contextRules: rules };
@@ -44,19 +57,23 @@ export function withMatch(
 }
 
 /**
- * Sets what happens when no rule matches. `page` without a page keeps the one picked
+ * Sets what happens in a profile when none of its rules match. `page` without a page keeps the one picked
  * before, else `defaultPageId` (the page being edited); other modes drop the page, so the
  * config only says what it means.
  */
 export function setFallback(
   c: Config,
+  profileId: string,
   mode: ContextFallback['mode'],
   defaultPageId: string,
   pageId?: string,
 ): Config {
-  if (mode !== 'page') return { ...c, contextFallback: { mode } };
-  const page = pageId ?? c.contextFallback?.pageId ?? defaultPageId;
-  return { ...c, contextFallback: { mode, pageId: page } };
+  const page = pageId ?? fallbackOf(c, profileId).pageId ?? defaultPageId;
+  const contextFallback = mode === 'page' ? { mode, pageId: page } : { mode };
+  return {
+    ...c,
+    profiles: c.profiles.map((p) => (p.id === profileId ? { ...p, contextFallback } : p)),
+  };
 }
 
 /**

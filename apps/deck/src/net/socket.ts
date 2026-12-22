@@ -15,8 +15,10 @@ const MAX_BACKOFF_MS = 5000;
 const PROMPT_WAIT_MS = 65_000;
 /** A cable that neither answers nor fails within this gives way to Bluetooth, if there is one. */
 const ANSWER_MS = 3000;
-/** On Bluetooth in `auto`: how often to look for the cable. */
+/** On Bluetooth in `auto`: how often to look for the cable. By cable: how long it may be silent. */
 const CABLE_CHECK_MS = 5000;
+/** Not a connector: the daemon refuses it at once, and any answer shows that it is still there. */
+const PROBE = 'deck.probe';
 
 /**
  * The one connection to the daemon, by cable or Bluetooth (`connection.ts` says which),
@@ -35,6 +37,11 @@ export class DeckSocket {
   private closing = false;
   private started = false;
   private answerTimer: number | undefined;
+  /** When the PC last said something on this link. */
+  private heardAt = 0;
+  private probing: Link | null = null;
+  /** Ends the current link as if it had closed by itself. */
+  private lost: () => void = () => {};
   private attempt = 0;
   private retryTimer: number | undefined;
   private pending = new Map<string, Pending>();
@@ -47,7 +54,12 @@ export class DeckSocket {
   }
 
   start(): void {
-    if (!this.started) window.setInterval(() => void this.checkCable(), CABLE_CHECK_MS);
+    if (!this.started) {
+      window.setInterval(() => {
+        void this.checkCable();
+        void this.checkAlive();
+      }, CABLE_CHECK_MS);
+    }
     this.started = true;
     document.addEventListener('visibilitychange', this.onVisible);
     window.addEventListener('online', this.retryNow);
@@ -148,6 +160,20 @@ export class DeckSocket {
 
   private open(kind: TransportKind): void {
     let opened = false;
+    const onClose = () => {
+      if (this.link !== link) return;
+      const next = opened ? undefined : this.after(kind);
+      const wasReady = this.ready;
+      this.forgetLink();
+      if (next) return this.open(next);
+      this.setState('closed');
+      void this.checkGranted();
+      // The cable was pulled out: go to Bluetooth now. Only after a working connection, so a
+      // PC that refuses us right after connecting is not asked again and again without pause.
+      if (wasReady && this.after(kind)) return this.connect();
+      const delay = Math.min(MAX_BACKOFF_MS, 250 * 2 ** this.attempt++);
+      this.retryTimer = window.setTimeout(() => this.connect(), delay);
+    };
     const link = this.transports[kind].open({
       onOpen: () => {
         if (this.link !== link) return;
@@ -159,24 +185,14 @@ export class DeckSocket {
         this.openListeners.forEach((fn) => fn());
       },
       onMessage: (data) => {
-        if (this.link === link) this.handleMessage(data);
-      },
-      onClose: () => {
         if (this.link !== link) return;
-        const next = opened ? undefined : this.after(kind);
-        const wasReady = this.ready;
-        this.forgetLink();
-        if (next) return this.open(next);
-        this.setState('closed');
-        void this.checkGranted();
-        // The cable was pulled out: go to Bluetooth now. Only after a working connection, so a
-        // PC that refuses us right after connecting is not asked again and again without pause.
-        if (wasReady && this.after(kind)) return this.connect();
-        const delay = Math.min(MAX_BACKOFF_MS, 250 * 2 ** this.attempt++);
-        this.retryTimer = window.setTimeout(() => this.connect(), delay);
+        this.heardAt = Date.now();
+        this.handleMessage(data);
       },
+      onClose,
     });
     this.link = link;
+    this.lost = onClose;
     this.kind = kind;
     this.answerTimer = window.setTimeout(() => {
       const next = this.after(kind);
@@ -228,6 +244,26 @@ export class DeckSocket {
       (this.state !== 'open' || this.ready) &&
       !this.busy();
     if (canSwitch() && (await cableAnswers()) && canSwitch()) this.switchLink();
+  };
+
+  /**
+   * A cable pulled out isn't always reported: the WebSocket can stay "open" with nobody at the
+   * other end. After a silence, ask something; no answer means it is gone. Asked over the link
+   * itself, because a cable that is back in answers new requests while the old link stays dead.
+   * Bluetooth has its own ping (serialTransport).
+   */
+  private checkAlive = async () => {
+    const link = this.link;
+    if (!link || this.kind !== 'usb' || !this.ready || this.probing === link) return;
+    if (document.visibilityState !== 'visible') return;
+    if (Date.now() - this.heardAt < CABLE_CHECK_MS) return;
+    this.probing = link;
+    const asked = Date.now();
+    await this.invoke(PROBE, {}, ANSWER_MS).catch(() => {});
+    if (this.probing === link) this.probing = null;
+    if (this.link !== link || this.heardAt >= asked) return;
+    void link.close();
+    this.lost();
   };
 
   /** Asks Chrome whether a PC was chosen; if that is news, tries it at once. */
@@ -303,7 +339,9 @@ export class DeckSocket {
   };
 
   private onVisible = () => {
-    if (document.visibilityState === 'visible') this.retryNow();
+    if (document.visibilityState !== 'visible') return;
+    this.retryNow();
+    void this.checkAlive();
   };
 }
 
