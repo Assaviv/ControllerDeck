@@ -53,9 +53,9 @@ function Ok(props: { ok: boolean; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2">
       {props.ok ? (
-        <Check aria-label="ok" className="h-4 w-4 text-emerald-400" />
+        <Check aria-label="ok" className="h-4 w-4 shrink-0 text-emerald-400" />
       ) : (
-        <X aria-label="not ok" className="h-4 w-4 text-rose-400" />
+        <X aria-label="not ok" className="h-4 w-4 shrink-0 text-rose-400" />
       )}
       <span>{props.children}</span>
     </li>
