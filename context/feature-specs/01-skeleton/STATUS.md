@@ -25,6 +25,7 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 ## Out of scope, planned for
 - The connector framework and catalog (02-core-connectors/01). In 06, `web.open` is hard-wired the same way it will later be registered.
 - The config file and the builder (03). The skeleton's single tile is hard-coded in the deck.
+- Bluetooth as a second connection ([06](../06-bluetooth/STATUS.md)).
 - Wi-Fi connection and iOS. These are not planned.
 
 ## Implementation notes
