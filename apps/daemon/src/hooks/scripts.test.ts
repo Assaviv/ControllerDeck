@@ -104,7 +104,7 @@ describe('claude-hook.sh', () => {
 
 describe('install-claude-hooks.sh', () => {
   const CMD = '/repo/scripts/hooks/claude-hook.sh';
-  const EVENTS = ['Notification', 'Stop', 'UserPromptSubmit'];
+  const EVENTS = ['Notification', 'Stop', 'UserPromptSubmit', 'Interrupt', 'SessionEnd'];
 
   const setup = async (content?: string) => {
     const home = await tmp('cd-home-');

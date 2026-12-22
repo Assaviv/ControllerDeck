@@ -61,7 +61,8 @@ describe('state keys', () => {
     };
     expect(schema.safeParse({ sessions: [] }).success).toBe(true);
     expect(schema.safeParse({ sessions: [session] }).success).toBe(true);
-    expect(schema.safeParse({ sessions: [{ ...session, state: 'idle' }] }).success).toBe(false);
+    expect(schema.safeParse({ sessions: [{ ...session, state: 'idle' }] }).success).toBe(true);
+    expect(schema.safeParse({ sessions: [{ ...session, state: 'asleep' }] }).success).toBe(false);
     expect(schema.safeParse({ sessions: [{ ...session, extra: 1 }] }).success).toBe(false);
     const many = Array.from({ length: MAX_CLAUDE_SESSIONS + 1 }, () => session);
     expect(schema.safeParse({ sessions: many }).success).toBe(false);

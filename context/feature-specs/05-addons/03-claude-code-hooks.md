@@ -41,3 +41,10 @@ The phone shows when Claude Code needs input or has finished, and vibrates, so y
 - [x] working → done with a vibration (tests: daemon `status/claude.test.ts`, `hooks/claude.test.ts` incl. a real WebSocket, `hooks/scripts.test.ts` hook → daemon end to end; deck `tiles/status/status.test.tsx` "Claude Code"; phone check in TESTING.md "05/03")
 - [x] needs-input + vibration (same tests; phone check pending)
 - [x] 401 without the token; the hook exits 0 with the daemon down, without curl, without a token file (tests: `hooks/claude.test.ts`, `hooks/scripts.test.ts`)
+
+### Fix: abort and session end
+- `Stop` does not fire when you press Esc. Claude Code sends `Interrupt` instead (v2.1.335+), which now maps to a fourth state, `idle` (grey "Stopped", no vibration).
+- `SessionEnd` removes the session from the tile.
+- Only real questions are needs-input: `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`, or no `notification_type` (older Claude Code). Other notifications are ignored. `idle_prompt` (about 60 s without typing) turns a stale working/needs-input into idle, and keeps a "Done".
+- `install-claude-hooks.sh` now registers Interrupt and SessionEnd too: rerun `scripts/install.sh`.
+

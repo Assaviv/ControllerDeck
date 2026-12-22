@@ -17,6 +17,21 @@ describe('stateForEvent', () => {
     expect(stateForEvent(ev('PreToolUse'))).toBeNull();
     expect(stateForEvent(ev('Notification', { notification_type: 'auth_success' }))).toBeNull();
   });
+
+  it('an interrupt (Esc) means stopped, not working', () => {
+    expect(stateForEvent(ev('Interrupt', { source: 'user', reason: 'stop' }))).toBe('idle');
+  });
+
+  it('only questions are needs-input; idle_prompt clears a stale state but keeps Done', () => {
+    const n = (notification_type: string) => ev('Notification', { notification_type });
+    expect(stateForEvent(n('permission_prompt'))).toBe('needs-input');
+    expect(stateForEvent(n('elicitation_dialog'))).toBe('needs-input');
+    expect(stateForEvent(n('agent_completed'))).toBeNull();
+    expect(stateForEvent(n('idle_prompt'), 'working')).toBe('idle');
+    expect(stateForEvent(n('idle_prompt'), 'needs-input')).toBe('idle');
+    expect(stateForEvent(n('idle_prompt'), 'done')).toBeNull();
+    expect(stateForEvent(n('idle_prompt'))).toBeNull();
+  });
 });
 
 describe('ClaudeStatus', () => {
@@ -65,6 +80,26 @@ describe('ClaudeStatus', () => {
     expect(s.project).toBe('');
     expect(s.message).toHaveLength(500);
     expect(ClaudeValue.safeParse(c.value()).success).toBe(true);
+  });
+
+  it('working → Esc → stopped, keeping the project', () => {
+    const c = new ClaudeStatus(() => 1);
+    c.handle(ev('UserPromptSubmit'));
+    c.handle({ hook_event_name: 'Interrupt', session_id: 's1' });
+    expect(c.value().sessions[0]).toMatchObject({ state: 'idle', project: 'ControllerDeck' });
+  });
+
+  it('SessionEnd removes the session', () => {
+    const c = new ClaudeStatus(() => 1);
+    const emit = vi.fn();
+    c.provider().start('claude', emit);
+    c.handle(ev('UserPromptSubmit'));
+    c.handle(ev('UserPromptSubmit', { session_id: 's2' }));
+    emit.mockClear();
+    expect(c.handle(ev('SessionEnd', { reason: 'prompt_input_exit' }))).toBe(true);
+    expect(c.value().sessions.map((s) => s.sessionId)).toEqual(['s2']);
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(c.handle(ev('SessionEnd'))).toBe(false);
   });
 
   it('ignores untracked events without emitting', () => {

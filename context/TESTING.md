@@ -360,6 +360,7 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] Start a `claude` session in a project and send a prompt → the tile shows the project name and a blue "Working…". When it finishes → green "Done" and **one long vibration**.
 - [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working…
 - [ ] A second session in another project → the tile follows whichever session reported last.
+- [ ] Send a prompt, then press **Esc** while Claude is working → the tile turns grey "Stopped" (no vibration). Close the session (`/exit` or close the VS Code panel) → it disappears from the tile.
 - [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
 - [ ] Tap the tile → the terminal comes to the front on the PC (needs the GNOME extension).
 - [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.

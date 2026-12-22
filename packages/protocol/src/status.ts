@@ -72,7 +72,7 @@ export const GitValue = z.union([
   z.strictObject({ error: z.string().max(200) }),
 ]);
 
-export const CLAUDE_STATES = ['working', 'needs-input', 'done'] as const;
+export const CLAUDE_STATES = ['working', 'needs-input', 'done', 'idle'] as const;
 export type ClaudeState = (typeof CLAUDE_STATES)[number];
 /** Most sessions the daemon keeps (the oldest is dropped). */
 export const MAX_CLAUDE_SESSIONS = 8;

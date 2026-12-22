@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Adds ControllerDeck's Claude Code hook (claude-hook.sh) to a Claude Code settings file for
-# Notification, Stop and UserPromptSubmit (05/03). Idempotent: an existing ControllerDeck
+# Notification, Stop, UserPromptSubmit, Interrupt and SessionEnd (05/03). Idempotent: an existing ControllerDeck
 # entry (any command ending in /claude-hook.sh) is updated in place, never duplicated;
 # everything else in the file is kept. The file is backed up before it is changed, and left alone when nothing
 # changes.
@@ -36,7 +36,7 @@ merged="$(jq --arg cmd "${HOOK_CMD}" '
   def ours: (.command? // "") | test("/claude-hook\\.sh\"?$");
   def has_ours: (.hooks | type) == "array" and any(.hooks[]; ours);
   .hooks = (.hooks // {})
-  | reduce ("Notification", "Stop", "UserPromptSubmit") as $event (.;
+  | reduce ("Notification", "Stop", "UserPromptSubmit", "Interrupt", "SessionEnd") as $event (.;
       (.hooks[$event] // []) as $entries
       | .hooks[$event] =
           if any($entries[]; has_ours)
@@ -60,4 +60,4 @@ tmp="$(mktemp "${SETTINGS}.XXXXXX")"
 printf '%s\n' "${merged}" >"${tmp}"
 if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
-echo "Claude Code hooks added to ${SETTINGS} (Notification, Stop, UserPromptSubmit)"
+echo "Claude Code hooks added to ${SETTINGS} (Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd)"
