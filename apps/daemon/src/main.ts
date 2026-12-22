@@ -27,14 +27,18 @@ async function main() {
   // The shell client needs a logger before the server exists; it is swapped in below.
   const shellLog = { info: noop, warn: noop } as Pick<FastifyBaseLogger, 'info' | 'warn'>;
   const shell = new ShellClient({ store: context, log: shellLog });
+  // Created after the server (it needs its logger); the status panel reads it lazily.
+  const adbRef: { watcher?: AdbWatcher } = {};
   const app = await buildServer({
     port,
     context,
     shell,
+    adbDevices: () => adbRef.watcher?.adbState,
     logger: { level: process.env.LOG_LEVEL ?? 'info' },
   });
 
   const adb = new AdbWatcher({ port, log: app.log.child({ module: 'adb' }) });
+  adbRef.watcher = adb;
   const log = app.log.child({ module: 'shell' });
   shellLog.info = log.info.bind(log);
   shellLog.warn = log.warn.bind(log);

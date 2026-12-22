@@ -35,7 +35,12 @@ export class Session {
         msg.type === 'config.put' ||
         msg.type === 'prompt.response' ||
         msg.type === 'state.subscribe' ||
-        msg.type === 'state.unsubscribe'
+        msg.type === 'state.unsubscribe' ||
+        msg.type === 'devices.list' ||
+        msg.type === 'devices.revoke' ||
+        msg.type === 'history.list' ||
+        msg.type === 'history.get' ||
+        msg.type === 'health.get'
       ) {
         return true;
       }

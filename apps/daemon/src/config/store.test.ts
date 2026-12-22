@@ -189,6 +189,37 @@ describe('put', () => {
   });
 });
 
+describe('history', () => {
+  beforeEach(async () => {
+    await make().load();
+  });
+
+  it('lists saved versions newest first, and restoring one is a put that makes a new rev', async () => {
+    expect(await store.listHistory()).toEqual([]);
+    expect((await store.put(withTiles(store.get(), [button('a', 0, 0)]), 0)).ok).toBe(true);
+    expect((await store.put(withTiles(store.get(), [button('b', 0, 0)]), 1)).ok).toBe(true);
+    const list = await store.listHistory();
+    expect(list.map((e) => e.rev)).toEqual([1, 0]);
+    expect(Number.isNaN(Date.parse(list[0]!.savedAt))).toBe(false);
+
+    const v1 = await store.readHistory(1);
+    expect(v1).toMatchObject({ ok: true });
+    if (!v1?.ok) throw new Error('expected a version');
+    expect(v1.config.profiles[0]!.pages[0]!.tiles.map((t) => t.id)).toEqual(['a']);
+    const r = await store.put(v1.config, store.get().rev);
+    expect(r).toMatchObject({ ok: true, config: { rev: 3 } });
+    expect(store.get().profiles[0]!.pages[0]!.tiles.map((t) => t.id)).toEqual(['a']);
+  });
+
+  it('readHistory: null for a missing or bad rev, the reason for a broken file', async () => {
+    expect(await store.readHistory(42)).toBeNull();
+    expect(await store.readHistory(-1)).toBeNull();
+    expect(await store.readHistory(1.5)).toBeNull();
+    await writeFile(join(store.historyDir, '7.json'), '{"version": 1}');
+    expect(await store.readHistory(7)).toMatchObject({ ok: false, error: expect.any(String) });
+  });
+});
+
 describe('atomic write', () => {
   it('leaves the original file intact when the process dies before the rename', async () => {
     await make().load();

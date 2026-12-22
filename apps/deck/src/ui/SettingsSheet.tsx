@@ -1,4 +1,4 @@
-import { Pencil, Puzzle, Wand2 } from 'lucide-react';
+import { MonitorSmartphone, Pencil, Puzzle, Wand2 } from 'lucide-react';
 import type { Settings } from '../device/settings';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
@@ -67,6 +67,8 @@ export function SettingsSheet(props: {
   onAddRule?: () => void;
   /** Opens Settings → Add-ons (tile types on/off). */
   onAddons?: () => void;
+  /** Opens devices, backup and PC status (03/07); undefined while not paired / offline. */
+  onManage?: () => void;
 }) {
   const { settings, update } = props;
   const toggleFullscreen = () => {
@@ -137,6 +139,14 @@ export function SettingsSheet(props: {
             onClick={props.onAddons}
           >
             <Puzzle className="h-5 w-5" /> Add-ons
+          </button>
+        )}
+        {props.onManage && (
+          <button
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 py-3"
+            onClick={props.onManage}
+          >
+            <MonitorSmartphone className="h-5 w-5" /> Devices, backup and status
           </button>
         )}
         <button

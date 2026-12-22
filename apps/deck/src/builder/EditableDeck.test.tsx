@@ -129,4 +129,31 @@ describe('EditableDeck', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('Show page'));
     act(() => store.getState().discard());
   });
+
+  it('PC layout: the page list switches pages and the grid sits in a phone-shaped frame', () => {
+    const two: Config = structuredClone(config);
+    two.rev = 9;
+    two.profiles[0]!.pages.push({
+      id: 'second',
+      name: 'Second',
+      grid: { cols: 3, rows: 5 },
+      tiles: [],
+    });
+    act(() => store.getState().discard());
+    act(() => deliver({ type: 'config.updated', config: two }));
+    act(() => store.getState().edit());
+    render(<EditableDeck canEdit>play</EditableDeck>);
+    // Shown only at ≥1024px (Tailwind `lg:`); below that it is display:none.
+    const rail = screen.getByRole('navigation', { name: 'Pages' });
+    expect(rail.className).toMatch(/(^| )hidden( |$)/);
+    expect(rail.className).toMatch(/lg:flex/);
+    const frame = screen.getByTestId('grid-frame');
+    expect(frame.className).toMatch(/lg:aspect-\[9\/19\.5\]/);
+    expect(rail.querySelector('[aria-current="page"]')?.textContent).toMatch(/Main/);
+    fireEvent.click(screen.getByRole('button', { name: /Second/ }));
+    expect(rail.querySelector('[aria-current="page"]')?.textContent).toMatch(/Second.*3×5/);
+    // The editor shows that page with its own cols×rows: 15 empty cells.
+    expect(screen.getAllByRole('button', { name: /Add tile at/ })).toHaveLength(15);
+    act(() => store.getState().discard());
+  });
 });

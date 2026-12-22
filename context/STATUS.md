@@ -6,7 +6,7 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 |---|---|---|---|---|
 | 01 | [Skeleton](feature-specs/01-skeleton/STATUS.md) | Phone over USB → paired → one tile opens a URL on the PC | – | ✅ Done (USB, pairing, full-screen, vibration, keep-awake confirmed on the phone) |
 | 02 | [Core connectors](feature-specs/02-core-connectors/STATUS.md) | Keys, apps, terminal, Claude Code, search, media, sequence | 01 | 🟨 All 7 sub-features built and merged; manual desktop/phone checks pending |
-| 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 done; 04 inspector, 05 action picker and 06 pages/profiles/starter built on `main` (tests green, phone check pending); 07 not started |
+| 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 done; 04 inspector, 05 action picker and 06 pages/profiles/starter built on `main` (tests green, phone check pending); 07 PC layout, devices, import/export, history and status panel built on `feat/pc-builder` (tests green, phone/PC check pending) |
 | 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules built on `main` (tests green, phone check pending) |
 | 05 | [Add-ons](feature-specs/05-addons/STATUS.md) | Status tiles, Claude Code hooks, sliders, trackpad, keyboard, folders | 03 | 🟨 01 tile add-on registry (PR #1) and 02 status tiles (`feat/status-tiles`) built, tests green, phone check pending; 03–06 not started |
 
@@ -27,10 +27,11 @@ Recent additions on `main`, not yet confirmed on the phone:
 - 05/01: tile add-on registry — every tile type is a module under `apps/deck/src/tiles/` (Button migrated, looks and works as before); tile `props` are validated per type on save; Settings → **Add-ons** switches types on/off for the whole config (`settings.enabledAddons`); tiles of a switched-off type show "Add-on off" and do nothing.
 - 05/02: status tiles — a **Status** tile type showing CPU, memory, now playing, volume, a git repo (branch, changes, ahead/behind), the clock or the focused app, as text, a big number or a bar, with an optional tap action. Only tiles on the page shown subscribe; the PC runs each data source only while subscribed.
 
+- The play deck shows each page exactly as laid out in the editor (its cols×rows and tile positions), in both portrait and landscape; the settings cell takes the first free spot, or a strip below a full grid.
+
 ## Confirmed on the real phone (by the user)
 - USB connection over `adb reverse` and pairing.
 - Phone app: full-screen, vibration, screen stays awake.
-- The play deck shows each page exactly as laid out in the editor (its cols×rows and tile positions), in both portrait and landscape; the settings cell takes the first free spot, or a strip below a full grid.
 - Config live sync between the PC and the phone.
 - The grid editor (03/03).
 - Window tracking: the focused-app line, fed by the GNOME extension (04/01–02).

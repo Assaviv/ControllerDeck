@@ -15,6 +15,8 @@ export interface ConfigState {
   savingRev: number | null;
   /** Last validation error from the daemon for a put. */
   saveError: string | null;
+  /** How the last `replace` (import, restore) went; null while none or in flight. */
+  replaceResult: { ok: true } | { ok: false; error: string } | null;
 
   edit(): void;
   /**
@@ -23,6 +25,12 @@ export interface ConfigState {
    * Never used for navigation: which profile / page a device shows is local (state/nav).
    */
   quickSave(next: Config): boolean;
+  /**
+   * Replaces the whole config on the PC (import a file, restore a history version), outside
+   * edit mode. Not optimistic: the PC's broadcast shows it. The outcome lands in
+   * `replaceResult`. False when it can't be sent.
+   */
+  replace(next: Config): boolean;
   setDraft(next: Config): void;
   save(): boolean;
   discard(): void;
@@ -46,6 +54,12 @@ export function createConfigStore(deps: ConfigDeps) {
   return createStore<ConfigState>()((set, get) => {
     /** The PC's config before an optimistic quickSave, to roll back to. */
     let beforeQuick: Config | null = null;
+    /** A `replace` is in flight: its reply goes to `replaceResult`, not `saveError`. */
+    let replacing = false;
+    const replaced = (r: NonNullable<ConfigState['replaceResult']>) => {
+      replacing = false;
+      set({ replaceResult: r, savingRev: null });
+    };
     const live = (config: Config) => {
       deps.cache?.(config);
       const { draft, savingRev } = get();
@@ -66,6 +80,7 @@ export function createConfigStore(deps: ConfigDeps) {
       changedElsewhere: false,
       savingRev: null,
       saveError: null,
+      replaceResult: null,
 
       edit() {
         const { config, draft } = get();
@@ -78,6 +93,14 @@ export function createConfigStore(deps: ConfigDeps) {
         if (!deps.send({ type: 'config.put', config: next, expectedRev: config.rev })) return false;
         beforeQuick = config;
         set({ config: next, savingRev: config.rev });
+        return true;
+      },
+      replace(next) {
+        const { config, draft, savingRev, stale } = get();
+        if (!config || draft || savingRev !== null || stale) return false;
+        if (!deps.send({ type: 'config.put', config: next, expectedRev: config.rev })) return false;
+        replacing = true;
+        set({ savingRev: config.rev, replaceResult: null });
         return true;
       },
       setDraft(next) {
@@ -113,10 +136,16 @@ export function createConfigStore(deps: ConfigDeps) {
             live(msg.config);
             break;
           case 'config.ok':
+            if (replacing) replaced({ ok: true });
             beforeQuick = null;
             set({ draft: null, savingRev: null, changedElsewhere: false });
             break;
           case 'config.conflict': {
+            if (replacing) {
+              replaced({ ok: false, error: 'The config changed meanwhile. Check and try again.' });
+              live(msg.current);
+              break;
+            }
             const wasQuick = beforeQuick !== null;
             beforeQuick = null;
             set({ savingRev: null });
@@ -131,7 +160,8 @@ export function createConfigStore(deps: ConfigDeps) {
             break;
           }
           case 'config.invalid':
-            if (beforeQuick) {
+            if (replacing) replaced({ ok: false, error: msg.error });
+            else if (beforeQuick) {
               set({ config: beforeQuick, savingRev: null });
               beforeQuick = null;
             } else set({ savingRev: null, saveError: msg.error });
@@ -142,6 +172,7 @@ export function createConfigStore(deps: ConfigDeps) {
         if (!get().config) set({ config: cached, stale: true });
       },
       disconnected() {
+        if (replacing) replaced({ ok: false, error: 'Disconnected from the PC' });
         if (beforeQuick) set({ config: beforeQuick });
         beforeQuick = null;
         set({ stale: true, savingRev: null });

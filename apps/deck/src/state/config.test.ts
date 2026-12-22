@@ -192,3 +192,45 @@ describe('quickSave (reorder on the deck)', () => {
     expect(s().changedElsewhere).toBe(false);
   });
 });
+
+describe('replace (import / restore, 03/07)', () => {
+  it('puts the whole config with the current rev; ok lands in replaceResult', () => {
+    const { s, send } = setup();
+    s().receive({ type: 'config', config: base(4) });
+    // An imported file carries its own (old) rev: the put uses the PC's.
+    expect(s().replace(base(1, 'Imported'))).toBe(true);
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'config.put',
+      config: base(1, 'Imported'),
+      expectedRev: 4,
+    });
+    // Not optimistic: still the PC's config until the broadcast.
+    expect(s().config?.profiles[0]!.pages[0]!.tiles[0]!.label).toBe('Google');
+    s().receive({ type: 'config.updated', config: base(5, 'Imported') });
+    s().receive({ type: 'config.ok', rev: 5 });
+    expect(s().replaceResult).toEqual({ ok: true });
+    expect(s().config?.rev).toBe(5);
+    expect(s().changedElsewhere).toBe(false);
+  });
+
+  it('a refusal lands in replaceResult, not in the edit bar error', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(4) });
+    s().replace(base(1, 'Bad'));
+    s().receive({ type: 'config.invalid', error: 'tile t: nope' });
+    expect(s().replaceResult).toEqual({ ok: false, error: 'tile t: nope' });
+    expect(s().saveError).toBeNull();
+    expect(s().savingRev).toBeNull();
+  });
+
+  it('a conflict shows the PC version and asks to try again; refused while editing', () => {
+    const { s } = setup();
+    s().receive({ type: 'config', config: base(4) });
+    s().replace(base(1, 'Mine'));
+    s().receive({ type: 'config.conflict', current: base(6, 'Theirs') });
+    expect(s().replaceResult).toMatchObject({ ok: false });
+    expect(s().config?.rev).toBe(6);
+    s().edit();
+    expect(s().replace(base(1, 'Again'))).toBe(false);
+  });
+});
