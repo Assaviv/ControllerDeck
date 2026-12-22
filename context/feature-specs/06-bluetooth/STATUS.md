@@ -5,7 +5,7 @@ A second way to connect the phone to the PC: **Bluetooth**, next to the USB cabl
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Feasibility check on the real phone](01-feasibility.md) | Throwaway | – | ✅ Done: go ahead, with three design changes | |
-| 02 | [Bluetooth link on the PC](02-daemon-link.md) | Daemon + Protocol | 01 | ⬜ Not started | |
+| 02 | [Bluetooth link on the PC](02-daemon-link.md) | Daemon + Protocol | 01 | 🟨 Built and tested without Bluetooth; phone check open (branch `feat/bluetooth-link`) | |
 | 03 | [Bluetooth transport on the phone](03-deck-transport.md) | Deck | 01 (testing needs 02) | 🟨 Built on `feat/bluetooth-deck` (tests green, phone check pending) | |
 | 04 | [Connection settings and setup guide](04-settings-and-setup.md) | Deck + Daemon | 02, 03 | ⬜ Not started | |
 

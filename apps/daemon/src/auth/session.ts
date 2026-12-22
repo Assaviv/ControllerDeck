@@ -1,15 +1,15 @@
 import type { FastifyBaseLogger } from 'fastify';
-import type { WebSocket } from 'ws';
 import { PROTOCOL_VERSION, isInputMessage, type ClientMessage } from '@controllerdeck/protocol';
 import type { DeviceStore } from './devices.js';
 import type { PairingManager } from './pairing.js';
 import { CLOSE_POLICY, CLOSE_UNAUTHORIZED, send } from '../ws/send.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 export interface AuthContext {
   devices: DeviceStore;
   pairing: PairingManager;
   /** Live sockets per device, so revoking closes them. */
-  sockets: Map<string, Set<WebSocket>>;
+  sockets: Map<string, Set<DeckSocket>>;
   log: FastifyBaseLogger;
 }
 
@@ -21,7 +21,7 @@ export class Session {
   deviceId: string | null = null;
 
   constructor(
-    private readonly socket: WebSocket,
+    private readonly socket: DeckSocket,
     private readonly ctx: AuthContext,
   ) {}
 
@@ -100,6 +100,7 @@ export class Session {
     let set = this.ctx.sockets.get(deviceId);
     if (!set) this.ctx.sockets.set(deviceId, (set = new Set()));
     set.add(this.socket);
+    this.socket.authenticated?.();
     void this.ctx.devices
       .touch(deviceId)
       .catch((err) => this.ctx.log.warn({ err }, 'touch failed'));

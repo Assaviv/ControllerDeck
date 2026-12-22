@@ -213,6 +213,8 @@ export const ConfigSettings = z.strictObject({
    * Absent: each type's `defaultEnabled` (see `enabledTileTypes`).
    */
   enabledAddons: z.array(z.enum(TILE_TYPE_IDS)).max(64).optional(),
+  /** The PC accepts connections over Bluetooth (06/02). Absent = off. */
+  bluetooth: z.boolean().optional(),
 });
 
 export const Config = z

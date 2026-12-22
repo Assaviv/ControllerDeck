@@ -87,10 +87,12 @@ export function follow(file: string, args: readonly string[]): FollowProcess {
 
 export type Follower = typeof follow;
 
-/** A long-running child fed through stdin (the ydotoold datagram helper, 05/05). */
+/** A long-running child fed through stdin (the ydotoold and Bluetooth helpers, 05/05, 06/02). */
 export interface PipeProcess {
   /** Writes to the child's stdin; false once it has exited (the bytes are dropped). */
   write(data: Uint8Array): boolean;
+  /** Closes the child's stdin, after what was written. */
+  end(): void;
   /** Settles when the process exits for any reason; `code` is 'ENOENT' when it isn't installed. */
   exited: Promise<{ code?: string; exitCode?: number }>;
   kill(): void;
@@ -98,9 +100,14 @@ export interface PipeProcess {
 
 /**
  * `follow`'s mirror image: same argv-only, `shell: false` rule, no timeout (the caller kills
- * it), stdout and stderr dropped, stdin is a pipe the caller writes to.
+ * it), stderr dropped, stdin is a pipe the caller writes to. stdout is dropped too, unless
+ * `onOutput` is given to read it.
  */
-export function pipe(file: string, args: readonly string[]): PipeProcess {
+export function pipe(
+  file: string,
+  args: readonly string[],
+  onOutput?: (chunk: Buffer) => void,
+): PipeProcess {
   if (typeof file !== 'string' || file.length === 0) throw new Error('exec: bad command');
   if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
     throw new Error('exec: args must be an array of strings');
@@ -110,9 +117,10 @@ export function pipe(file: string, args: readonly string[]): PipeProcess {
     buffer: false,
     reject: false,
     stdin: 'pipe',
-    stdout: 'ignore',
+    stdout: onOutput ? 'pipe' : 'ignore',
     stderr: 'ignore',
   });
+  if (onOutput) child.stdout?.on('data', onOutput);
   let alive = true;
   // EPIPE after the child died: reported through `exited`, never thrown.
   child.stdin.on('error', () => (alive = false));
@@ -128,6 +136,10 @@ export function pipe(file: string, args: readonly string[]): PipeProcess {
       if (!alive) return false;
       child.stdin.write(data);
       return true;
+    },
+    end: () => {
+      alive = false;
+      child.stdin.end();
     },
     exited,
     kill: () => {

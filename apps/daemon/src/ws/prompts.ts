@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { WebSocket } from 'ws';
 import type { PromptResponse } from '@controllerdeck/protocol';
 import { CANCELLED, ConnectorError } from '../connectors/define.js';
 import { send } from './send.js';
+import type { DeckSocket } from '../ws/socket.js';
 
 export const PROMPT_TIMEOUT_MS = 60_000;
 
 interface Pending {
-  socket: WebSocket;
+  socket: DeckSocket;
   settle: (text: string | null) => void;
 }
 
@@ -20,7 +20,7 @@ export function createPromptBroker(opts: { timeoutMs?: number } = {}) {
   const timeoutMs = opts.timeoutMs ?? PROMPT_TIMEOUT_MS;
   const pending = new Map<string, Pending>();
 
-  const ask = (socket: WebSocket, title: string, placeholder?: string): Promise<string> =>
+  const ask = (socket: DeckSocket, title: string, placeholder?: string): Promise<string> =>
     new Promise((resolve, reject) => {
       if (socket.readyState !== socket.OPEN) return reject(new ConnectorError(CANCELLED));
       const promptId = randomUUID();
@@ -43,7 +43,7 @@ export function createPromptBroker(opts: { timeoutMs?: number } = {}) {
       });
     });
 
-  const respond = (msg: PromptResponse, socket: WebSocket): void => {
+  const respond = (msg: PromptResponse, socket: DeckSocket): void => {
     const p = pending.get(msg.promptId);
     if (!p || p.socket !== socket) return;
     p.settle(msg.text);
