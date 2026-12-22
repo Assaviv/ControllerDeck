@@ -13,15 +13,26 @@ Decided by the user on 2026-12-22: on by default, but read-only. The setting mak
 **Answering changes what a paired phone can do.** Until now it could only start actions from the catalog. With this, it can let Claude run a command on the PC. Answering is therefore off until it is turned on for that phone, confirmed at the PC, and only offered when the phone shows everything that is being approved.
 
 ## Step 0: check first
-Try these with a throwaway hook in VS Code and in the terminal, and write the results here. If 1 or 2 fails in VS Code, build only the read-only part: a waiting hook would block the PC's own prompt. The read-only part needs no waiting hook.
+**Result (2026-12-22): 1, 3, 4 and 5 work, 2 works for the prompt but the hook isn't ended.** So answering was built, and the daemon ends the hook itself. Still open: the same check in the real VS Code, by hand ([TESTING.md](../../TESTING.md), 09/05).
 
-| # | Question |
-|---|---|
-| 1 | While a `PermissionRequest` hook is waiting, does the PC show its prompt at once? The docs say so for programs that ask through the Agent SDK ("whichever decides first applies"); they don't name VS Code or the terminal |
-| 2 | If the user answers on the PC, is the waiting hook ended? How does it notice? |
-| 3 | If the hook answers first, does the PC's prompt disappear? |
-| 4 | Does `AskUserQuestion` reach `PermissionRequest`, and does it accept the answers in `updatedInput`? A waiting `PreToolUse` hook isn't an option, because it would hold the question back on the PC |
-| 5 | Does it work for prompts from subagents? |
+Tested with a hook that waits on a throwaway server, in an empty folder, without the user's own settings:
+- **Terminal:** the real `claude` 2.1.336 in a terminal (tmux, not visible).
+- **Stand-in for VS Code:** the extension's own `claude` 2.1.355, started with the options that the extension uses, with a script in the place of the extension: requests come as JSON lines (`can_use_tool`), answers go back the same way. This isn't VS Code itself. It shows when the extension is asked and told to take the prompt away, not what is on the screen.
+
+| # | Question | Terminal | Stand-in for VS Code |
+|---|---|---|---|
+| 1 | While a `PermissionRequest` hook waits, does the PC show its prompt at once? | Yes, and it can be answered | Yes: the request arrives about 10 ms before the hook even starts |
+| 2 | If the user answers on the PC, is the waiting hook ended? | **No.** Claude goes on at once, but the hook stays until its time is up or the session ends | **No**, the same after Allow and after Deny. It gets SIGTERM only when the session ends |
+| 3 | If the hook answers first, does the PC's prompt disappear? | Yes, "Allowed by PermissionRequest hook" | Yes: `control_cancel_request` about 15 ms later |
+| 4 | Does `AskUserQuestion` reach `PermissionRequest`, with the answers in `updatedInput`? | Yes, also with several choices ("Milk, Lemon") | Yes |
+| 5 | Prompts from subagents? | Yes, for a subagent in the background; the request has `agent_id` and `agent_type` | Yes |
+
+Also seen:
+- Both answers at the same moment (the PC allows, the hook denies): one counts, no error. The other is ignored.
+- After Deny on the PC there is no event of its own. The next one is `Stop`, or the next tool call.
+- After Allow on the PC the next event is `PostToolUse`, when the command has **finished**. Until then nothing tells the daemon that the PC answered.
+- An `ask` rule doesn't stop the hook's "allow".
+- `CLAUDE_CODE_ENTRYPOINT` in the hook's environment is `cli` in the terminal and `claude-vscode` in the stand-in.
 
 ## Implementation
 0. **Reading** (every paired phone, no setting): the present hook already sends the whole request. The daemon keeps the complete text of an open request in memory, sends it to a phone only while its sheet shows that request, and drops it when the request ends. The limits of step 5 apply; above them the sheet shows the start and says that it is cut. No new hook, and nothing waits.
