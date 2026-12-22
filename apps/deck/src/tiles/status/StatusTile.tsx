@@ -20,6 +20,9 @@ import { shortAppName, useFocus } from '../../state/focus';
 import { useStateKey } from '../../state/status';
 import * as haptics from '../../device/haptics';
 import { useTilePress } from '../usePress';
+import { isEditing } from '../../state/config';
+import { claudePopupStore } from '../../state/claudePopup';
+import { askingSession } from '../../ui/ClaudePopup';
 import type { TilePreviewProps, TileRenderProps } from '../define';
 
 // The status tile's face: one look per source and format. Every line truncates, so the
@@ -389,6 +392,12 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
   useClaudeHaptics(props.source === 'claude' ? value : undefined);
   const surface = tileSurface(tile);
   const act = !!tile.action;
+  // Claude waiting on the user: the tap also shows what it is asking (its action still runs).
+  const onPress = () => {
+    const asking = props.source === 'claude' ? askingSession(value) : undefined;
+    if (asking && !isEditing()) claudePopupStore.getState().open(asking.sessionId);
+    void press();
+  };
 
   return (
     <button
@@ -396,7 +405,7 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
       ref={attach}
       {...attributes}
       {...listeners}
-      onClick={press}
+      onClick={onPress}
       // A display without an action is never dimmed: it isn't a dead button, just a readout.
       disabled={disabled && act}
       // Over dnd-kit's own (true while reordering is off): a readout is not a disabled control.

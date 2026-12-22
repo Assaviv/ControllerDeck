@@ -16,6 +16,8 @@ const { tileDef } = await import('../registry');
 const { newTile } = await import('../../builder/AddTileSheet');
 const { StatusEditor, withSource, FOCUS_TERMINAL } = await import('./StatusEditor');
 const { StatusPreview } = await import('./StatusTile');
+const { ClaudePopup } = await import('../../ui/ClaudePopup');
+const { claudePopupStore } = await import('../../state/claudePopup');
 
 const fake = fakeSocket();
 initStatusSync(fake.socket);
@@ -275,6 +277,108 @@ describe('status tile: Claude Code', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
     expect(onChange).toHaveBeenLastCalledWith({ props: { source: 'claude', format: 'text' } });
+  });
+});
+
+describe('status tile: Claude needs-input popup', () => {
+  const asking = (extra: Record<string, unknown> = {}) => ({
+    sessionId: 's1',
+    state: 'needs-input',
+    project: 'ControllerDeck',
+    message: 'Claude needs your permission to use Bash',
+    at: 1,
+    ...extra,
+  });
+  const claude = (...sessions: unknown[]) => ({ sessions });
+  const FOCUS = { connector: 'window.focus-app', params: { app: 'code' } };
+  const popup = () => document.querySelector('[data-testid="claude-popup"]');
+
+  /** The tile in a grid plus the app-level popup, like App renders them. */
+  async function showWithPopup(tile: Tile, value: unknown) {
+    render(
+      <>
+        <Grid page={page('main', [tile])} />
+        <ClaudePopup />
+      </>,
+    );
+    await act(tick);
+    act(() => fake.patch('claude', value));
+  }
+  afterEach(() => claudePopupStore.getState().close());
+
+  it('a tap runs the action and shows the command; closes when Claude goes back to work', async () => {
+    invokeTile.mockResolvedValue({ type: 'result', reqId: 'x', ok: true });
+    const detail = {
+      kind: 'permission',
+      tool: 'Bash',
+      summary: 'rm -rf node_modules',
+      description: 'Clean install',
+    };
+    await showWithPopup(
+      st('c', { source: 'claude' }, { action: FOCUS }),
+      claude(asking({ detail })),
+    );
+    expect(popup()).toBeNull();
+    fireEvent.click(tileEl('c'));
+    await act(async () => {});
+    expect(invokeTile).toHaveBeenCalledWith('c', expect.any(Number));
+    const dialog = screen.getByRole('dialog', { name: 'Claude · ControllerDeck' });
+    expect(dialog.textContent).toContain('Wants to use Bash');
+    expect(screen.getByTestId('claude-summary').textContent).toBe('rm -rf node_modules');
+    expect(dialog.textContent).toContain('Clean install');
+    // A later notification for the same prompt keeps it open.
+    act(() => fake.patch('claude', claude(asking({ detail, message: 'Hey', at: 2 }))));
+    expect(popup()).not.toBeNull();
+    act(() => fake.patch('claude', claude(asking({ state: 'working', message: '' }))));
+    expect(popup()).toBeNull();
+    expect(claudePopupStore.getState().sessionId).toBeNull();
+  });
+
+  it('shows the questions and options as a list, not buttons', async () => {
+    const detail = {
+      kind: 'question',
+      questions: [
+        {
+          header: 'Framework',
+          question: 'Which framework?',
+          multiSelect: false,
+          options: [{ label: 'React', description: 'Component library' }, { label: 'Vue' }],
+        },
+      ],
+    };
+    await showWithPopup(st('c', { source: 'claude' }), claude(asking({ detail })));
+    fireEvent.click(tileEl('c'));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Framework');
+    expect(dialog.textContent).toContain('Which framework?');
+    expect(dialog.textContent).toContain('React — Component library');
+    expect(dialog.textContent).toContain('Vue');
+    // Only the ✕ and Close: options are not buttons.
+    const buttons = [...dialog.querySelectorAll('button')].map(
+      (b) => b.getAttribute('aria-label') ?? b.textContent,
+    );
+    expect(buttons).toEqual(['Close', 'Close']);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[1]!);
+    expect(popup()).toBeNull();
+  });
+
+  it('falls back to the notification message without a detail', async () => {
+    await showWithPopup(st('c', { source: 'claude' }), claude(asking()));
+    fireEvent.click(tileEl('c'));
+    expect(popup()!.textContent).toContain('Claude needs your permission to use Bash');
+  });
+
+  it('no popup in other states or for other sources', async () => {
+    invokeTile.mockResolvedValue({ type: 'result', reqId: 'x', ok: true });
+    await showWithPopup(
+      st('c', { source: 'claude' }, { action: FOCUS }),
+      claude(asking({ state: 'working', message: '' })),
+    );
+    fireEvent.click(tileEl('c'));
+    await act(async () => {});
+    expect(invokeTile).toHaveBeenCalled();
+    expect(popup()).toBeNull();
+    expect(claudePopupStore.getState().sessionId).toBeNull();
   });
 });
 
