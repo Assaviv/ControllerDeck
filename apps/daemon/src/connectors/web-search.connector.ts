@@ -32,6 +32,7 @@ export const webSearch = defineConnector({
   title: 'Web search',
   category: 'Web',
   icon: 'search',
+  needs: ['launcher'],
   description: 'Search the web. Leave the query empty to type it on the phone.',
   params: z.strictObject({
     engine: z

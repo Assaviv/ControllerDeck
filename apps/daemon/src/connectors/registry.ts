@@ -6,6 +6,7 @@ import {
   CatalogEntry,
   ConnectorId,
   OptionItem,
+  unavailableReason,
   type CatalogEntry as CatalogEntryT,
   type OptionItem as OptionItemT,
 } from '@controllerdeck/protocol';
@@ -16,6 +17,7 @@ import {
   type ConnectorContext,
   type OptionsProvider,
 } from './define.js';
+import type { Platform } from '../platform/platform.js';
 import { listHomeSubfolders } from './files/home-folder.js';
 
 /** Same shape as the config store's `ActionValidator` (03/01). */
@@ -112,6 +114,8 @@ export class ConnectorRegistry {
       runStep: async (id, params) => {
         const r = this.parse(id, params);
         if (!r.ok) throw new ConnectorError(r.error);
+        const missing = this.unavailable(id, r.params, ctx.platform);
+        if (missing !== undefined) throw new ConnectorError(missing);
         await r.connector.run(r.params, bound);
       },
     };
@@ -124,9 +128,30 @@ export class ConnectorRegistry {
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   };
 
-  /** Catalog entries, sorted by category then title. */
-  catalog(): CatalogEntryT[] {
-    return this.entries;
+  /** The reason of the first part of the platform this connector needs and that is missing. */
+  private missing(id: string, platform: Platform): string | undefined {
+    for (const name of this.byId.get(id)?.needs ?? []) {
+      const part = platform[name];
+      if (!part.ok) return part.reason;
+    }
+    return undefined;
+  }
+
+  /** Why this action can't run on the PC now, or undefined when it can. */
+  unavailable(connector: string, params: unknown, platform: Platform): string | undefined {
+    return unavailableReason({ connector, params }, (id) => this.missing(id, platform));
+  }
+
+  /**
+   * Catalog entries, sorted by category then title. With `platform`, those that can't run now
+   * say why.
+   */
+  catalog(platform?: Platform): CatalogEntryT[] {
+    if (!platform) return this.entries;
+    return this.entries.map((e) => {
+      const unavailable = this.missing(e.id, platform);
+      return unavailable === undefined ? e : { ...e, unavailable };
+    });
   }
 
   /**
@@ -157,6 +182,8 @@ export class ConnectorRegistry {
     const providers = (c.options ?? {}) as Record<string, unknown>;
     const provider = Object.hasOwn(providers, field) ? providers[field] : undefined;
     if (typeof provider !== 'function') return { ok: false, error: 'unknown_field' };
+    const missing = this.missing(connector, ctx.platform);
+    if (missing !== undefined) return { ok: false, error: missing };
     try {
       const items = z
         .array(OptionItem)

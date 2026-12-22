@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
 import type { OptionItem, Widget } from '@controllerdeck/protocol';
 import type { Exec } from '../exec.js';
-import type { Platform } from '../platform/platform.js';
+import type { PartName, Platform } from '../platform/platform.js';
 
 // Lets connectors write `.meta({ widget: 'app-picker' })` with type checking.
 declare module 'zod' {
@@ -65,6 +65,11 @@ export interface ConnectorDef<P extends z.ZodType = z.ZodType> {
   /** Icon name for the deck (lucide-style), e.g. `globe`. */
   icon: string;
   description: string;
+  /**
+   * Parts of the platform it can't do without. While one is missing the action stays in the
+   * catalog with the reason, and invoking it answers with that reason instead of running it.
+   */
+  needs?: readonly PartName[];
   /** Use `z.strictObject`. `.describe()` = field label; `.meta({ widget })` = UI hint. */
   params: P;
   /** Picker data for fields, so the builder never asks for a raw path or id. */

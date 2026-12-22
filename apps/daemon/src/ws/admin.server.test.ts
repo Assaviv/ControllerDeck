@@ -25,7 +25,10 @@ describe('management screens over the socket (03/07)', () => {
       notify: async () => {},
       statusProviders: [],
       adbDevices: () => adb,
-      platform: withParts(testPlatform(), { pointer: { ok: true, api: {} as never } }),
+      platform: withParts(testPlatform(), {
+        pointer: { ok: true, api: {} as never },
+        keys: { ok: true, api: {} as never },
+      }),
     });
     await app.listen({ host: '127.0.0.1', port });
   });
@@ -166,11 +169,16 @@ describe('management screens over the socket (03/07)', () => {
       adb: null,
       ydotoold: true,
       shellExtension: false,
+      platform: {
+        id: 'linux',
+        desktop: 'gnome',
+        missing: [{ part: 'windows', reason: 'GNOME extension not active' }],
+      },
     });
     adb = [{ serial: 'R5C', state: 'device', model: 'Pixel_8', reverse: true }];
     app.deck.context.update(true, null);
     pc.c.send({ type: 'health.get' });
-    expect(await nextOfType(pc.c, 'health')).toEqual({
+    expect(await nextOfType(pc.c, 'health')).toMatchObject({
       type: 'health',
       adb,
       ydotoold: true,

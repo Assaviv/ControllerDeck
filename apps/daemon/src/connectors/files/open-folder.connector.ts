@@ -7,6 +7,7 @@ export const filesOpenFolder = defineConnector({
   title: 'Open folder',
   category: 'Files',
   icon: 'folder-open',
+  needs: ['launcher'],
   description: 'Open a folder in your home directory in the file manager.',
   params: z.strictObject({ path: homeFolder('Folder') }),
   run: async ({ path }, ctx) => {

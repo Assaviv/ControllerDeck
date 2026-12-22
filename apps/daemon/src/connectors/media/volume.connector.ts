@@ -7,6 +7,7 @@ export const audioVolume = defineConnector({
   title: 'Volume',
   category: 'Media',
   icon: 'volume-2',
+  needs: ['audio'],
   description: 'Raise, lower, set or mute the system volume.',
   params: z
     .strictObject({
@@ -31,6 +32,7 @@ export const audioMicMute = defineConnector({
   title: 'Mute microphone',
   category: 'Media',
   icon: 'mic-off',
+  needs: ['audio'],
   description: 'Toggle mute on the default microphone.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {

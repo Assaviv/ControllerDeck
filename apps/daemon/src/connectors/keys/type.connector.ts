@@ -7,6 +7,7 @@ export const keysType = defineConnector({
   title: 'Type text',
   category: 'Keys',
   icon: 'type',
+  needs: ['keys'],
   description: 'Type text into the focused window (US layout).',
   params: z.strictObject({
     text: z.string().min(1).max(MAX_TYPE_LENGTH).describe('Text'),

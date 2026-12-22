@@ -7,6 +7,7 @@ export const clipboardPaste = defineConnector({
   title: 'Paste snippet',
   category: 'Clipboard',
   icon: 'clipboard-paste',
+  needs: ['keys'],
   description:
     'Paste into the focused window: a text snippet, or (with no text) whatever is already on the clipboard.',
   params: z.strictObject({

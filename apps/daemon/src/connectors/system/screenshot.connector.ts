@@ -7,6 +7,7 @@ export const systemScreenshot = defineConnector({
   title: 'Screenshot',
   category: 'System',
   icon: 'camera',
+  needs: ['session'],
   description: 'Take a screenshot of the whole screen, or open the screenshot tool.',
   params: z.strictObject({
     mode: z.enum(['interactive', 'screen']).default('interactive').describe('Mode'),

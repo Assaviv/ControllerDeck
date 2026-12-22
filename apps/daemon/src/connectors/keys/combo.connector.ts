@@ -18,6 +18,7 @@ export const keysCombo = defineConnector({
   title: 'Key combo',
   category: 'Keys',
   icon: 'keyboard',
+  needs: ['keys'],
   description: 'Press a keyboard shortcut in the focused window, e.g. Alt+Left for Back.',
   params: z.strictObject({ combo }),
   run: async (p, ctx) => {

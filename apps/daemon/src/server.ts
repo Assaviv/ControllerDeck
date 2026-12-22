@@ -13,7 +13,8 @@ import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { ConfigStore } from './config/store.js';
-import { createConfigSync } from './ws/config-sync.js';
+import { starterConfig } from './config/starter.js';
+import { authenticatedSockets, createConfigSync } from './ws/config-sync.js';
 import { createAdmin } from './ws/admin.js';
 import type { AdbDeviceInfo } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
@@ -79,6 +80,9 @@ export interface ServerOptions {
   sliders?: Pick<SliderServiceOptions, 'scroll'>;
 }
 
+const PARTS_SETTLE_MS = 1000;
+const PARTS_CHECK_MS = 5000;
+
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
 
 export async function buildServer(opts: ServerOptions) {
@@ -113,6 +117,11 @@ export async function buildServer(opts: ServerOptions) {
   const config = new ConfigStore({
     dir: cfgDir,
     validateAction: registry.validateAction,
+    defaults: () =>
+      starterConfig(
+        undefined,
+        (a) => registry.unavailable(a.connector, a.params, platform) === undefined,
+      ),
     log: app.log.child({ module: 'config' }),
   });
   await config.load();
@@ -123,6 +132,7 @@ export async function buildServer(opts: ServerOptions) {
   const prompts = createPromptBroker({ timeoutMs: opts.promptTimeoutMs });
   const invoker = createInvoker({
     registry,
+    platform,
     makeCtx: (socket) =>
       createContext({
         log: connectorLog,
@@ -133,6 +143,25 @@ export async function buildServer(opts: ServerOptions) {
   });
 
   const sockets: ConnectionContext['sockets'] = new Map();
+  // A part came or went. Waiting a moment lets an extension that restarts pass unnoticed, and
+  // keeps one that flaps to one catalog per second. Not every part can tell (a tool that was
+  // installed, ydotoold that started), so what the phones know is also checked now and then.
+  const refreshCatalog = () => invoker.refreshCatalog(authenticatedSockets(sockets));
+  let settling: NodeJS.Timeout | undefined;
+  const onParts = () => {
+    settling ??= setTimeout(() => {
+      settling = undefined;
+      refreshCatalog();
+    }, PARTS_SETTLE_MS);
+  };
+  platform.events.on('parts', onParts);
+  const partsCheck = setInterval(refreshCatalog, PARTS_CHECK_MS);
+  partsCheck.unref();
+  app.addHook('onClose', async () => {
+    platform.events.off('parts', onParts);
+    clearTimeout(settling);
+    clearInterval(partsCheck);
+  });
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());
   const statusLog = app.log.child({ module: 'status' });

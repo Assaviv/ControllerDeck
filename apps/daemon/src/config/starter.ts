@@ -1,12 +1,17 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Config, Tile } from '@controllerdeck/protocol';
+import type { Config, Tile, TileAction } from '@controllerdeck/protocol';
 
 type Btn = [id: string, label: string, icon: string, connector: string, params?: object];
 
-/** Lays buttons out left to right, `cols` per row. */
-function grid(cols: number, buttons: Btn[]): Tile[] {
+type Available = (action: TileAction) => boolean;
+
+/** Lays buttons out left to right, `cols` per row, without those the PC can't run. */
+function grid(cols: number, all: Btn[], available: Available): Tile[] {
+  const buttons = all.filter(([, , , connector, params = {}]) =>
+    available({ connector, params: { ...params } }),
+  );
   return buttons.map(([id, label, icon, connector, params = {}], i) => ({
     id,
     type: 'button',
@@ -20,9 +25,10 @@ function grid(cols: number, buttons: Btn[]): Tile[] {
 
 /**
  * The "Dev" starter profile, written on first run (no config file). Folder fields must
- * exist, so the projects folder falls back to `~` when `~/Repositories` is missing.
+ * exist, so the projects folder falls back to `~` when `~/Repositories` is missing. Actions
+ * this PC can't run (07/01) are left out.
  */
-export function starterConfig(home = homedir()): Config {
+export function starterConfig(home = homedir(), available: Available = () => true): Config {
   const projects = existsSync(join(home, 'Repositories')) ? '~/Repositories' : '~';
   return {
     version: 1,
@@ -37,44 +43,52 @@ export function starterConfig(home = homedir()): Config {
             id: 'dev-main',
             name: 'Main',
             grid: { cols: 3, rows: 5 },
-            tiles: grid(3, [
-              ['s-back', 'Back', 'arrow-left', 'keys.combo', { combo: 'Alt+Left' }],
-              ['s-forward', 'Forward', 'arrow-right', 'keys.combo', { combo: 'Alt+Right' }],
-              ['s-terminal', 'Terminal', 'terminal', 'terminal.new'],
+            tiles: grid(
+              3,
               [
-                's-claude',
-                'Claude',
-                'bot',
-                'claude.open',
-                { project: projects, args: '--continue' },
+                ['s-back', 'Back', 'arrow-left', 'keys.combo', { combo: 'Alt+Left' }],
+                ['s-forward', 'Forward', 'arrow-right', 'keys.combo', { combo: 'Alt+Right' }],
+                ['s-terminal', 'Terminal', 'terminal', 'terminal.new'],
+                [
+                  's-claude',
+                  'Claude',
+                  'bot',
+                  'claude.open',
+                  { project: projects, args: '--continue' },
+                ],
+                ['s-search', 'Google', 'search', 'web.search', { engine: 'google' }],
+                ['s-vscode', 'VS Code', 'code', 'dev.open-in-vscode', { folder: projects }],
+                ['s-play', 'Play/Pause', 'play', 'media.control', { action: 'play-pause' }],
+                ['s-voldown', 'Vol −', 'volume-1', 'audio.volume', { mode: 'down', step: 5 }],
+                ['s-volup', 'Vol +', 'volume', 'audio.volume', { mode: 'up', step: 5 }],
+                ['s-lock', 'Lock', 'lock', 'system.lock'],
+                ['s-shot', 'Screenshot', 'camera', 'system.screenshot', { mode: 'interactive' }],
+                ['s-more', 'More', 'chevron-right', 'flow.page', { pageId: 'dev-more' }],
               ],
-              ['s-search', 'Google', 'search', 'web.search', { engine: 'google' }],
-              ['s-vscode', 'VS Code', 'code', 'dev.open-in-vscode', { folder: projects }],
-              ['s-play', 'Play/Pause', 'play', 'media.control', { action: 'play-pause' }],
-              ['s-voldown', 'Vol −', 'volume-1', 'audio.volume', { mode: 'down', step: 5 }],
-              ['s-volup', 'Vol +', 'volume', 'audio.volume', { mode: 'up', step: 5 }],
-              ['s-lock', 'Lock', 'lock', 'system.lock'],
-              ['s-shot', 'Screenshot', 'camera', 'system.screenshot', { mode: 'interactive' }],
-              ['s-more', 'More', 'chevron-right', 'flow.page', { pageId: 'dev-more' }],
-            ]),
+              available,
+            ),
           },
           {
             id: 'dev-more',
             name: 'More',
             grid: { cols: 3, rows: 5 },
-            tiles: grid(3, [
-              ['s-github', 'GitHub', 'globe', 'web.search', { engine: 'github' }],
-              ['s-clip', 'PC clipboard', 'clipboard', 'clipboard.to-phone'],
+            tiles: grid(
+              3,
               [
-                's-snippet',
-                'Paste snippet',
-                'clipboard-paste',
-                'clipboard.paste',
-                { text: 'Thanks!' },
+                ['s-github', 'GitHub', 'globe', 'web.search', { engine: 'github' }],
+                ['s-clip', 'PC clipboard', 'clipboard', 'clipboard.to-phone'],
+                [
+                  's-snippet',
+                  'Paste snippet',
+                  'clipboard-paste',
+                  'clipboard.paste',
+                  { text: 'Thanks!' },
+                ],
+                ['s-mic', 'Mute mic', 'mic-off', 'audio.mic-mute'],
+                ['s-main', 'Main', 'chevron-left', 'flow.page', { pageId: 'dev-main' }],
               ],
-              ['s-mic', 'Mute mic', 'mic-off', 'audio.mic-mute'],
-              ['s-main', 'Main', 'chevron-left', 'flow.page', { pageId: 'dev-main' }],
-            ]),
+              available,
+            ),
           },
         ],
       },

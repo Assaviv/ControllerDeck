@@ -37,6 +37,11 @@ export const CatalogEntry = z.strictObject({
   paramsSchema: z.record(z.string(), z.unknown()),
   /** Param fields whose choices come from `catalog.options`. */
   optionFields: z.array(z.string().max(64)),
+  /**
+   * Why the PC can't run it now, e.g. the GNOME extension is off. Such an action stays valid in a
+   * layout. Absent when it can run.
+   */
+  unavailable: z.string().min(1).max(200).optional(),
 });
 
 export const OptionItem = z.strictObject({
@@ -73,6 +78,26 @@ export const CatalogOptionsResult = z.strictObject({
   items: z.array(OptionItem).max(1000),
   error: z.string().max(200).optional(),
 });
+
+/**
+ * Why the PC can't run this action now, from the reasons of the catalog (`reasonOf` a connector).
+ * A sequence that stops at the first failed step can't run when one of its steps can't.
+ */
+export function unavailableReason(
+  action: { connector?: unknown; params?: unknown },
+  reasonOf: (connector: string) => string | undefined,
+): string | undefined {
+  if (typeof action.connector !== 'string') return undefined;
+  const own = reasonOf(action.connector);
+  if (own !== undefined || action.connector !== 'flow.sequence') return own;
+  const { steps, stopOnError } = (action.params ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(steps) || stopOnError === false) return undefined;
+  for (const [i, step] of steps.entries()) {
+    const reason = unavailableReason((step ?? {}) as typeof action, reasonOf);
+    if (reason !== undefined) return `step ${i + 1}: ${reason}`;
+  }
+  return undefined;
+}
 
 export type Widget = z.infer<typeof Widget>;
 export type CatalogEntry = z.infer<typeof CatalogEntry>;

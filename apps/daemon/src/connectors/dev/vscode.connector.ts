@@ -40,6 +40,7 @@ export const devOpenInVSCode = defineConnector({
   title: 'Open in VS Code',
   category: 'Dev',
   icon: 'code',
+  needs: ['launcher'],
   description: 'Open a folder in Visual Studio Code.',
   params: z.strictObject({ folder: homeFolder('Folder') }),
   run: async ({ folder }, ctx) => {

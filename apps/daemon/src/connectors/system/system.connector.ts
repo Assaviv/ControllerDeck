@@ -7,6 +7,7 @@ export const systemLock = defineConnector({
   title: 'Lock screen',
   category: 'System',
   icon: 'lock',
+  needs: ['session'],
   description: 'Lock the desktop session.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {
@@ -19,6 +20,7 @@ export const systemBrightness = defineConnector({
   title: 'Brightness',
   category: 'System',
   icon: 'sun',
+  needs: ['brightness'],
   description: 'Raise, lower or set the screen brightness (laptops/backlights only).',
   params: z
     .strictObject({
@@ -39,6 +41,7 @@ export const systemNotify = defineConnector({
   title: 'Notification',
   category: 'System',
   icon: 'bell',
+  needs: ['session'],
   description: 'Show a desktop notification.',
   params: z.strictObject({
     title: z.string().min(1).max(200).describe('Title'),

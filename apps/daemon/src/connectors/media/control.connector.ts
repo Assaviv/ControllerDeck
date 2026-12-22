@@ -13,6 +13,7 @@ export const mediaControl = defineConnector({
   title: 'Media control',
   category: 'Media',
   icon: 'play',
+  needs: ['media'],
   description: 'Play/pause, next, previous or stop the current media player.',
   params: z.strictObject({
     action: z.enum(['play-pause', 'next', 'previous', 'stop']).describe('Action'),

@@ -2,7 +2,13 @@ import { createContext, type ContextDeps } from '../connectors/context.js';
 import { createLinuxPlatform, type LinuxOptions } from '../platform/linux/index.js';
 import type { InputEvent } from '../platform/linux/events.js';
 import { createPointer } from '../platform/linux/pointer.js';
-import type { Part, Parts, Platform, Pointer } from '../platform/platform.js';
+import {
+  PART_NAMES,
+  type Part,
+  type Parts,
+  type Platform,
+  type Pointer,
+} from '../platform/platform.js';
 
 const quiet = { info: () => {}, warn: () => {} };
 
@@ -32,3 +38,10 @@ export const recordingPointer = (
 /** `createContext` on `testPlatform`, with the same log and runner. */
 export const testContext = (deps: Omit<ContextDeps, 'platform'> & { platform?: Platform }) =>
   createContext({ platform: testPlatform({ log: deps.log, run: deps.run }), ...deps });
+
+/** A PC that can do nothing: every part is missing. */
+export const barePlatform = (): Platform =>
+  withParts(
+    testPlatform(),
+    Object.fromEntries(PART_NAMES.map((p) => [p, { ok: false, reason: `No ${p} here` }])),
+  );

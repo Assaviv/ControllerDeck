@@ -50,6 +50,7 @@ export const focusApp = defineConnector({
   title: 'Switch to app',
   category: 'Windows',
   icon: 'app-window',
+  needs: ['windows'],
   description: 'Bring an app to the front, or launch it if it is not running.',
   params: z.strictObject({ app: appId }),
   options: { app: openApps },
@@ -64,6 +65,7 @@ export const cycleApp = defineConnector({
   title: "Cycle app's windows",
   category: 'Windows',
   icon: 'layers',
+  needs: ['windows'],
   description: "Go to the app's next window; focuses or launches it first if needed.",
   params: z.strictObject({ app: appId }),
   options: { app: openApps },
@@ -86,6 +88,7 @@ export const windowAction = defineConnector({
   title: 'Window action',
   category: 'Windows',
   icon: 'maximize',
+  needs: ['windows'],
   description: 'Maximize, unmaximize, minimize, close or toggle fullscreen on the active window.',
   params: z.strictObject({ action: z.enum(ACTIONS).describe('Action') }),
   run: async ({ action }, ctx) => {
@@ -100,6 +103,7 @@ export const moveToWorkspace = defineConnector({
   title: 'Move window to workspace',
   category: 'Windows',
   icon: 'move-right',
+  needs: ['windows'],
   description: 'Move the active window to a workspace, optionally following it there.',
   params: z.strictObject({
     workspace,
@@ -119,6 +123,7 @@ export const switchWorkspace = defineConnector({
   title: 'Switch workspace',
   category: 'Windows',
   icon: 'columns-3',
+  needs: ['windows'],
   description: 'Go to a workspace by number, or to the one on the left or right.',
   // `{workspace}` or `{direction}`. A flat object with a refine rather than a union, so the
   // builder gets a plain object schema to draw.

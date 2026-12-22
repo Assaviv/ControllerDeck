@@ -8,6 +8,7 @@ export const appsLaunch = defineConnector({
   title: 'Launch app',
   category: 'Apps',
   icon: 'app-window',
+  needs: ['apps'],
   description: 'Start an installed application.',
   params: z.strictObject({ app: appId(255).describe('App').meta({ widget: 'app-picker' }) }),
   options: {

@@ -266,6 +266,23 @@ describe('with ptyxis, claude and code on PATH', async () => {
     await l.registry.get('dev.open-in-vscode')!.run(params, { ...l.ctx, platform });
     expect(focusWindow.mock.calls).toEqual([['3']]);
   });
+
+  it('dev.open-in-vscode is done when the extension goes away while it waits', async () => {
+    const listWindows = vi.fn().mockResolvedValue([]);
+    let on = true;
+    const platform = l.withParts(l.ctx.platform, {
+      get windows() {
+        const api = { listWindows } as never;
+        return on ? { ok: true as const, api } : { ok: false as const, reason: 'Off' };
+      },
+    });
+    const params = l.registry.get('dev.open-in-vscode')!.params.parse({ folder: project });
+    const done = l.registry.get('dev.open-in-vscode')!.run(params, { ...l.ctx, platform });
+    await vi.waitFor(() => expect(listWindows).toHaveBeenCalledTimes(2));
+    on = false;
+    await done;
+    expect(listWindows).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('with only gnome-terminal on PATH', async () => {

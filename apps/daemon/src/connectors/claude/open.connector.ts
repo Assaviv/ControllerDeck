@@ -11,6 +11,7 @@ export const claudeOpen = defineConnector({
   title: 'Open Claude Code',
   category: 'Dev',
   icon: 'bot',
+  needs: ['terminal'],
   description: 'Start Claude Code in a project folder, in a new terminal window.',
   params: z.strictObject({
     project: homeFolder('Project folder'),

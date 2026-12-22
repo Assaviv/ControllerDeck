@@ -8,7 +8,7 @@ import type {
 import type { AuthContext } from '../auth/session.js';
 import { revokeDevice } from '../auth/session.js';
 import type { ConfigStore } from '../config/store.js';
-import type { Platform } from '../platform/platform.js';
+import { platformInfo, type Platform } from '../platform/platform.js';
 import { BluetoothSocket } from '../bluetooth/socket.js';
 import { send } from './send.js';
 import type { DeckSocket } from '../ws/socket.js';
@@ -79,6 +79,7 @@ export function createAdmin(opts: AdminOptions) {
         ydotoold: opts.platform.pointer.ok,
         shellExtension: opts.shellAvailable(),
         bluetooth: opts.bluetooth?.(),
+        platform: platformInfo(opts.platform),
       });
     },
   };

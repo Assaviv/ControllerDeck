@@ -9,6 +9,7 @@ export const clipboardToPhone = defineConnector({
   title: 'Clipboard to phone',
   category: 'Clipboard',
   icon: 'clipboard-copy',
+  needs: ['clipboard'],
   description: "Send the PC's clipboard text to the phone.",
   params: z.strictObject({}),
   run: async (_params, ctx) => {

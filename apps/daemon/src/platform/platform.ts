@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'node:events';
-import type { MouseButton, WindowInfo } from '@controllerdeck/protocol';
+import type { MouseButton, PlatformInfo, WindowInfo } from '@controllerdeck/protocol';
 import type { PipeProcess } from '../exec.js';
 import { ConnectorError } from '../connectors/define.js';
 import type { StatusProvider } from '../status/hub.js';
@@ -172,6 +172,31 @@ export interface Parts {
 }
 
 export type PartName = keyof Parts;
+
+export const PART_NAMES = Object.keys({
+  apps: 0,
+  launcher: 0,
+  terminal: 0,
+  keys: 0,
+  pointer: 0,
+  windows: 0,
+  audio: 0,
+  media: 0,
+  brightness: 0,
+  stats: 0,
+  clipboard: 0,
+  session: 0,
+  bluetooth: 0,
+} satisfies Record<PartName, 0>) as PartName[];
+
+/** For the status panel. */
+export function platformInfo(platform: Platform): PlatformInfo {
+  const missing = PART_NAMES.flatMap((part) => {
+    const p = platform[part];
+    return p.ok ? [] : [{ part, reason: p.reason }];
+  });
+  return { id: platform.id, desktop: platform.desktop, missing };
+}
 
 /**
  * The parts are getters: a part can come and go while the daemon runs, so read it when you use

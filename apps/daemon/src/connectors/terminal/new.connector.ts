@@ -9,6 +9,7 @@ export const terminalNew = defineConnector({
   title: 'New terminal',
   category: 'Terminal',
   icon: 'terminal',
+  needs: ['terminal'],
   description: 'Open a new terminal window, in a folder of your choice or your home folder.',
   params: z.strictObject({ cwd: homeFolder('Folder').optional() }),
   run: async ({ cwd }, ctx) => {

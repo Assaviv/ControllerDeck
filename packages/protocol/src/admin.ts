@@ -86,6 +86,18 @@ export const BluetoothState = z.enum([
   'failed',
 ]);
 
+/** The PC's system, and what it can't do. */
+export const PlatformInfo = z.strictObject({
+  /** `linux`, … */
+  id: z.string().max(32),
+  /** `gnome`, … Absent when unknown. */
+  desktop: z.string().max(64).optional(),
+  /** Parts that are missing now, each with a short reason. */
+  missing: z
+    .array(z.strictObject({ part: z.string().max(32), reason: z.string().max(200) }))
+    .max(32),
+});
+
 /** Reply to `health.get`: what the PC side needs, read from state the daemon already has. */
 export const Health = z.strictObject({
   type: z.literal('health'),
@@ -97,6 +109,8 @@ export const Health = z.strictObject({
   shellExtension: z.boolean(),
   /** Absent = off, so a phone with an older deck (which refuses new fields) sees no change. */
   bluetooth: BluetoothState.optional(),
+  /** Absent on a PC with an older daemon. */
+  platform: PlatformInfo.optional(),
 });
 
 export type DevicesList = z.infer<typeof DevicesList>;
@@ -111,4 +125,5 @@ export type History = z.infer<typeof History>;
 export type HistoryVersion = z.infer<typeof HistoryVersion>;
 export type AdbDeviceInfo = z.infer<typeof AdbDeviceInfo>;
 export type BluetoothState = z.infer<typeof BluetoothState>;
+export type PlatformInfo = z.infer<typeof PlatformInfo>;
 export type Health = z.infer<typeof Health>;
