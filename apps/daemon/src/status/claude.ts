@@ -256,7 +256,7 @@ interface Session {
 }
 
 /** Task types that never run a subagent. Next to only these, none is running. */
-const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
+export const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
 
 /** The type an `Agent` call gets when it names none. */
 const DEFAULT_AGENT = 'general-purpose';

@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import type { ClaudeAsks } from '../claude/asks.js';
 import { ClaudeHookBody, type ClaudeStatus } from '../status/claude.js';
 
 // `POST /hooks/claude` (05/03): Claude Code's hooks (scripts/hooks/claude-hook.sh) report
@@ -39,7 +40,12 @@ export function tokenMatches(given: unknown, expected: string): boolean {
   return timingSafeEqual(digest(given), digest(expected));
 }
 
-export function registerClaudeHook(app: FastifyInstance, token: string, status: ClaudeStatus) {
+export function registerClaudeHook(
+  app: FastifyInstance,
+  token: string,
+  status: ClaudeStatus,
+  asks: ClaudeAsks,
+) {
   app.post(
     '/hooks/claude',
     {
@@ -55,8 +61,10 @@ export function registerClaudeHook(app: FastifyInstance, token: string, status: 
       const body = ClaudeHookBody.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'bad_request' });
       // Events we don't track get the same answer: the hook has nothing to do differently.
-      const sent = Number(req.headers[HOOK_SENT_HEADER]);
-      status.handle(body.data, Number.isSafeInteger(sent) && sent > 0 ? sent : undefined);
+      const header = Number(req.headers[HOOK_SENT_HEADER]);
+      const sent = Number.isSafeInteger(header) && header > 0 ? header : undefined;
+      status.handle(body.data, sent);
+      asks.handle(body.data, sent);
       return reply.code(204).send();
     },
   );

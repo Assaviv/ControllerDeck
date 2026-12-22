@@ -42,6 +42,7 @@ export class Session {
         msg.type === 'history.list' ||
         msg.type === 'history.get' ||
         msg.type === 'health.get' ||
+        msg.type === 'claude.watch' ||
         isInputMessage(msg)
       ) {
         return true;

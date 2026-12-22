@@ -23,6 +23,7 @@ import type { ShellApi } from './dbus/shell.js';
 import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
+import { ClaudeAsks } from './claude/asks.js';
 import { ClaudeUsage } from './status/claudeUsage.js';
 import { findClaude } from './connectors/claude/open.connector.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
@@ -132,7 +133,8 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', async () => configSync.close());
   const statusLog = app.log.child({ module: 'status' });
   const claude = new ClaudeStatus();
-  registerClaudeHook(app, await loadHookToken(cfgDir), claude);
+  const claudeAsks = new ClaudeAsks();
+  registerClaudeHook(app, await loadHookToken(cfgDir), claude, claudeAsks);
   const claudeUsage = new ClaudeUsage({
     findClaude: opts.findClaude ?? findClaude,
     cwd: join(cfgDir, 'claude-usage'),
@@ -192,6 +194,7 @@ export async function buildServer(opts: ServerOptions) {
     config: configSync,
     promptResponse: prompts.respond,
     state: status,
+    claudeAsks,
     sliders,
     input,
   };

@@ -1,0 +1,151 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import type { ClaudeAskMessage, ClaudeRequest, ServerMessage } from '@controllerdeck/protocol';
+import { fakeSocket, tick } from '../state/status.fixture';
+
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
+
+const { initStatusSync } = await import('../state/status');
+const { initClaudeAskSync } = await import('../state/claudeAsk');
+const { ClaudePopup } = await import('./ClaudePopup');
+const { claudePopupStore } = await import('../state/claudePopup');
+
+const status = fakeSocket();
+initStatusSync(status.socket);
+status.helloOk();
+const fake = fakeSocket();
+initClaudeAskSync(fake.socket);
+fake.helloOk();
+
+const bash = (command: string): ClaudeRequest => ({
+  kind: 'permission',
+  tool: 'Bash',
+  fields: [{ name: 'Command', text: command }],
+  cut: false,
+});
+const ask = (request: ClaudeRequest, extra: Partial<ClaudeAskMessage['ask']> = {}) => ({
+  askId: 'a1',
+  request,
+  ...extra,
+});
+const deliver = (m: Partial<ClaudeAskMessage>) =>
+  act(() => fake.deliver({ type: 'claude.ask', sessionId: 's1', total: 1, ...m } as ServerMessage));
+const session = (state = 'needs-input') => ({
+  sessionId: 's1',
+  state,
+  project: 'Deck',
+  message: 'Claude needs your permission to use Bash',
+  at: 1,
+});
+
+/** The sheet, opened for a session. */
+async function open(forQuestion = false) {
+  render(<ClaudePopup />);
+  act(() => claudePopupStore.getState().open('s1', forQuestion));
+  await act(tick);
+  act(() => status.patch('claude', { sessions: [session()] }));
+}
+const text = () => screen.getByTestId('claude-request').textContent;
+
+beforeEach(() => {
+  fake.sent.length = 0;
+});
+afterEach(() => {
+  act(() => claudePopupStore.getState().close());
+  cleanup();
+});
+
+describe('the complete request in the sheet (09/05)', () => {
+  it('asks for it only while the sheet shows the session', async () => {
+    render(<ClaudePopup />);
+    expect(fake.sent).toEqual([]);
+    act(() => claudePopupStore.getState().open('s1'));
+    expect(fake.sent).toEqual([{ type: 'claude.watch', sessionId: 's1' }]);
+    act(() => claudePopupStore.getState().close());
+    expect(fake.sent.at(-1)).toEqual({ type: 'claude.watch', sessionId: null });
+  });
+
+  it('forgets it when the sheet closes or the PC is gone, and asks again after that', async () => {
+    await open();
+    deliver({ ask: ask(bash('secret')) });
+    act(() => fake.drop());
+    expect(screen.queryByTestId('claude-request')).toBeNull();
+    fake.sent.length = 0;
+    act(() => {
+      fake.reopen();
+      fake.helloOk();
+    });
+    expect(fake.sent).toEqual([{ type: 'claude.watch', sessionId: 's1' }]);
+    deliver({ ask: ask(bash('secret')) });
+    act(() => claudePopupStore.getState().close());
+    act(() => claudePopupStore.getState().open('s1'));
+    expect(screen.queryByTestId('claude-request')).toBeNull();
+  });
+
+  it('shows all of a long command, and who asks', async () => {
+    await open();
+    const long = 'x'.repeat(3990) + ' && rm y';
+    deliver({ ask: ask(bash(long), { agent: 'Explore' }), total: 3 });
+    expect(text()).toContain(long);
+    expect(text()).toContain('Subagent Explore');
+    expect(text()).toContain('1 of 3');
+    expect(text()).toContain('Answer on the PC');
+  });
+
+  it('shows hidden characters and line breaks', async () => {
+    await open();
+    deliver({ ask: ask(bash('ls\nrm \u202Etxt.exe')) });
+    expect(text()).toContain('ls↵\nrm U+202Etxt.exe');
+  });
+
+  it('says when it is cut', async () => {
+    await open();
+    deliver({ ask: ask({ ...bash('x'), cut: true }) });
+    expect(text()).toContain('Cut: this is only the start');
+  });
+
+  it('shows a file change and a question', async () => {
+    await open();
+    deliver({
+      ask: ask({
+        kind: 'permission',
+        tool: 'Edit',
+        fields: [
+          { name: 'File', text: '/x/a.ts' },
+          { name: 'Old text', text: '' },
+          { name: 'New text', text: 'const a = 1;' },
+        ],
+        cut: false,
+      }),
+    });
+    expect(text()).toMatch(/File\/x\/a\.tsOld textemptyNew textconst a = 1;/);
+    deliver({
+      ask: ask({
+        kind: 'question',
+        questions: [
+          { question: 'Tea?', multiSelect: true, options: [{ label: 'Yes', description: 'Hot' }] },
+        ],
+        cut: false,
+      }),
+    });
+    expect(text()).toContain('Tea?Several can be pickedYes — Hot');
+  });
+
+  it('says that it was answered on the PC', async () => {
+    await open();
+    deliver({ ask: ask(bash('ls')) });
+    deliver({ total: 0, ended: 'pc' });
+    expect(screen.getByRole('status').textContent).toBe('Answered on the PC');
+    expect(screen.queryByTestId('claude-request')).toBeNull();
+  });
+
+  it('opened for a question, it stays while a request is open and closes after it', async () => {
+    await open(true);
+    deliver({ ask: ask(bash('ls')) });
+    act(() => status.patch('claude', { sessions: [session('working')] }));
+    expect(text()).toContain('ls');
+    deliver({ total: 0, ended: 'pc' });
+    expect(screen.queryByTestId('claude-popup')).toBeNull();
+  });
+});
