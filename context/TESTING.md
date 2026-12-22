@@ -366,6 +366,23 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
 - [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
 
+### 05/04 Sliders
+After `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone. Scroll needs ydotoold running; brightness needs a laptop backlight and `brightnessctl`; seek needs a player (Spotify, a browser video).
+- [ ] Edit mode → "+" lists **Slider**. Add one: a 1×2 vertical volume bar. Save → the fill shows the PC volume within ~2s.
+- [ ] Drag it up and down slowly → the PC volume follows smoothly; a light tick every 10% (none with vibration off in Settings).
+- [ ] Fling it fast top↔bottom a few times and let go → the volume lands where your finger stopped within a moment, with no trailing catch-up (no backlog).
+- [ ] A tap on the bar doesn't jump the volume (drags are relative). Dragging never goes past 100%.
+- [ ] Change the volume on the PC (keyboard keys / GNOME) → the slider follows within ~2s; mute → the readout says "Muted".
+- [ ] On a page with several pages: drag a **horizontal** slider sideways → the page does **not** turn; swiping on empty space still turns it.
+- [ ] Hold still on the slider for a second, then drag → the slider moves (the tile isn't picked up). Long-press the caption above the track → the tile lifts and can be reordered.
+- [ ] Inspector: switch to **Dial** → turning a finger around the dial clockwise raises the volume; the Direction choice is hidden for a dial.
+- [ ] Brightness (laptop): drag → the screen dims/brightens, never fully black at the bottom. On a desktop monitor → "No backlight", dragging gives an error vibration and red flash.
+- [ ] Seek: with a song playing, the thumb advances each second and the readout shows `m:ss / m:ss`; drag → the song jumps there on release (and while dragging).
+- [ ] Scroll: put a vertical scroll slider next to a long web page → pull up = page scrolls up, further = faster; let go → it springs back to the middle and scrolling stops at once. Horizontal scroll slider → sideways scrolling (try a wide table).
+- [ ] Scroll safety: start scrolling, then turn the phone's Wi-Fi/cable off mid-drag → the PC stops scrolling within ~2s.
+- [ ] Edit mode: dragging a slider does nothing on the PC. Offline (unplug) → the slider is dimmed, drags do nothing.
+- [ ] Settings → Add-ons → switch **Slider** off → the slider shows "Add-on off"; switch it back on.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |

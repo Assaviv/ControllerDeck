@@ -44,6 +44,7 @@ Shared zod schemas live in `packages/protocol`, so the phone and the daemon use 
 | S→C | `result{reqId, ok, error?}` | Feedback (vibration and flash on success or error) |
 | C→S | `input.pointer{dx,dy,buttons}` / `input.scroll` / `input.text` | Trackpad and keyboard add-ons (high rate; coalesced to one per animation frame) |
 | C→S | `slider.set{tileId, value}` | Sliders and dials |
+| S→C | `slider.error{tileId, error}` | A slider set failed or was refused |
 | S→C | `state.patch{key, value}` | Live status tiles (subscribe by key) |
 | S→C | `context{app, wmClass, title}` | Active-window change, which drives auto page switch |
 | C↔S | `config.get` / `config.put{rev}` / `config.updated{rev}` | Builder edits, with optimistic revision check; changes sync between phone and PC |
