@@ -18,6 +18,13 @@ describe('stateForEvent', () => {
     expect(stateForEvent(ev('Notification', { notification_type: 'auth_success' }))).toBeNull();
   });
 
+  it('a finished tool after a question means back to work', () => {
+    expect(stateForEvent(ev('PostToolUse'), 'needs-input')).toBe('working');
+    expect(stateForEvent(ev('PostToolUseFailure'), 'needs-input')).toBe('working');
+    expect(stateForEvent(ev('PostToolUse'), 'working')).toBeNull();
+    expect(stateForEvent(ev('PostToolUse'))).toBeNull();
+  });
+
   it('an interrupt (Esc) means stopped, not working', () => {
     expect(stateForEvent(ev('Interrupt', { source: 'user', reason: 'stop' }))).toBe('idle');
   });

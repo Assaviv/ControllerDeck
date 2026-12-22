@@ -56,6 +56,10 @@ export function stateForEvent(body: ClaudeHookBody, prev?: ClaudeState): ClaudeS
     if (type === 'idle_prompt') return prev && prev !== 'done' && prev !== 'idle' ? 'idle' : null;
     return null;
   }
+  // A tool finished: if it was waiting on the user (a permission prompt, a question), the
+  // user has answered and Claude is back at work. Otherwise nothing changes.
+  if (body.hook_event_name === 'PostToolUse' || body.hook_event_name === 'PostToolUseFailure')
+    return prev === 'needs-input' ? 'working' : null;
   return EVENT_STATE[body.hook_event_name] ?? null;
 }
 

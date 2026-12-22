@@ -46,5 +46,6 @@ The phone shows when Claude Code needs input or has finished, and vibrates, so y
 - `Stop` does not fire when you press Esc. Claude Code sends `Interrupt` instead (v2.1.335+), which now maps to a fourth state, `idle` (grey "Stopped", no vibration).
 - `SessionEnd` removes the session from the tile.
 - Only real questions are needs-input: `permission_prompt`, `elicitation_dialog`, `elicitation_url_dialog`, `agent_needs_input`, or no `notification_type` (older Claude Code). Other notifications are ignored. `idle_prompt` (about 60 s without typing) turns a stale working/needs-input into idle, and keeps a "Done".
-- `install-claude-hooks.sh` now registers Interrupt and SessionEnd too: rerun `scripts/install.sh`.
+- `PostToolUse` / `PostToolUseFailure` turn needs-input back into working: the user answered the permission prompt or question. Without it the tile stayed on "Needs input" until the turn ended, so a second question in the same turn didn't vibrate (no state change).
+- `install-claude-hooks.sh` now registers Interrupt, SessionEnd, PostToolUse and PostToolUseFailure too: rerun `scripts/install.sh`.
 

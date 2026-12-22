@@ -358,7 +358,7 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] `jq .hooks ~/.claude/settings.json` shows one `…/scripts/hooks/claude-hook.sh` entry under each of the three events, your other settings unchanged. Rerun `install.sh` → "already set", no new backup, no duplicates.
 - [ ] Edit mode → add a Status tile → Shows **Claude Code**: the Action section gets "Switch to app" → Ptyxis (change it if you use another terminal). Save. The tile shows "Claude" / "No session" (or the latest session).
 - [ ] Start a `claude` session in a project and send a prompt → the tile shows the project name and a blue "Working…". When it finishes → green "Done" and **one long vibration**.
-- [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working…
+- [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working… (on the next finished tool).
 - [ ] A second session in another project → the tile follows whichever session reported last.
 - [ ] Send a prompt, then press **Esc** while Claude is working → the tile turns grey "Stopped" (no vibration). Close the session (`/exit` or close the VS Code panel) → it disappears from the tile.
 - [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
