@@ -205,13 +205,13 @@ describe('size', () => {
   });
 
   it('too low or too narrow for rows: only the numbers', async () => {
-    for (const [w, h] of [
-      [250, 104],
-      [104, 250],
+    for (const [w, h, text] of [
+      [250, 104, '1 waiting ·2 working'],
+      [104, 250, '1 waiting2 working'],
     ] as const) {
       await setSize(w, h, asks('a'), s('b'), s('c'));
       expect(rows()).toHaveLength(0);
-      expect(root().textContent).toBe('Claude sessions31 waiting· 2 working');
+      expect(root().textContent).toBe(`Claude sessions3${text}`);
     }
   });
 });

@@ -54,6 +54,7 @@ function SessionsFace(props: { tile: Tile; value: ClaudeValue | undefined; now?:
   const live = now === undefined;
   const sessions = sessionTabs(value?.sessions ?? []);
   const fit = rowsIn(size.h);
+  const narrow = size.w < MIN_ROW_WIDTH;
 
   const tap = (open: () => void) => (live ? () => !isEditing() && open() : undefined);
   const openAll = () =>
@@ -66,16 +67,17 @@ function SessionsFace(props: { tile: Tile; value: ClaudeValue | undefined; now?:
         {value ? 'No Claude session' : NO_DATA}
       </p>
     );
-  } else if (fit < 2 || size.w < MIN_ROW_WIDTH) {
+  } else if (fit < 2 || narrow) {
+    const counts = sessionCounts(value!.sessions);
     body = (
       <Tappable
         onTap={tap(openAll)}
-        className="flex-1 flex-wrap content-center justify-center gap-x-1.5 text-sm font-semibold"
+        className={`flex-1 justify-center text-sm font-semibold ${narrow ? 'flex-col' : 'flex-wrap content-center gap-x-1.5'}`}
       >
-        {sessionCounts(value!.sessions).map((text, i) => (
+        {counts.map((text, i) => (
           <span key={text} className="whitespace-nowrap">
-            {i > 0 && '· '}
             {text}
+            {!narrow && i < counts.length - 1 && ' ·'}
           </span>
         ))}
       </Tappable>

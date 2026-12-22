@@ -97,7 +97,7 @@ function Tabs(props: { sessions: ClaudeSession[]; id: string; onPick: (id: strin
           type="button"
           aria-pressed={s.sessionId === props.id}
           onClick={() => props.onPick(s.sessionId)}
-          className={`flex min-h-11 max-w-full shrink-0 scroll-mx-1 items-center gap-2 rounded-xl px-3 land:max-w-48 ${
+          className={`flex min-h-11 max-w-[calc(50%-0.25rem)] shrink-0 scroll-mx-1 items-center gap-2 rounded-xl px-3 land:max-w-48 ${
             s.sessionId === props.id ? 'bg-sky-900/60 ring-2 ring-sky-400' : 'bg-slate-800'
           }`}
         >
