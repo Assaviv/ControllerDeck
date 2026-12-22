@@ -3,6 +3,7 @@ import type { Page } from '@controllerdeck/protocol';
 import { isTileDragging } from './Grid';
 import { PageVisible } from '../state/status';
 import { NO_SWIPE_ATTR } from './gestures';
+import * as sound from '../device/sound';
 
 /** Share of the width a swipe must travel to change page. */
 const FLIP = 0.18;
@@ -57,6 +58,15 @@ export function PageDeck(props: {
     el.style.transform = offset(index, 0);
     mounted.current = true;
   }, [index]);
+
+  // Another page is shown (swipe, context rule, page button). By id, not index: a page added
+  // or moved elsewhere in the profile is not a page turn, and neither is the first render.
+  const pageId = pages[index]?.id;
+  const shownId = useRef(pageId);
+  useEffect(() => {
+    if (shownId.current !== pageId) sound.pageTurn();
+    shownId.current = pageId;
+  }, [pageId]);
 
   // Unmounting mid-gesture (profile switch, edit mode) must not leave the deck "pressed".
   useEffect(

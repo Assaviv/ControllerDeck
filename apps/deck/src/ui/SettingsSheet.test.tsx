@@ -4,9 +4,18 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { focusStore } from '../state/focus';
 import { SettingsSheet } from './SettingsSheet';
 
+const preview = vi.hoisted(() => vi.fn());
+vi.mock('../device/sound', () => ({ preview }));
+
 afterEach(cleanup);
 
-const settings = { vibration: true, keepAwake: true, autoSwitch: true, focusPopup: true };
+const settings = {
+  vibration: true,
+  effectsVolume: 50,
+  keepAwake: true,
+  autoSwitch: true,
+  focusPopup: true,
+};
 const sheet = (onAddRule?: () => void, update: (p: object) => void = () => {}) => (
   <SettingsSheet
     conn="open"
@@ -44,6 +53,30 @@ describe('SettingsSheet', () => {
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     expect(update).toHaveBeenCalledWith({ focusPopup: false });
+  });
+
+  it('Sound effects slider: updates while dragging, previews on release, muted icon at 0', () => {
+    const update = vi.fn();
+    const { container, rerender } = render(sheet(undefined, update));
+    const slider = screen.getByLabelText('Sound effects') as HTMLInputElement;
+    expect(slider.value).toBe('50');
+    expect(container.querySelector('.lucide-volume-2')).not.toBeNull();
+    fireEvent.input(slider, { target: { value: '30' } });
+    expect(update).toHaveBeenLastCalledWith({ effectsVolume: 30 });
+    expect(preview).not.toHaveBeenCalled();
+    rerender(
+      <SettingsSheet
+        conn="open"
+        profiles={[]}
+        settings={{ ...settings, effectsVolume: 0 }}
+        update={update}
+        onClose={() => {}}
+      />,
+    );
+    expect(container.querySelector('.lucide-volume-x')).not.toBeNull();
+    slider.value = '80';
+    fireEvent(slider, new Event('change', { bubbles: true }));
+    expect(preview).toHaveBeenCalledExactlyOnceWith(80);
   });
 
   it('offers "Devices, backup and status" only when paired and online', () => {

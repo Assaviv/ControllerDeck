@@ -8,6 +8,7 @@ import {
 } from '@controllerdeck/protocol';
 import { socket } from '../../net/socket';
 import * as haptics from '../../device/haptics';
+import * as sound from '../../device/sound';
 import { isEditing } from '../../state/config';
 import { useStateKey } from '../../state/status';
 import { tileSurface } from '../../ui/colors';
@@ -197,6 +198,7 @@ export function SliderTile({ tile, host, disabled }: TileRenderProps) {
       socket.onMessage((m) => {
         if (m.type !== 'slider.error' || m.tileId !== tile.id) return;
         haptics.error();
+        sound.error();
         setFailed(true);
         window.setTimeout(() => setFailed(false), 600);
       }),

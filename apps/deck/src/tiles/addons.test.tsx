@@ -278,7 +278,13 @@ describe('Settings → Add-ons', () => {
       <SettingsSheet
         conn="open"
         profiles={[]}
-        settings={{ vibration: true, keepAwake: true, autoSwitch: true, focusPopup: true }}
+        settings={{
+          vibration: true,
+          effectsVolume: 50,
+          keepAwake: true,
+          autoSwitch: true,
+          focusPopup: true,
+        }}
         update={() => {}}
         onClose={() => {}}
         onAddons={onAddons}

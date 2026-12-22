@@ -403,6 +403,24 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone
 - [x] Voice typing: tap the mic (allow the microphone the first time), say a short English sentence → the words appear in the field. "Didn’t catch that" every time → turn on **Mic access** in the phone's quick settings.
 - [ ] Turn on **Press Enter after the text** → typing a command in a terminal runs it. With ydotoold stopped → the tile shows "ydotoold not running" and keeps the text.
 
+### 05/07 Sound effects
+Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's **media** volume up (the sounds use it, not the ringer).
+- [ ] Close the app fully and open it again, then tap a button → the **very first** tap already clicks.
+- [ ] Settings → **Sound effects**: drag the slider and let go → one click at the new level (nothing while dragging). 10 is quiet but audible, 100 is loud.
+- [ ] Drag it to 0 → the icon shows muted, and every action below is silent. Drag it up again → the preview plays. The level is remembered after a reload.
+- [ ] With Spotify playing **on the phone**: the sounds don't pause it; at 0 the deck never touches it.
+- [ ] A normal button clicks at once, before the PC reacts. A Status tile with a tap action clicks too; one without an action is silent.
+- [ ] Screenshot button → click, then a two-part shutter once the screenshot is taken. Cancel the screenshot → no shutter.
+- [ ] A failing button (e.g. a media button with no player) → click, then a low double buzz.
+- [ ] Keyboard tile: quick keys and Send click. Trackpad and slider drags make no sound.
+- [ ] Claude Code (needs a Claude tile on the page shown): finished → rising chime; needs input → three quick notes. You can tell them and the error tone apart without looking.
+- [ ] Reload the app, or unplug/replug the cable, while Claude shows Done → no chime.
+- [ ] Swipe to another page → a very soft tick; a swipe that snaps back → none. A context rule switching the page ticks too. Opening the app doesn't.
+- [ ] Tap a button ten times fast → separate clicks, not louder and louder.
+- [ ] Edit mode: moving tiles, changing pages and **Test on the PC** are silent.
+- [ ] Switch to another app and let Claude finish → nothing plays.
+- [ ] Vibration off in Settings → the sounds still play.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
