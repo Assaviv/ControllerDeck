@@ -2,7 +2,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
 import {
   ClientMessage,
+  isInputMessage,
   type CatalogOptions,
+  type InputMessage,
   type Invoke,
   type PromptResponse,
   type SliderSet,
@@ -64,6 +66,12 @@ export interface ConnectionContext extends AuthContext {
     set(msg: SliderSet, socket: WebSocket): void;
     drop(socket: WebSocket): void;
   };
+  /** Trackpad and keyboard input (05/05): `input.*` from authenticated sockets. */
+  input?: {
+    handle(msg: InputMessage, socket: WebSocket): void;
+    /** The socket closed: release any button it holds (drag lock). */
+    drop(socket: WebSocket): void;
+  };
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -76,6 +84,11 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
     // The invoke waiting on this answer holds the queue, so answers skip it (authed only).
     if (msg.type === 'prompt.response' && session.deviceId !== null) {
       ctx.promptResponse?.(msg, socket);
+      return;
+    }
+    // Pointer motion arrives every frame: never wait behind a slow config.put (authed only).
+    if (isInputMessage(msg) && session.deviceId !== null) {
+      ctx.input?.handle(msg, socket);
       return;
     }
     queue = queue
@@ -106,6 +119,7 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         else if (msg.type === 'history.list') await ctx.admin?.historyList(socket);
         else if (msg.type === 'history.get') await ctx.admin?.historyGet(msg, socket);
         else if (msg.type === 'health.get') await ctx.admin?.health(socket);
+        else if (isInputMessage(msg)) ctx.input?.handle(msg, socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');
@@ -117,5 +131,6 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
     // Stops any provider only this socket was keeping alive (and kills its child process).
     ctx.state?.drop(socket);
     ctx.sliders?.drop(socket);
+    ctx.input?.drop(socket);
   });
 }

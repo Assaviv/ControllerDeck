@@ -70,6 +70,7 @@ export function PageDeck(props: {
     if (!e.isPrimary) return;
     pressed = true;
     if (pages.length < 2) return;
+    // Surfaces with their own drag gestures (slider track, trackpad) never start a page swipe.
     if (e.target instanceof Element && e.target.closest(`[${NO_SWIPE_ATTR}]`)) return;
     start.current = { x: e.clientX, y: e.clientY, index, pointerId: e.pointerId, swiping: false };
   };

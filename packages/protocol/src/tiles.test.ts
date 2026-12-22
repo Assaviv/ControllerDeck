@@ -89,6 +89,18 @@ describe('tileTypeInfos (catalog.tileTypes)', () => {
         description: TILE_TYPES.slider.description,
         defaultEnabled: true,
       },
+      {
+        type: 'trackpad',
+        title: 'Trackpad',
+        description: TILE_TYPES.trackpad.description,
+        defaultEnabled: false,
+      },
+      {
+        type: 'keyboard',
+        title: 'Keyboard',
+        description: TILE_TYPES.keyboard.description,
+        defaultEnabled: false,
+      },
     ]);
   });
 });

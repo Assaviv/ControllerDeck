@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { WebSocket } from 'ws';
-import { PROTOCOL_VERSION, type ClientMessage } from '@controllerdeck/protocol';
+import { PROTOCOL_VERSION, isInputMessage, type ClientMessage } from '@controllerdeck/protocol';
 import type { DeviceStore } from './devices.js';
 import type { PairingManager } from './pairing.js';
 import { CLOSE_POLICY, CLOSE_UNAUTHORIZED, send } from '../ws/send.js';
@@ -41,7 +41,8 @@ export class Session {
         msg.type === 'devices.revoke' ||
         msg.type === 'history.list' ||
         msg.type === 'history.get' ||
-        msg.type === 'health.get'
+        msg.type === 'health.get' ||
+        isInputMessage(msg)
       ) {
         return true;
       }

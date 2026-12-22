@@ -86,3 +86,55 @@ export function follow(file: string, args: readonly string[]): FollowProcess {
 }
 
 export type Follower = typeof follow;
+
+/** A long-running child fed through stdin (the ydotoold datagram helper, 05/05). */
+export interface PipeProcess {
+  /** Writes to the child's stdin; false once it has exited (the bytes are dropped). */
+  write(data: Uint8Array): boolean;
+  /** Settles when the process exits for any reason; `code` is 'ENOENT' when it isn't installed. */
+  exited: Promise<{ code?: string; exitCode?: number }>;
+  kill(): void;
+}
+
+/**
+ * `follow`'s mirror image: same argv-only, `shell: false` rule, no timeout (the caller kills
+ * it), stdout and stderr dropped, stdin is a pipe the caller writes to.
+ */
+export function pipe(file: string, args: readonly string[]): PipeProcess {
+  if (typeof file !== 'string' || file.length === 0) throw new Error('exec: bad command');
+  if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+    throw new Error('exec: args must be an array of strings');
+  }
+  const child = execa(file, args, {
+    shell: false,
+    buffer: false,
+    reject: false,
+    stdin: 'pipe',
+    stdout: 'ignore',
+    stderr: 'ignore',
+  });
+  let alive = true;
+  // EPIPE after the child died: reported through `exited`, never thrown.
+  child.stdin.on('error', () => (alive = false));
+  const exited = child.then((r) => {
+    alive = false;
+    return {
+      code: 'code' in r ? (r.code as string | undefined) : undefined,
+      exitCode: r.exitCode,
+    };
+  });
+  return {
+    write: (data) => {
+      if (!alive) return false;
+      child.stdin.write(data);
+      return true;
+    },
+    exited,
+    kill: () => {
+      alive = false;
+      child.kill();
+    },
+  };
+}
+
+export type Piper = typeof pipe;

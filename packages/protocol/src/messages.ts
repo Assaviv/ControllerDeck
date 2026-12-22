@@ -16,6 +16,7 @@ import {
   HistoryList,
   HistoryVersion,
 } from './admin.js';
+import { InputButton, InputPointer, InputScroll, InputText } from './input.js';
 
 export { ConnectorId };
 
@@ -72,8 +73,6 @@ export const ConfigPut = z.strictObject({
   expectedRev: z.number().int().min(0),
 });
 
-// TODO feature 05: input.pointer, input.scroll, input.text
-
 export const ClientMessage = z.discriminatedUnion('type', [
   Hello,
   PairRequest,
@@ -91,6 +90,10 @@ export const ClientMessage = z.discriminatedUnion('type', [
   HistoryList,
   HistoryGet,
   HealthGet,
+  InputPointer,
+  InputButton,
+  InputScroll,
+  InputText,
 ]);
 
 // ---------- Server → Client ----------

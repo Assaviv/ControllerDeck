@@ -25,6 +25,9 @@ import { defaultStatusProviders, StatusHub, type StatusProvider } from './status
 import { ClaudeStatus } from './status/claude.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
+import { InputService } from './input/service.js';
+import { YdotooldSink, type InputSink } from './input/ydotoold.js';
+import { typeText } from './connectors/keys/ydotool.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -69,6 +72,8 @@ export interface ServerOptions {
   ydotoold?: () => Promise<boolean>;
   /** Slider commands (05/04): tests swap in fakes so nothing touches the real desktop. */
   sliders?: Pick<SliderServiceOptions, 'run' | 'wheel' | 'scroll'>;
+  /** Where trackpad events go (05/05). Defaults to ydotoold's socket; tests pass a fake. */
+  inputSink?: InputSink;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -139,6 +144,15 @@ export async function buildServer(opts: ServerOptions) {
     ...opts.sliders,
   });
   app.addHook('onClose', async () => sliders.close());
+  const inputLog = app.log.child({ module: 'input' });
+  const input: InputService = new InputService({
+    sink:
+      opts.inputSink ??
+      new YdotooldSink({ log: inputLog, onError: (reason) => input.reportUnavailable(reason) }),
+    typeText: (text) => typeText(createContext({ log: inputLog }), text),
+    log: inputLog,
+  });
+  app.addHook('onClose', async () => input.close());
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
@@ -155,6 +169,7 @@ export async function buildServer(opts: ServerOptions) {
     promptResponse: prompts.respond,
     state: status,
     sliders,
+    input,
   };
   ctx.admin = createAdmin({
     auth: ctx,
