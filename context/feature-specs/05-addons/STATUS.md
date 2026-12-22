@@ -10,8 +10,8 @@ Every tile type is an add-on: the user enables it and places it on the grid at a
 | 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | 🟨 Implemented, tests green; phone check pending | [#9](https://github.com/Assaviv/ControllerDeck/pull/9), [#10](https://github.com/Assaviv/ControllerDeck/pull/10) |
 | 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | 🟨 Built (tests green; trackpad and voice typing confirmed on the phone, other checks pending) | [#11](https://github.com/Assaviv/ControllerDeck/pull/11), [#12](https://github.com/Assaviv/ControllerDeck/pull/12) |
 | 06 | [Folders + page-switch tiles](06-folders-pages.md) | Deck | 01 | ⬜ Not started | |
-| 07 | [Sound effects](07-sound-effects.md) | Deck | 03 (Claude sounds) | 🟨 Built on [#13](https://github.com/Assaviv/ControllerDeck/pull/13) (tests green, phone check pending) | |
-| 08 | [Voice announcements](08-voice-announcements.md) | Deck | 07 | ⬜ Not started | |
+| 07 | [Sound effects](07-sound-effects.md) | Deck | 03 (Claude sounds) | 🟨 Built (tests green, phone check pending) | [#13](https://github.com/Assaviv/ControllerDeck/pull/13) |
+| 08 | [Voice announcements](08-voice-announcements.md) | Deck | 07 | 🟨 Built on `feat/voice-announcements` (tests green, phone check pending) | |
 
 02, 04, 05 and 06 can run in parallel after 01. 03 needs 02. 07 can start any time; 08 builds on 07's settings and timing.
 
@@ -30,4 +30,4 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 - Charts or history in status tiles (a CPU sparkline could come later).
 
 ## Branches
-- From 05/01 on, work goes through PRs into `main`: 05/01 + the swipe fix in PR #1, 05/02 + the exact grid in PR #3, 05/03 in PR #5 with the abort fix in PR #6 and the needs-input popup in PR #7, the 05/07–08 specs in PR #8, 05/04 in PR #9 (+ the thickness fix in #10), 05/05 in PR #11 (+ voice typing and the Send button in #12).
+- From 05/01 on, work goes through PRs into `main`: 05/01 + the swipe fix in PR #1, 05/02 + the exact grid in PR #3, 05/03 in PR #5 with the abort fix in PR #6 and the needs-input popup in PR #7, the 05/07–08 specs in PR #8, 05/04 in PR #9 (+ the thickness fix in #10), 05/05 in PR #11 (+ voice typing and the Send button in #12), 05/07 in PR #13. 05/08 is on `feat/voice-announcements`, no PR yet.
