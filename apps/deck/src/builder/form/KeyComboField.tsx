@@ -45,13 +45,15 @@ export function KeyComboField(props: { value: string; onChange: (v: string) => v
         setRecording(false);
       } else held = modsOf(e);
     };
-    // Only modifiers pressed and released (e.g. Super alone): record them.
+    // Only modifiers pressed and released (e.g. Super alone): record them. A key released here
+    // was never seen going down: the browser kept it for itself (Alt+Left is Back in Zen).
+    // Without a modifier it is the Enter that pressed "Record".
     const up = (e: KeyboardEvent) => {
       e.preventDefault();
-      if (held.length && keyFromCode(e.code) === undefined) {
-        onChange(formatCombo({ mods: held, key: '' }));
-        setRecording(false);
-      }
+      if (!held.length) return;
+      const key = keyFromCode(e.code);
+      onChange(formatCombo({ mods: key ? modsOf(e) : held, key: key ?? '' }));
+      setRecording(false);
     };
     window.addEventListener('keydown', down, true);
     window.addEventListener('keyup', up, true);

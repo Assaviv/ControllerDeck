@@ -31,6 +31,17 @@ describe('Record from my keyboard', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Alt+Left');
   });
 
+  it('records a shortcut whose key press the browser kept for itself', () => {
+    const onChange = show(PC, true);
+    fireEvent.click(record()!);
+    fireEvent.keyUp(window, { code: 'Enter' }); // the Enter that pressed the button
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { code: 'AltLeft', altKey: true });
+    fireEvent.keyUp(window, { code: 'ArrowRight', altKey: true });
+    fireEvent.keyUp(window, { code: 'AltLeft' });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('Alt+Right');
+  });
+
   it('is offered on a phone only with a mouse', () => {
     show(PHONE, false);
     expect(record()).toBeNull();
