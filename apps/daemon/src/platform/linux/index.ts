@@ -10,11 +10,14 @@ import {
   type Piper,
   type Runner,
 } from '../../exec.js';
-import type { Part, Platform, PlatformEvents, Pointer, Terminal } from '../platform.js';
+import type { WindowInfo } from '@controllerdeck/protocol';
+import type { Part, Platform, PlatformEvents, Pointer, Terminal, Windows } from '../platform.js';
 import { createApps } from './apps.js';
 import { createAudio } from './audio.js';
 import { createBrightness } from './brightness.js';
 import { createClipboard } from './clipboard.js';
+import { ShellClient, type ShellApi } from './gnome/shell.js';
+import { createWindows } from './gnome/windows.js';
 import { createLauncher } from './launcher.js';
 import { createMedia } from './media.js';
 import { createPointer } from './pointer.js';
@@ -27,11 +30,15 @@ import { keysPart, NOT_RUNNING, ydotooldRunning } from './ydotool.js';
 
 export interface LinuxOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
+  /** For the connection to the desktop; defaults to `log`. */
+  shellLog?: LinuxOptions['log'];
   desktop?: string;
   // The rest is for tests, so that nothing touches the real desktop.
   run?: Runner;
   follow?: Follower;
   pipe?: Piper;
+  /** In place of the GNOME extension's client. */
+  shell?: ShellApi;
   /** Finds a program on `PATH`, then in `extraDirs`. */
   find?: (name: string, extraDirs?: readonly string[]) => string | undefined;
 }
@@ -70,6 +77,19 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     onError: (reason) => events.emit('pointerLost', reason),
   });
   const pointer = createPointer(sink, run);
+  // No desktop name at all (a bare systemd session) may still be GNOME: the client just waits.
+  const isGnome = opts.desktop === undefined || opts.desktop === 'gnome';
+  let onBus = false;
+  const onWindow = (available: boolean, window: WindowInfo | null) => {
+    events.emit('window', available, window);
+    if (available === onBus) return;
+    onBus = available;
+    events.emit('parts');
+  };
+  const client = new ShellClient({ store: { update: onWindow }, log: opts.shellLog ?? log });
+  const windows: () => Part<Windows> = isGnome
+    ? createWindows(opts.shell ?? client, log)
+    : () => ({ ok: false, reason: 'Window actions are not available on this desktop' });
   const audio = createAudio(deps);
   const media = createMedia(deps);
   const brightness = createBrightness(deps);
@@ -97,6 +117,9 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     get pointer(): Part<Pointer> {
       return ydotooldRunning() ? { ok: true, api: pointer } : { ok: false, reason: NOT_RUNNING };
     },
+    get windows() {
+      return windows();
+    },
     get audio() {
       return withTool('wpctl', audio);
     },
@@ -111,7 +134,13 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
       return find('wl-copy') ? withTool('wl-paste', clipboard) : withTool('wl-copy', clipboard);
     },
     events,
-    close: () => sink.close(),
+    start: async () => {
+      if (isGnome) await client.start();
+    },
+    close: () => {
+      sink.close();
+      client.stop();
+    },
     session: { ok: true, api: createSession(deps) },
   };
 }

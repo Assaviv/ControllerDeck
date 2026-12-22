@@ -4,9 +4,13 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import dbus from 'dbus-next';
-import { ContextStore } from '../context/store.js';
-import { testContext as createContext } from '../test/platform.js';
-import { focusApp, moveToWorkspace, windowAction } from '../connectors/window/window.connector.js';
+import { ContextStore } from '../../../context/store.js';
+import { testContext as createContext, testPlatform } from '../../../test/platform.js';
+import {
+  focusApp,
+  moveToWorkspace,
+  windowAction,
+} from '../../../connectors/window/window.connector.js';
 import { createDbusTransport, SHELL_IFACE, SHELL_NAME, SHELL_PATH, ShellClient } from './shell.js';
 
 const hasDbusDaemon = spawnSync('dbus-daemon', ['--version']).status === 0;
@@ -147,7 +151,10 @@ describe.skipIf(!hasDbusDaemon)('ShellClient on a private bus', () => {
     });
     await shell.start();
     expect(shell.available).toBe(true);
-    const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never, shell });
+    const ctx = createContext({
+      log: { info: vi.fn(), warn: vi.fn() } as never,
+      platform: testPlatform({ shell }),
+    });
 
     expect(await focusApp.options!.app!(ctx)).toEqual([{ value: 'code.desktop', label: 'Code' }]);
     await focusApp.run({ app: 'code.desktop' }, ctx);

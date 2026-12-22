@@ -110,6 +110,24 @@ export interface Stats {
   readonly memory: StatusProvider;
 }
 
+export type WindowActionName = 'maximize' | 'unmaximize' | 'minimize' | 'close' | 'fullscreen';
+
+/**
+ * Workspaces are 0-based. Window ids are opaque strings. Actions answer false when the window,
+ * app or workspace isn't there.
+ */
+export interface Windows {
+  activeWindow(): Promise<WindowInfo | null>;
+  listWindows(): Promise<WindowInfo[]>;
+  focusWindow(id: string): Promise<boolean>;
+  /** Launches the app if it isn't running. */
+  focusApp(appId: string): Promise<boolean>;
+  cycleApp(appId: string): Promise<boolean>;
+  moveToWorkspace(id: string, ws: number): Promise<boolean>;
+  switchWorkspace(ws: number): Promise<boolean>;
+  windowAction(id: string, action: WindowActionName): Promise<boolean>;
+}
+
 export interface Clipboard {
   read(): Promise<string>;
   write(text: string): Promise<void>;
@@ -133,6 +151,7 @@ export interface Parts {
   terminal: Terminal;
   keys: Keys;
   pointer: Pointer;
+  windows: Windows;
   audio: Audio;
   media: Media;
   brightness: Brightness;
@@ -155,11 +174,17 @@ export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   /** Unlike the parts, always there. */
   readonly paths: Paths;
   readonly events: EventEmitter<PlatformEvents>;
+  /** Starts following the active window. Before it, the platform only answers. */
+  start(): Promise<void>;
   /** Ends what the parts have running (helpers, bus connections). */
   close(): void;
 };
 
 export interface PlatformEvents {
+  /** A part appeared or disappeared. Not every part can tell; the others show when read. */
+  parts: [];
+  /** The focused window changed. `available` is false when the desktop can't say. */
+  window: [available: boolean, window: WindowInfo | null];
   /** Pointer events were dropped; the reason is for the phone. */
   pointerLost: [reason: string];
 }

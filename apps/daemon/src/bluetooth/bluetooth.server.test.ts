@@ -48,7 +48,6 @@ describe('a phone over Bluetooth', () => {
       platform: withParts(testPlatform(), {
         pointer: recordingPointer((e) => void written.push(...e)),
       }),
-      ydotoold: async () => true,
       bluetoothPipe: helper.pipe,
     });
     await app.listen({ host: '127.0.0.1', port });

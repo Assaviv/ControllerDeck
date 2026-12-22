@@ -1,7 +1,7 @@
 import dbus from 'dbus-next';
 import type { FastifyBaseLogger } from 'fastify';
 import { WindowInfo } from '@controllerdeck/protocol';
-import type { ContextStore } from '../context/store.js';
+import type { WindowActionName, Windows } from '../../platform.js';
 
 export const SHELL_NAME = 'org.controllerdeck.Shell';
 export const SHELL_PATH = '/org/controllerdeck/Shell';
@@ -121,35 +121,22 @@ function toWindowInfo(raw: unknown): WindowInfo | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-export type WindowActionName = 'maximize' | 'unmaximize' | 'minimize' | 'close' | 'fullscreen';
-
-/**
- * What connectors get as `ctx.shell`. Workspaces are 0-based here, like on D-Bus.
- * Window ids are decimal strings; they become bigint only at the D-Bus call.
- * Methods throw when the bus call fails (e.g. the extension went away).
- */
-export interface ShellApi {
+/** `Windows` on the bus. Methods throw when the call fails (e.g. the extension went away). */
+export interface ShellApi extends Windows {
   /** True while the extension is on the bus. */
   readonly available: boolean;
-  activeWindow(): Promise<WindowInfo | null>;
-  listWindows(): Promise<WindowInfo[]>;
-  focusWindow(id: string): Promise<boolean>;
-  focusApp(appId: string): Promise<boolean>;
-  cycleApp(appId: string): Promise<boolean>;
-  moveToWorkspace(id: string, ws: number): Promise<boolean>;
-  switchWorkspace(ws: number): Promise<boolean>;
-  windowAction(id: string, action: WindowActionName): Promise<boolean>;
 }
 
 export interface ShellClientOptions {
-  store: ContextStore;
+  /** Gets every change: the extension's presence and the focused window. */
+  store: { update(available: boolean, window: WindowInfo | null): void };
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
   /** Defaults to the real session bus. */
   transport?: () => Promise<ShellTransport>;
 }
 
 /**
- * Follows the GNOME extension over D-Bus and keeps the ContextStore up to date.
+ * Follows the GNOME extension over D-Bus and keeps `store` up to date.
  * Never throws: if the bus or the extension is missing, `shellAvailable` is false.
  */
 export class ShellClient implements ShellApi {

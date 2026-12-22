@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Config } from '@controllerdeck/protocol';
 import { buildServer } from '../server.js';
+import { testPlatform, withParts } from '../test/platform.js';
 import { connect, freePort, type TestClient } from '../test/helpers.js';
 
 describe('management screens over the socket (03/07)', () => {
@@ -24,7 +25,7 @@ describe('management screens over the socket (03/07)', () => {
       notify: async () => {},
       statusProviders: [],
       adbDevices: () => adb,
-      ydotoold: async () => true,
+      platform: withParts(testPlatform(), { pointer: { ok: true, api: {} as never } }),
     });
     await app.listen({ host: '127.0.0.1', port });
   });

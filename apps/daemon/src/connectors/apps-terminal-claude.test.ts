@@ -48,7 +48,7 @@ const log = { info: vi.fn(), warn: vi.fn() } as never;
 async function load(path: string) {
   vi.resetModules();
   process.env.PATH = path;
-  const { testContext } = await import('../test/platform.js');
+  const { testContext, withParts } = await import('../test/platform.js');
   const { findOnPath } = await import('../platform/linux/which.js');
   const { desktopEntries } = await import('../platform/linux/desktop-entries.js');
   const { createLinuxPlatform } = await import('../platform/linux/index.js');
@@ -56,7 +56,13 @@ async function load(path: string) {
   const { ConnectorError } = await import('./define.js');
   const registry = await loadRegistry();
   const platform = createLinuxPlatform({ log, find: (name, dirs) => findOnPath(name, path, dirs) });
-  return { registry, ctx: testContext({ log, platform }), ConnectorError, desktopEntries };
+  return {
+    registry,
+    withParts,
+    ctx: testContext({ log, platform }),
+    ConnectorError,
+    desktopEntries,
+  };
 }
 
 type Loaded = Awaited<ReturnType<typeof load>>;
@@ -254,9 +260,10 @@ describe('with ptyxis, claude and code on PATH', async () => {
       .mockResolvedValueOnce([other, browser]) // not there yet
       .mockResolvedValue([other, browser, opened]);
     const focusWindow = vi.fn().mockResolvedValue(true);
-    const shell = { available: true, listWindows, focusWindow } as never;
+    const api = { listWindows, focusWindow } as never;
     const params = l.registry.get('dev.open-in-vscode')!.params.parse({ folder: project });
-    await l.registry.get('dev.open-in-vscode')!.run(params, { ...l.ctx, shell });
+    const platform = l.withParts(l.ctx.platform, { windows: { ok: true, api } });
+    await l.registry.get('dev.open-in-vscode')!.run(params, { ...l.ctx, platform });
     expect(focusWindow.mock.calls).toEqual([['3']]);
   });
 });

@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import type {
   AdbDeviceInfo,
   BluetoothState,
@@ -9,7 +8,7 @@ import type {
 import type { AuthContext } from '../auth/session.js';
 import { revokeDevice } from '../auth/session.js';
 import type { ConfigStore } from '../config/store.js';
-import { ydotoolSocket } from '../platform/linux/ydotool.js';
+import type { Platform } from '../platform/platform.js';
 import { BluetoothSocket } from '../bluetooth/socket.js';
 import { send } from './send.js';
 import type { DeckSocket } from '../ws/socket.js';
@@ -21,18 +20,9 @@ export interface AdminOptions {
   shellAvailable: () => boolean;
   /** What the adb watcher sees; undefined when the daemon isn't watching adb (tests). */
   adbDevices?: () => AdbDeviceInfo[] | undefined;
-  /** Defaults to checking that the ydotoold socket exists. */
-  ydotoold?: () => Promise<boolean>;
+  platform: Platform;
   /** The Bluetooth link's state (06/02); undefined while it is switched off. */
   bluetooth?: () => BluetoothState | undefined;
-}
-
-async function ydotooldSocketExists(): Promise<boolean> {
-  try {
-    return (await stat(ydotoolSocket())).isSocket();
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -86,7 +76,7 @@ export function createAdmin(opts: AdminOptions) {
       send(socket, {
         type: 'health',
         adb: opts.adbDevices?.() ?? null,
-        ydotoold: await (opts.ydotoold ?? ydotooldSocketExists)(),
+        ydotoold: opts.platform.pointer.ok,
         shellExtension: opts.shellAvailable(),
         bluetooth: opts.bluetooth?.(),
       });

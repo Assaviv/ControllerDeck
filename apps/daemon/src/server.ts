@@ -19,7 +19,6 @@ import type { AdbDeviceInfo } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
-import type { ShellApi } from './dbus/shell.js';
 import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
@@ -37,6 +36,7 @@ import { createPlatform, need, type Platform } from './platform/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
+    platform: Platform;
     deck: ConnectionContext & {
       revokeDevice: (deviceId: string) => Promise<boolean>;
       registry: ConnectorRegistry;
@@ -69,10 +69,6 @@ export interface ServerOptions {
   registry?: ConnectorRegistry;
   /** Prompt-on-phone timeout; defaults to 60s. */
   promptTimeoutMs?: number;
-  /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
-  context?: ContextStore;
-  /** The GNOME extension client, handed to connectors as `ctx.shell`. */
-  shell?: ShellApi;
   /** Status-tile providers (05/02). Defaults to the platform's and git. The
    * `claude` (fed by the hook route) and `claude.usage` providers are always added in front. */
   statusProviders?: StatusProvider[];
@@ -80,8 +76,6 @@ export interface ServerOptions {
   findClaude?: () => string | undefined;
   /** Phones the adb watcher sees, for the status panel (03/07). main.ts wires the watcher. */
   adbDevices?: () => AdbDeviceInfo[] | undefined;
-  /** ydotoold health for the status panel; defaults to checking its socket exists. */
-  ydotoold?: () => Promise<boolean>;
   /** Slider timing (05/04), for tests. */
   sliders?: Pick<SliderServiceOptions, 'scroll'>;
   /** Starts the Bluetooth helper (06/02); tests pass a fake, so BlueZ is never touched. */
@@ -105,10 +99,17 @@ export async function buildServer(opts: ServerOptions) {
   });
 
   const connectorLog = app.log.child({ module: 'connectors' });
-  const platform = opts.platform ?? createPlatform({ log: connectorLog });
+  const platform =
+    opts.platform ??
+    createPlatform({ log: connectorLog, shellLog: app.log.child({ module: 'shell' }) });
   // Fastify runs these hooks last to first, so everything that uses the platform closes before it.
   app.addHook('onClose', async () => platform.close());
-  const context = opts.context ?? new ContextStore();
+  const context = new ContextStore((w) => (platform.apps.ok ? platform.apps.api.nameFor(w) : null));
+  const onWindow = context.update.bind(context);
+  platform.events.on('window', onWindow);
+  app.addHook('onClose', async () => {
+    platform.events.off('window', onWindow);
+  });
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
   const registry = opts.registry ?? (await loadRegistry());
   const config = new ConfigStore({
@@ -128,7 +129,6 @@ export async function buildServer(opts: ServerOptions) {
       createContext({
         log: connectorLog,
         platform,
-        shell: opts.shell,
         promptOnPhone: (title, o) => prompts.ask(socket, title, o?.placeholder),
       }),
     resolveTile: (tileId) => config.resolveTileAction(tileId),
@@ -242,7 +242,7 @@ export async function buildServer(opts: ServerOptions) {
     config,
     shellAvailable: () => context.available,
     adbDevices: opts.adbDevices,
-    ydotoold: opts.ydotoold,
+    platform,
     bluetooth: () => bluetooth.state,
   });
 
@@ -262,6 +262,7 @@ export async function buildServer(opts: ServerOptions) {
     context.off('change', broadcastContext);
   });
 
+  app.decorate('platform', platform);
   app.decorate('deck', {
     ...ctx,
     registry,

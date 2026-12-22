@@ -2,7 +2,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import { logged, run as defaultRun, type Runner } from '../exec.js';
 import { need, type Platform } from '../platform/platform.js';
 import { ConnectorError, type ConnectorContext } from './define.js';
-import type { ShellApi } from '../dbus/shell.js';
 
 export interface ContextDeps {
   log: FastifyBaseLogger;
@@ -12,8 +11,6 @@ export interface ContextDeps {
   run?: Runner;
   /** Bound to the invoking socket by `server.ts`; absent → `prompt_unavailable`. */
   promptOnPhone?: ConnectorContext['promptOnPhone'];
-  /** The GNOME extension client (`ShellClient` in production, a fake in tests). */
-  shell?: ShellApi;
 }
 
 /** Builds the `ctx` handed to a connector's `run` and options providers. */
@@ -25,7 +22,6 @@ export function createContext(deps: ContextDeps): ConnectorContext {
     exec,
     log,
     platform,
-    shell: deps.shell,
     open: async (target) => need(platform.launcher).open(target),
     notify: async (text) => need(platform.session).notify('ControllerDeck', text),
     promptOnPhone:

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildServer } from '../server.js';
+import { testPlatform, withParts } from '../test/platform.js';
 import { connect, freePort } from '../test/helpers.js';
 
 describe('pairing + token auth over the socket', () => {
@@ -15,6 +16,8 @@ describe('pairing + token auth over the socket', () => {
     await writeFile(join(deckDir, 'index.html'), '<!doctype html>');
     port = await freePort();
     app = await buildServer({
+      // No installed apps, so no app names either.
+      platform: withParts(testPlatform(), { apps: { ok: false, reason: 'none' } }),
       port,
       deckDir,
       configDir: await mkdtemp(join(tmpdir(), 'cd-cfg-')),
@@ -78,7 +81,11 @@ describe('pairing + token auth over the socket', () => {
     // Context changes are broadcast to authenticated sockets.
     const win = { id: '1', wmClass: 'Code', appId: 'code.desktop', title: 'x', workspace: 0 };
     app.deck.context.update(true, win);
-    expect(await d.next()).toEqual({ type: 'context', shellAvailable: true, window: win });
+    expect(await d.next()).toEqual({
+      type: 'context',
+      shellAvailable: true,
+      window: { ...win, appName: null },
+    });
     // Authenticated: invoke now reaches the app layer instead of closing the socket.
     d.send({ type: 'invoke', reqId: 'r1', connector: 'nope.nope', params: {} });
     expect(await d.next()).toEqual({

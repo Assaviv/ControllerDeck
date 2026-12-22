@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ServerMessage } from '@controllerdeck/protocol';
-import { ContextStore } from '../context/store.js';
+import { ContextStore } from '../../../context/store.js';
 import { parseWindowJson, ShellClient, type ShellTransport } from './shell.js';
 
 const log = { info: vi.fn(), warn: vi.fn() };
