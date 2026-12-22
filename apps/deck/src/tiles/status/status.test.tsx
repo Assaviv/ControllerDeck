@@ -86,7 +86,7 @@ describe('status tile: what it shows', () => {
     act(() => fake.patch('sys.cpu', { percent: 23.4 }));
     expect(text('t')).toBe('CPU 23%');
     expect(text('b')).toBe('23%CPU');
-    expect(tileEl('b').querySelector('.text-3xl')!.textContent).toBe('23%');
+    expect(tileEl('b').querySelector('[data-testid=big-value]')!.textContent).toBe('23%');
     expect(text('r')).toBe('CPU23%');
     expect(tileEl('r').querySelector<HTMLElement>('[data-testid="status-bar"]')!.style.width).toBe(
       '23%',

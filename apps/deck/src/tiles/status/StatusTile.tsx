@@ -84,13 +84,24 @@ const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 const pct = (n: number) => `${Math.round(n)}%`;
 const basename = (dir: string) => dir.split('/').filter(Boolean).pop() ?? dir;
 
-function Line(props: { className?: string; children: ReactNode }) {
+function Line(props: { className?: string; wrap?: boolean; children: ReactNode }) {
   return (
-    <span className={`block max-w-full truncate px-2 leading-tight ${props.className ?? ''}`}>
+    <span
+      className={`max-w-full leading-tight ${props.wrap ? 'line-clamp-2 px-1 text-center' : 'block truncate px-1.5'} ${props.className ?? ''}`}
+    >
       {props.children}
     </span>
   );
 }
+/** The big value: shrinks with the tile (`@container` in StatusBody), so 1×1 still shows it whole. */
+const Big = (props: { children: string }) => (
+  <span
+    data-testid="big-value"
+    className="block max-w-full truncate text-[clamp(1rem,26cqw,1.875rem)] leading-tight font-bold tabular-nums"
+  >
+    {props.children}
+  </span>
+);
 const Caption = (props: { children: ReactNode }) => (
   <Line className="text-xs font-semibold opacity-75">{props.children}</Line>
 );
@@ -150,7 +161,7 @@ function GaugeBody({ g, format }: { g: Gauge; format: StatusFormat }) {
   if (format === 'big-number') {
     return (
       <>
-        <Line className="text-3xl font-bold tabular-nums">{g.value}</Line>
+        <Big>{g.value}</Big>
         <Caption>{g.caption}</Caption>
       </>
     );
@@ -173,7 +184,8 @@ function GaugeBody({ g, format }: { g: Gauge; format: StatusFormat }) {
     );
   }
   return (
-    <Line className={`text-base font-semibold tabular-nums ${g.dim ? 'opacity-70' : ''}`}>
+    // On a narrow tile the value goes to a second line instead of being cut off.
+    <Line wrap className={`text-base font-semibold tabular-nums ${g.dim ? 'opacity-70' : ''}`}>
       {g.text}
     </Line>
   );
@@ -259,7 +271,7 @@ function ClockBody({ label }: { label?: string }) {
   return (
     <>
       {label && <Caption>{label}</Caption>}
-      <Line className="text-3xl font-bold tabular-nums">{hhmm(now)}</Line>
+      <Big>{hhmm(now)}</Big>
       <Line className="text-xs opacity-75">
         {now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
       </Line>
@@ -373,7 +385,7 @@ export function StatusBody(props: { tile: Tile; props: StatusProps; value: unkno
   }
   return (
     <span
-      className="flex w-full min-w-0 flex-col items-center justify-center gap-1"
+      className="@container flex w-full min-w-0 flex-col items-center justify-center gap-1"
       data-source={source}
       data-nodata={props.value === undefined || undefined}
     >

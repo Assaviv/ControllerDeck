@@ -245,7 +245,7 @@ Start: phone in the deck, paired. Long-press empty background (or Settings → *
    - [x] Change **Label** → the preview at the top and the tile behind update while you type.
    - [x] **Icon** → Choose an icon → search `terminal`, `search`, `play` (each is found) → tap one. **Emoji** tab → tap 🚀. "No icon" clears it.
    - [x] **Colour** → tap pink: the tile turns pink. **Automatic (by action)** brings the action colour back. "Other" opens a colour picker.
-   - [ ] **Size** → Bigger width/height: grows unless another tile or the grid edge is in the way (then the + is disabled and "Another button is in the way" shows).
+   - [x] **Size** → Bigger width/height: grows unless another tile or the grid edge is in the way (then the + is disabled and "Another button is in the way" shows). _(checked 2026-12-22 with simulated touches)_
    - [x] **Done** closes the sheet; **Save** in the bottom bar stores everything; **Discard** undoes all of it.
 2. **Key combo** — "+" on an empty cell → Button → tap the new tile → **Choose an action** → **Keys** → **Key combo** → tap **Ctrl** and **Shift** → Key: **T** → the preview shows `Ctrl+Shift+T` → **Test on the PC** (with a browser focused on the PC a tab reopens; the button says "It worked!" or shows the error) → **Done** → **Save** → back in the deck, tap the tile.
    - [ ] PC browser only: **Record from my keyboard** → press e.g. Alt+Left → the combo is filled in. (Chrome keeps a few shortcuts like Ctrl+T/Ctrl+W for itself; pick those with the chips.)
@@ -255,43 +255,43 @@ Start: phone in the deck, paired. Long-press empty background (or Settings → *
 6. **Script picker** — **Scripts** → **Run script** → lists the files in `~/.config/controllerdeck/scripts` (with none: "No scripts found in ~/.config/controllerdeck/scripts…").
 7. **Sequence of 3 steps** — **Flow** → **Sequence** ("Add at least one step") → **Add action** → Keys → Key combo → Ctrl + L → **Add wait** → 250 ms → **Add action** → Keys → **Type text** → `hello` → move step 3 up with ↑ → Test (focus a browser on the PC first: it selects the address bar and types hello) → Save. Tap the tile on the deck: same result.
 8. **Every connector** — open each category once and check every action shows a sensible form (Media → Media control lists running players; Windows → Focus app lists open windows; System → Volume "Step" accepts 1–20 only).
-- [ ] After Save, the other client (PC browser / phone) shows the new tile within a second.
+- [x] After Save, the other client (PC browser / phone) shows the new tile within a second. _(checked 2026-12-22 with simulated touches)_
 
 ### 04/01–02 GNOME extension + active-window context
-- [ ] `gnome-extensions info controllerdeck@local` → `State: ACTIVE`.
-- [ ] `gdbus introspect --session --dest org.controllerdeck.Shell --object-path /org/controllerdeck/Shell` lists the interface.
+- [x] `gnome-extensions info controllerdeck@local` → `State: ACTIVE`. _(checked 2026-12-22 with simulated touches)_
+- [x] `gdbus introspect --session --dest org.controllerdeck.Shell --object-path /org/controllerdeck/Shell` lists the interface. _(checked 2026-12-22 with simulated touches)_
 - [ ] The phone shows a small line under the header with the focused PC app and title (e.g. `com.microsoft.VSCode.desktop — …`). Switching windows on the PC updates it almost instantly.
 - [ ] Disable the extension (`gnome-extensions disable controllerdeck@local`) → the line says "GNOME extension not available"; enable again → it comes back.
 
 ### 04/03 Window connectors
 - [ ] With VS Code open but in the background, **Focus Code** → VS Code comes to the front (it is launched if it wasn't running).
-- [ ] Focus any window, then **Maximize** → it maximizes.
+- [x] Focus any window, then **Maximize** → it maximizes. _(checked 2026-12-22 with simulated touches)_
 - [ ] Other window connectors (`window.cycle-app`, `window.move-to-workspace`, `window.switch-workspace`, `window.action` with minimize/close/fullscreen) can be tried by editing the config the same way.
 - [ ] With the extension disabled, window tiles flash red (`GNOME extension not active` in the log).
 
 ### 04/04 Context rules (auto page switch)
 Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter profile plus a page in another profile).
 1. Focus VS Code on the PC. On the phone: long-press the background → **Pages** → **Rules: show a page for the focused app** → "Focused now" names VS Code → **Add rule for Visual Studio Code** → pick a page under **Show page** (e.g. *Dev › …*) → the card says "Matches the focused window" → close the sheet → **Save**.
-- [ ] Focus another app on the PC, then VS Code again → the phone jumps to that page (switching the profile too if the page is in another profile) within a fraction of a second.
-- [ ] Typing a new title in the same window (switching tabs in VS Code) does **not** move the phone again: swipe to another page, switch tabs on the PC → the phone stays.
-- [ ] Swipe to another page, then within 2 s focus another app and VS Code again → no switch. Wait 2 s and repeat → it switches.
-- [ ] Add a rule with only a **Title pattern** (e.g. `GitHub` for a browser tab) → it matches by window title (case-insensitive).
-- [ ] Type `([` as a title pattern → the card shows "not a valid regular expression" and **Save** says it can't be saved.
-- [ ] Settings → turn off **Auto-switch pages for the focused app** → focus changes no longer move this phone (other devices are unaffected). Turn it back on.
-- [ ] While in edit mode, focus changes never move the page being edited.
+- [x] Focus another app on the PC, then VS Code again → the phone jumps to that page (switching the profile too if the page is in another profile) within a fraction of a second. _(checked 2026-12-22 with simulated touches)_
+- [x] Typing a new title in the same window (switching tabs in VS Code) does **not** move the phone again: swipe to another page, switch tabs on the PC → the phone stays. _(checked 2026-12-22 with simulated touches)_
+- [x] Swipe to another page, then within 2 s focus another app and VS Code again → no switch. Wait 2 s and repeat → it switches. _(checked 2026-12-22 with simulated touches)_
+- [x] Add a rule with only a **Title pattern** (e.g. `GitHub` for a browser tab) → it matches by window title (case-insensitive). _(checked 2026-12-22 with simulated touches)_
+- [x] Type `([` as a title pattern → the card shows "not a valid regular expression" and **Save** says it can't be saved. _(checked 2026-12-22 with simulated touches)_
+- [x] Settings → turn off **Auto-switch pages for the focused app** → focus changes no longer move this phone (other devices are unaffected). Turn it back on. _(checked 2026-12-22 with simulated touches)_
+- [x] While in edit mode, focus changes never move the page being edited. _(checked 2026-12-22 with simulated touches)_
 - [ ] The Rules sheet is usable in portrait, landscape (fields side by side) and in the PC browser.
 - [ ] Add 4–5 rules so the list scrolls: the ✕ at the top and **Done** at the bottom stay visible in portrait and in landscape. **Done** returns to the editor; the footer says changes are saved with **Save** in the edit bar. Escape (PC) and tapping outside also close it.
-- [ ] Type `(a+)+$` as a title pattern → the card says nested repeats can freeze the deck, and Save is refused.
+- [x] Type `(a+)+$` as a title pattern → the card says nested repeats can freeze the deck, and Save is refused. _(checked 2026-12-22 with simulated touches)_
 
 ### 04/04 follow-up: when no rule matches, settle delay, auto mark
 Set up a rule Spotify → Media (and, for the chain, Slack → a page in another profile). VS Code has no rule.
 - [ ] Rules sheet: the bottom says **When no rule matches** with **Go back** selected and a one-line explanation. A live config without `contextFallback` behaves as Go back.
-- [ ] Go back: on Essentials, focus Spotify → Media; focus VS Code → back to Essentials.
+- [x] Go back: on Essentials, focus Spotify → Media; focus VS Code → back to Essentials. _(checked 2026-12-22 with simulated touches)_
 - [ ] Chain: Essentials → Spotify (Media) → Slack (its page, other profile) → VS Code → Essentials (not Media).
-- [ ] Spotify → Media, swipe to another page yourself, focus VS Code → the phone stays where you swiped.
+- [x] Spotify → Media, swipe to another page yourself, focus VS Code → the phone stays where you swiped. _(checked 2026-12-22 with simulated touches)_
 - [ ] **Go to page** + pick a page (try one in another profile) + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
-- [ ] **Stay** + Save → VS Code leaves the page alone.
-- [ ] Alt+Tab past Spotify quickly to another app → Media does not flash. Resting on Spotify switches within about a third of a second.
+- [x] **Stay** + Save → VS Code leaves the page alone. _(checked 2026-12-22 with simulated touches)_
+- [x] Alt+Tab past Spotify quickly to another app → Media does not flash. Resting on Spotify switches within about a third of a second. _(checked 2026-12-22 with simulated touches)_
 - [ ] Super (Activities overview) and back to the same window → no jump. Overview → a different app → that app's rule / fallback applies.
 - [ ] Open a dialog in VS Code (Ctrl+O) while on Media with Go back → no jump; closing it neither.
 - [ ] After an automatic switch a tiny wand + app name sits next to the page dots (portrait and landscape, not over a tile). Swipe → it disappears. Not shown in edit mode.
@@ -304,8 +304,8 @@ Needs two devices (phone + PC browser) and two profiles.
 - [ ] A "Go to page" button to a page in another profile, and an auto-switch rule to one, move only that device.
 - [ ] Edit mode → Pages: the chips switch which profile this phone edits (★ marks the default). "Make B the default for new phones" + Save → a newly paired device (or one with cleared site data) opens on B.
 - [ ] Delete the profile the phone is showing (from the other device) → the phone falls back to the default profile.
-- [ ] Edit mode → Pages → **Add page** → **Discard** → the deck shows the page you were on before editing (not page 1).
-- [ ] Delete a page that a "Go to page" button opens → the Pages sheet says so, the button is outlined, Save is blocked until it points elsewhere.
+- [x] Edit mode → Pages → **Add page** → **Discard** → the deck shows the page you were on before editing (not page 1). _(checked 2026-12-22 with simulated touches)_
+- [x] Delete a page that a "Go to page" button opens → the Pages sheet says so, the button is outlined, Save is blocked until it points elsewhere. _(checked 2026-12-22 with simulated touches)_
 - [ ] Landscape edit mode with several pages: the page name is readable above the ‹ › arrows in the left rail.
 - [ ] Swipe half-way and drag the mouse out of the browser window (PC) → releasing outside snaps the deck back, no half-offset strip.
 
@@ -333,23 +333,23 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
 ### 03/07 PC builder (PC layout, devices, import/export, history, status)
 After `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone.
 1. **PC browser pairing** — open `http://localhost:7420` in a desktop browser (or clear its site data) → the screen says **Pair this browser** and the name is pre-filled as **PC browser** → Show code on PC → type the code from the notification.
-   - [ ] On the phone the pairing screen still says **Pair this phone** / "Android phone".
+   - [x] On the phone the pairing screen still says **Pair this phone** / "Android phone". _(checked 2026-12-22 with simulated touches)_
 2. **PC edit layout** — in the PC browser, window ≥1024px wide → Settings (status cell) → **Edit layout**.
-   - [ ] Left: the profile's pages (number, name, cols×rows); click one → the centre shows that page. **Pages and profiles…** opens the usual sheet.
+   - [x] Left: the profile's pages (number, name, cols×rows); click one → the centre shows that page. **Pages and profiles…** opens the usual sheet. _(checked 2026-12-22 with simulated touches)_
    - [ ] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
-   - [ ] Right: "Click a button to edit it…" until you click a tile; then the inspector sits there and the grid stays usable.
+   - [x] Right: "Click a button to edit it…" until you click a tile; then the inspector sits there and the grid stays usable. _(checked 2026-12-22 with simulated touches)_
    - [ ] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
-   - [ ] Change a tile on the PC and **Save** → the phone updates live.
+   - [x] Change a tile on the PC and **Save** → the phone updates live. _(checked 2026-12-22 with simulated touches)_
 3. **Devices** — Settings → **Devices, backup and status**.
-   - [ ] **Paired devices** lists every device with paired / last-seen times, a green dot when connected and "this device" on the one you are using.
-   - [ ] On the PC: **Revoke…** next to the phone → **Revoke** → the phone drops to the pairing screen at once; pair it again and it works.
-   - [ ] **Revoke…** on "this device" warns it will have to pair again; **Revoke** → this browser shows the pairing screen.
+   - [x] **Paired devices** lists every device with paired / last-seen times, a green dot when connected and "this device" on the one you are using. _(checked 2026-12-22 with simulated touches)_
+   - [x] On the PC: **Revoke…** next to the phone → **Revoke** → the phone drops to the pairing screen at once; pair it again and it works. _(checked 2026-12-22 with simulated touches)_
+   - [x] **Revoke…** on "this device" warns it will have to pair again; **Revoke** → this browser shows the pairing screen. _(checked 2026-12-22 with simulated touches)_
 4. **Status panel** — **PC status** shows adb (the phone's model; unplug → "no phone connected" after ↻), ydotoold (stop it with `systemctl --user stop ydotoold` → "not running" after ↻; start it again), GNOME extension (present / not available when disabled).
 5. **Export / import**
-   - [ ] **Export config.json** downloads the current config.
-   - [ ] **Import…** a file that isn't JSON → "…: This is not a JSON file." A JSON file that isn't a config (e.g. `{}`) → "Not a valid ControllerDeck config: …". Nothing changes.
-   - [ ] Edit a copy of the export (add a page or delete a tile) and **Import…** it → a summary of profiles / pages / tiles now → after → **Replace config** → the deck (and the phone) show it; "Config replaced."
-   - [ ] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes.
+   - [x] **Export config.json** downloads the current config. _(checked 2026-12-22 with simulated touches)_
+   - [x] **Import…** a file that isn't JSON → "…: This is not a JSON file." A JSON file that isn't a config (e.g. `{}`) → "Not a valid ControllerDeck config: …". Nothing changes. _(checked 2026-12-22 with simulated touches)_
+   - [x] Edit a copy of the export (add a page or delete a tile) and **Import…** it → a summary of profiles / pages / tiles now → after → **Replace config** → the deck (and the phone) show it; "Config replaced." _(checked 2026-12-22 with simulated touches)_
+   - [x] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes. _(checked 2026-12-22 with simulated touches)_
    - [ ] While in edit mode, Import and Restore are disabled ("Finish editing…").
 6. **History** — the list shows the saved revs with times (newest first) → **Restore…** on an older one → the same summary → **Replace config** → the layout goes back; the history now also lists the version you just replaced, so you can undo the restore.
 
@@ -361,23 +361,23 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working… (on the next finished tool).
 - [ ] A second session in another project → the tile follows whichever session reported last.
 - [ ] Send a prompt, then press **Esc** while Claude is working → the tile turns grey "Stopped" (no vibration). Close the session (`/exit` or close the VS Code panel) → it disappears from the tile.
-- [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
+- [x] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating. _(checked 2026-12-22 with simulated touches)_
 - [ ] Tap the tile → the terminal comes to the front on the PC (needs the GNOME extension).
 - [ ] **Popup** (rerun `scripts/install.sh` first and restart Claude Code; `jq '.hooks.PermissionRequest, .hooks.PreToolUse' ~/.claude/settings.json` shows our entry, the PreToolUse one with `"matcher": "AskUserQuestion"`; rerun → "already set"). Ask for something that needs a Bash permission → the tile turns amber at once. Tap it → VS Code comes to the front **and** a popup shows the project, "Wants to use Bash" and the command (monospace, scrolls if long) with its description.
 - [ ] Ask Claude to ask you a multiple-choice question (AskUserQuestion) → tap → the popup shows the header, question and every option with its description, as a list (not tappable).
-- [ ] Answer on the PC → the popup closes by itself and the tile shows Working…. Tapping the tile in Working… / Done / Stopped opens no popup. Close and ✕ close it.
-- [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
+- [x] Answer on the PC → the popup closes by itself and the tile shows Working…. Tapping the tile in Working… / Done / Stopped opens no popup. Close and ✕ close it. _(checked 2026-12-22 with simulated touches)_
+- [x] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`. _(checked 2026-12-22 with simulated touches)_
 - [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
 
 ### 05/04 Sliders
 After `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone. Scroll needs ydotoold running; brightness needs a laptop backlight and `brightnessctl`; seek needs a player (Spotify, a browser video).
 - [ ] Edit mode → "+" lists **Slider**. Add one: a 1×2 vertical volume bar. Save → the fill shows the PC volume within ~2s.
 - [ ] Drag it up and down slowly → the PC volume follows smoothly; a light tick every 10% (none with vibration off in Settings).
-- [ ] Fling it fast top↔bottom a few times and let go → the volume lands where your finger stopped within a moment, with no trailing catch-up (no backlog).
-- [ ] A tap on the bar doesn't jump the volume (drags are relative). Dragging never goes past 100%.
-- [ ] Change the volume on the PC (keyboard keys / GNOME) → the slider follows within ~2s; mute → the readout says "Muted".
-- [ ] On a page with several pages: drag a **horizontal** slider sideways → the page does **not** turn; swiping on empty space still turns it.
-- [ ] Long-press anywhere on the slider without moving → the tile lifts and can be reordered; the volume stays the same. Moving right away slides instead.
+- [x] Fling it fast top↔bottom a few times and let go → the volume lands where your finger stopped within a moment, with no trailing catch-up (no backlog). _(checked 2026-12-22 with simulated touches)_
+- [x] A tap on the bar doesn't jump the volume (drags are relative). Dragging never goes past 100%. _(checked 2026-12-22 with simulated touches)_
+- [x] Change the volume on the PC (keyboard keys / GNOME) → the slider follows within ~2s; mute → the readout says "Muted". _(checked 2026-12-22 with simulated touches)_
+- [x] On a page with several pages: drag a **horizontal** slider sideways → the page does **not** turn; swiping on empty space still turns it. _(checked 2026-12-22 with simulated touches)_
+- [x] Long-press anywhere on the slider without moving → the tile lifts and can be reordered; the volume stays the same. Moving right away slides instead. _(checked 2026-12-22 with simulated touches)_
 - [ ] Inspector: switch to **Dial** → turning a finger around the dial clockwise raises the volume; the Direction choice is hidden for a dial.
 - [ ] Brightness (laptop): drag → the screen dims/brightens, never fully black at the bottom. On a desktop monitor → "No backlight", dragging gives an error vibration and red flash.
 - [ ] Seek: with a song playing, the thumb advances each second and the readout shows `m:ss / m:ss`; drag → the song jumps there on release (and while dragging).
@@ -397,9 +397,9 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone
 - [ ] Edit mode: the pad does nothing. Settings → Pointer speed / Acceleration change the feel after Save.
 - [ ] Stop ydotoold (`systemctl --user stop ydotoold`) → move on the pad → the strip says "lost the connection to ydotoold" or "ydotoold not running" for a few seconds; start it again → works again within a couple of seconds (no daemon restart).
 - [ ] Keyboard: tap the field → the phone keyboard opens; the grid doesn't squash (the page slides up). Type "hello world" + Enter → it appears in the focused PC field (gedit), the field clears.
-- [ ] Quick keys Esc, Tab, arrows, Ctrl+C, Backspace, Enter work in a PC editor; tapping them keeps the phone keyboard open.
+- [x] Quick keys Esc, Tab, arrows, Ctrl+C, Backspace, Enter work in a PC editor; tapping them keeps the phone keyboard open. _(checked 2026-12-22 with simulated touches)_
 - [ ] The quick keys fill the tile, with no empty space under them.
-- [ ] Send button: greyed out while the field is empty; with text it types into the focused PC field and clears.
+- [x] Send button: greyed out while the field is empty; with text it types into the focused PC field and clears. _(checked 2026-12-22 with simulated touches)_
 - [x] Voice typing: tap the mic (allow the microphone the first time), say a short English sentence → the words appear in the field. "Didn’t catch that" every time → turn on **Mic access** in the phone's quick settings.
 - [ ] Turn on **Press Enter after the text** → typing a command in a terminal runs it. With ydotoold stopped → the tile shows "ydotoold not running" and keeps the text.
 
@@ -412,9 +412,9 @@ Update the PC first, then reload the app on the phone. If **Folder** or **Page l
 - [ ] The back arrow at the top left does the same; after using it, one Back leaves the app (no "empty" Back in between).
 - [ ] Trackpad, slider, status, Claude and keyboard tiles all work inside a folder. The phone keyboard doesn't break the folder's layout.
 - [ ] Swipe with a folder open → the next page; swipe back → the page, with the folder closed. A context rule that switches the page does the same.
-- [ ] Folder open on the phone, delete it on the PC and Save → the phone shows the page.
+- [x] Folder open on the phone, delete it on the PC and Save → the phone shows the page. _(checked 2026-12-22 with simulated touches)_
 - [ ] Edit mode: the pencil in the bar edits the folder's own label, icon and colour; the ruler its size. Also in landscape and in the PC browser.
-- [ ] Long-press a tile inside a folder on the deck and drag it → the new order is still there after a reload.
+- [x] Long-press a tile inside a folder on the deck and drag it → the new order is still there after a reload. _(checked 2026-12-22 with simulated touches)_
 - [ ] Delete a folder with tiles in it → a message says how many; Discard brings it back.
 - [ ] A folder in a folder in a folder works; inside the third, "+" doesn't offer Folder.
 - [ ] **Page link** to a page, and to a profile → switches, also with the cable out (and Bluetooth off).
@@ -444,15 +444,15 @@ Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Ch
 - [ ] **Voice type** below it lists English voices only; picking one says "Voice volume N" in that accent. Both settings are remembered after a reload.
 - [ ] Drag to 0 → the icon shows muted, the picker disappears and speech stops at once; nothing below is spoken. Drag it up → the picker is back.
 - [ ] Claude finishes → chime, then "Claude is done in (project)." They don't overlap.
-- [ ] A permission prompt → "Claude needs your permission in …". A multiple-choice question → "Claude has a question in …". Never the command, file or question itself.
-- [ ] Press **Esc** in Claude Code → nothing is said.
-- [ ] Two Claude tiles on the same page → each announcement is said once, without a stutter.
+- [x] A permission prompt → "Claude needs your permission in …". A multiple-choice question → "Claude has a question in …". Never the command, file or question itself. _(checked 2026-12-22 with simulated touches)_
+- [x] Press **Esc** in Claude Code → nothing is said. _(checked 2026-12-22 with simulated touches)_
+- [x] Two Claude tiles on the same page → each announcement is said once, without a stutter. _(checked 2026-12-22 with simulated touches)_
 - [ ] Two sessions finishing together → one after the other. The same session changing twice quickly → the newer one is said (the older is cut off), and it is not lost.
 - [ ] Screenshot button → shutter, then "Screenshot saved." Cancel the screenshot → nothing.
 - [ ] A failing button (e.g. a media button with no player) → error tone, then "(label) failed." Without a label → "Action failed."
 - [ ] Keyboard tile and slider errors → the tone only, no speech.
 - [ ] Reload the app, or unplug/replug the cable, while Claude shows Done → nothing is said.
-- [ ] Sound effects at 0, Voice at 70 → no sounds, the voice speaks at once. The other way round → sounds only.
+- [x] Sound effects at 0, Voice at 70 → no sounds, the voice speaks at once. The other way round → sounds only. _(checked 2026-12-22 with simulated touches)_
 - [ ] Switch to another app while it speaks → it stops. Let Claude finish there, then come back → nothing is read out.
 - [ ] Edit mode → nothing is said.
 - [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).

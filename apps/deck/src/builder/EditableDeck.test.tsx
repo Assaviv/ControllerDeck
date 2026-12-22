@@ -57,6 +57,30 @@ initCatalogSync({ send: () => true, onMessage: () => () => {} });
 afterEach(cleanup);
 
 describe('EditableDeck', () => {
+  it('holding empty space opens edit mode; holding a tile that is no button does not', () => {
+    act(() => deliver({ type: 'config', config }));
+    vi.useFakeTimers();
+    try {
+      render(
+        <EditableDeck canEdit>
+          <div data-tile="s">
+            <div role="slider" />
+          </div>
+          <p>empty</p>
+        </EditableDeck>,
+      );
+      fireEvent.pointerDown(screen.getByRole('slider'));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(store.getState().draft).toBeNull();
+      fireEvent.pointerDown(screen.getByText('empty'));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(store.getState().draft).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+      act(() => store.getState().discard());
+    }
+  });
+
   it('adds a tile with "+", deletes one from the inspector, page settings refuse a cut-off, saves', () => {
     act(() => deliver({ type: 'config', config }));
     act(() => store.getState().edit());
