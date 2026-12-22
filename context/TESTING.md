@@ -398,6 +398,9 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone
 - [ ] Stop ydotoold (`systemctl --user stop ydotoold`) → move on the pad → the strip says "lost the connection to ydotoold" or "ydotoold not running" for a few seconds; start it again → works again within a couple of seconds (no daemon restart).
 - [ ] Keyboard: tap the field → the phone keyboard opens; the grid doesn't squash (the page slides up). Type "hello world" + Enter → it appears in the focused PC field (gedit), the field clears.
 - [ ] Quick keys Esc, Tab, arrows, Ctrl+C, Backspace, Enter work in a PC editor; tapping them keeps the phone keyboard open.
+- [ ] The quick keys fill the tile, with no empty space under them.
+- [ ] Send button: greyed out while the field is empty; with text it types into the focused PC field and clears.
+- [x] Voice typing: tap the mic (allow the microphone the first time), say a short English sentence → the words appear in the field. "Didn’t catch that" every time → turn on **Mic access** in the phone's quick settings.
 - [ ] Turn on **Press Enter after the text** → typing a command in a terminal runs it. With ydotoold stopped → the tile shows "ydotoold not running" and keeps the text.
 
 ## 6. Troubleshooting
