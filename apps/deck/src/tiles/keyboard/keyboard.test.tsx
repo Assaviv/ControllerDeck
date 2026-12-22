@@ -49,6 +49,16 @@ describe('Keyboard tile', () => {
     expect(invoke).toHaveBeenCalledTimes(1); // nothing to send
   });
 
+  it('the Send button sends the text; it is off while the field is empty', async () => {
+    show(kb());
+    const send = screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    fireEvent.change(field(), { target: { value: 'hi' } });
+    await act(async () => void fireEvent.click(send));
+    expect(invoke.mock.calls).toEqual([['keys.type', { text: 'hi' }]]);
+    expect(field().value).toBe('');
+  });
+
   it('presses Enter after the text when set to', async () => {
     show(kb({ sendEnter: true }));
     await typeAndEnter('ls');
@@ -160,6 +170,20 @@ describe('Keyboard tile: voice typing', () => {
     expect(screen.getByLabelText('Voice typing')).toBeTruthy();
     await act(async () => void fireEvent.submit(field().form!));
     expect(invoke.mock.calls).toEqual([['keys.type', { text: 'git status please' }]]);
+  });
+
+  it('sending while listening ends voice typing, so late words don’t refill the field', async () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    show(kb());
+    fireEvent.click(screen.getByLabelText('Voice typing'));
+    const rec = FakeRecognition.last!;
+    act(() => rec.say('hello'));
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Send' })));
+    expect(rec.abort).toHaveBeenCalled();
+    act(() => rec.say('hello there'));
+    expect(field().value).toBe('');
+    expect(screen.getByLabelText('Voice typing')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('shows why when the microphone is blocked', () => {

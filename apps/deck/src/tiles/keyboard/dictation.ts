@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // Voice to text for the keyboard tile: the browser's speech recognition (Chrome on Android:
 // `webkitSpeechRecognition`, which needs the microphone permission and Google's speech
-// service). The words land in the text field; the user still checks them and presses Enter.
+// service). The words land in the text field; the user still checks them and sends them.
 
 interface RecognitionResult {
   isFinal: boolean;
@@ -64,6 +64,16 @@ export function useDictation(onText: (text: string) => void, onError: (msg: stri
 
   const stop = () => rec.current?.stop();
 
+  /** Stops at once and drops anything still being recognised. */
+  const cancel = () => {
+    const r = rec.current;
+    if (!r) return;
+    r.onresult = r.onerror = r.onend = null;
+    rec.current = null;
+    setListening(false);
+    r.abort();
+  };
+
   const start = () => {
     const Ctor = recognitionCtor();
     if (!Ctor || rec.current) return;
@@ -101,5 +111,5 @@ export function useDictation(onText: (text: string) => void, onError: (msg: stri
     }
   };
 
-  return { supported, listening, start, stop };
+  return { supported, listening, start, stop, cancel };
 }

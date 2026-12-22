@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Mic } from 'lucide-react';
+import { Mic, SendHorizontal } from 'lucide-react';
 import { KeyboardProps, type Tile } from '@controllerdeck/protocol';
 import { socket } from '../../net/socket';
 import * as haptics from '../../device/haptics';
@@ -51,7 +51,7 @@ const FLASH_CLS: Record<Flash, string> = {
 };
 
 /**
- * A text field that types into the PC's focused window on Enter (`keys.type`), plus quick
+ * A text field that types into the PC's focused window on Enter or Send (`keys.type`), plus quick
  * keys (`keys.combo`). Both go through ordinary connector invokes, so errors such as
  * "ydotoold not running" come back and show on the tile.
  */
@@ -101,6 +101,8 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
   const sendText = async () => {
     if (disabled || isEditing() || !text || flash === 'busy') return;
     haptics.tap();
+    // Words heard after this would refill the field that is about to be cleared.
+    dictation.cancel();
     setFlash('busy');
     const r = await run('keys.type', { text });
     if (r.ok) setText('');
@@ -158,7 +160,7 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          placeholder="Type, then Enter"
+          placeholder="Type, then send"
           aria-label="Text to type on the PC"
           className="min-w-0 flex-1 rounded-xl bg-black/25 px-3 py-2 text-base text-white placeholder:text-white/50 outline-none focus:ring-2 focus:ring-white/60"
         />
@@ -175,6 +177,15 @@ export function KeyboardTile({ tile, host, disabled }: TileRenderProps) {
             <Mic aria-hidden className="h-5 w-5" />
           </button>
         )}
+        <button
+          type="submit"
+          aria-label="Send"
+          disabled={disabled || !text}
+          onMouseDown={(e) => e.preventDefault()}
+          className="flex w-11 shrink-0 items-center justify-center rounded-xl bg-black/25 active:bg-black/45 disabled:opacity-50"
+        >
+          <SendHorizontal aria-hidden className="h-5 w-5" />
+        </button>
       </form>
       {quickKeys && (
         // The keys stretch to fill the rest of the tile: rows grow taller, keys share each row.
