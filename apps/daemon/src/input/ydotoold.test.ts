@@ -64,6 +64,7 @@ function fakePipe() {
     procs.push(rec);
     return {
       write: (d) => alive && (rec.data.push(Buffer.from(d)), true),
+      end: () => {},
       exited,
       kill: () => rec.exit(),
     };

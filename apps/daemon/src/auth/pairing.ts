@@ -14,6 +14,11 @@ export interface PairingOptions {
   now?: () => number;
   ttlMs?: number;
   maxAttempts?: number;
+  /**
+   * Owners whose wrong codes also count across connections: after `maxAttempts` of them no new
+   * code is given for `ttlMs`. Used for Bluetooth, where reconnecting would start a new count.
+   */
+  limited?: (owner: object) => boolean;
 }
 
 interface Pending {
@@ -30,6 +35,9 @@ interface Pending {
  */
 export class PairingManager {
   private pending: Pending | null = null;
+  /** Wrong codes from `limited` owners since the last success or pause. */
+  private limitedWrong = 0;
+  private limitedUntil = -Infinity;
   private readonly now: () => number;
   private readonly ttlMs: number;
   private readonly maxAttempts: number;
@@ -46,6 +54,8 @@ export class PairingManager {
   ): Promise<{ ok: true } | { ok: false; error: PairError }> {
     if (this.pending && this.now() >= this.pending.expiresAt) this.pending = null;
     if (this.pending && this.pending.owner !== owner) return { ok: false, error: 'pair_busy' };
+    if (this.opts.limited?.(owner) && this.now() < this.limitedUntil)
+      return { ok: false, error: 'pair_busy' }; // the deck says: try again in 2 minutes
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const pending = { code, owner, deviceName, expiresAt: this.now() + this.ttlMs, attempts: 0 };
     this.pending = pending;
@@ -72,6 +82,13 @@ export class PairingManager {
     const b = Buffer.from(p.code);
     if (a.length !== b.length || !timingSafeEqual(a, b)) {
       p.attempts += 1;
+      const limited = this.opts.limited?.(owner) ?? false;
+      if (limited) this.limitedWrong += 1;
+      if (limited && this.limitedWrong >= this.maxAttempts) {
+        this.limitedWrong = 0;
+        this.limitedUntil = this.now() + this.ttlMs;
+        p.attempts = this.maxAttempts;
+      }
       if (p.attempts >= this.maxAttempts) {
         this.pending = null;
         return { ok: false, error: 'pair_cancelled' };
@@ -79,7 +96,13 @@ export class PairingManager {
       return { ok: false, error: 'pair_wrong_code', attemptsLeft: this.maxAttempts - p.attempts };
     }
     this.pending = null;
+    this.limitedWrong = 0;
     return { ok: true, deviceName: p.deviceName };
+  }
+
+  /** Is this owner's code still open? */
+  isPending(owner: object): boolean {
+    return this.pending?.owner === owner && this.now() < this.pending.expiresAt;
   }
 
   /** Drops a pending pairing when its socket goes away. */

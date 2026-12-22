@@ -69,6 +69,19 @@ export const AdbDeviceInfo = z.strictObject({
   reverse: z.boolean(),
 });
 
+/**
+ * The Bluetooth link on the PC (06/02), while `settings.bluetooth` is on. `waiting`: a phone can
+ * connect. `failed`: the helper stopped and is being restarted (see the daemon's log).
+ */
+export const BluetoothState = z.enum([
+  'no-adapter',
+  'adapter-off',
+  'missing-packages',
+  'waiting',
+  'connected',
+  'failed',
+]);
+
 /** Reply to `health.get`: what the PC side needs, read from state the daemon already has. */
 export const Health = z.strictObject({
   type: z.literal('health'),
@@ -78,6 +91,8 @@ export const Health = z.strictObject({
   ydotoold: z.boolean(),
   /** The GNOME extension answers on D-Bus. */
   shellExtension: z.boolean(),
+  /** Absent = off, so a phone with an older deck (which refuses new fields) sees no change. */
+  bluetooth: BluetoothState.optional(),
 });
 
 export type DevicesList = z.infer<typeof DevicesList>;
@@ -91,4 +106,5 @@ export type HistoryEntry = z.infer<typeof HistoryEntry>;
 export type History = z.infer<typeof History>;
 export type HistoryVersion = z.infer<typeof HistoryVersion>;
 export type AdbDeviceInfo = z.infer<typeof AdbDeviceInfo>;
+export type BluetoothState = z.infer<typeof BluetoothState>;
 export type Health = z.infer<typeof Health>;
