@@ -8,7 +8,7 @@ Every tile type is an add-on: the user enables it and places it on the grid at a
 | 02 | [Status tiles + providers](02-status-tiles.md) | Protocol + Daemon + Deck | 01 | 🟨 Built on `feat/status-tiles` (tests green, phone check pending) | |
 | 03 | [Claude Code hooks](03-claude-code-hooks.md) | Daemon + install | 02 | 🟨 Implemented, tests green; phone check pending | `feat/claude-hooks` |
 | 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | ⬜ Not started | |
-| 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | ⬜ Not started | |
+| 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | 🟨 Implemented, tests green; phone check pending | `feat/trackpad-keyboard` |
 | 06 | [Folders + page-switch tiles](06-folders-pages.md) | Deck | 01 | ⬜ Not started | |
 | 07 | [Sound effects](07-sound-effects.md) | Deck | 03 (Claude sounds) | ⬜ Not started | |
 | 08 | [Voice announcements](08-voice-announcements.md) | Deck | 07 | ⬜ Not started | |
@@ -32,3 +32,4 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 ## Branches
 - From 05/01 on, work goes through PRs into `main`: 05/01 + the swipe fix in PR #1 (`feat/addon-registry`), 05/02 on `feat/status-tiles` (branched from it), 05/03 on `feat/claude-hooks`.
 - 05/03 follow-up: the needs-input popup (what Claude is asking) on `feat/claude-input-popup`.
+- 05/05 on `feat/trackpad-keyboard`.

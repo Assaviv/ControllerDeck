@@ -369,6 +369,20 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
 - [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
 
+### 05/05 Trackpad + keyboard
+Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone. ydotoold must be running (`systemctl --user status ydotoold`). Settings → **Add-ons** → switch on **Trackpad** and **Keyboard** (both start off). Edit mode → add a Trackpad (3×2) and a Keyboard tile → Save.
+- [ ] Drag one finger on the pad → the PC pointer follows smoothly, no visible lag over the cable. Slow drags are precise; a quick flick crosses the screen.
+- [ ] Hold the finger still for a second, then move again → no jump or burst. Unplug/replug the cable mid-drag → no runaway pointer when it reconnects.
+- [ ] Tap → left click (and a light tick). Two-finger tap → right-click menu. Two-finger drag up/down → the page scrolls (content follows the fingers; turn off **Natural scrolling** in the tile settings → reversed). Sideways → horizontal scroll where supported.
+- [ ] Long-press the pad → tick + "Holding" → drag a window or select text → lift and drag again (still holding) → tap → released.
+- [ ] Long-press (Holding), then swipe the app away or pull the cable → the PC button is released (no stuck drag).
+- [ ] Drags on the pad never swipe the deck page, even fast sideways ones; swiping elsewhere still changes page. Long-press on the pad never picks the tile up; long-press its title strip does (move it).
+- [ ] Edit mode: the pad does nothing. Settings → Pointer speed / Acceleration change the feel after Save.
+- [ ] Stop ydotoold (`systemctl --user stop ydotoold`) → move on the pad → the strip says "lost the connection to ydotoold" or "ydotoold not running" for a few seconds; start it again → works again within a couple of seconds (no daemon restart).
+- [ ] Keyboard: tap the field → the phone keyboard opens; the grid doesn't squash (the page slides up). Type "hello world" + Enter → it appears in the focused PC field (gedit), the field clears.
+- [ ] Quick keys Esc, Tab, arrows, Ctrl+C, Backspace, Enter work in a PC editor; tapping them keeps the phone keyboard open.
+- [ ] Turn on **Press Enter after the text** → typing a command in a terminal runs it. With ydotoold stopped → the tile shows "ydotoold not running" and keeps the text.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
