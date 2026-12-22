@@ -4,7 +4,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { hostOriginGuard } from './security/host-origin.js';
-import { configDir as defaultConfigDir, defaultDeckDir, ensureConfigDir } from './paths.js';
+import { defaultDeckDir } from './paths.js';
 import { handleConnection, type ConnectionContext } from './ws/connection.js';
 import { DeviceStore } from './auth/devices.js';
 import { PairingManager } from './auth/pairing.js';
@@ -31,7 +31,6 @@ import { createSliderService, type SliderServiceOptions } from './sliders/servic
 import { InputService } from './input/service.js';
 import { BluetoothService } from './bluetooth/service.js';
 import { BluetoothSocket } from './bluetooth/socket.js';
-import type { Piper } from './exec.js';
 import { createPlatform, need, type Platform } from './platform/index.js';
 
 declare module 'fastify' {
@@ -78,8 +77,6 @@ export interface ServerOptions {
   adbDevices?: () => AdbDeviceInfo[] | undefined;
   /** Slider timing (05/04), for tests. */
   sliders?: Pick<SliderServiceOptions, 'scroll'>;
-  /** Starts the Bluetooth helper (06/02); tests pass a fake, so BlueZ is never touched. */
-  bluetoothPipe?: Piper;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -110,7 +107,8 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', async () => {
     platform.events.off('window', onWindow);
   });
-  const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  const cfgDir = opts.configDir ?? platform.paths.configDir();
+  await platform.paths.makePrivateDir(cfgDir);
   const registry = opts.registry ?? (await loadRegistry());
   const config = new ConfigStore({
     dir: cfgDir,
@@ -225,7 +223,7 @@ export async function buildServer(opts: ServerOptions) {
     connect: (socket) => handleConnection(socket, ctx),
     isPairing: (socket) => ctx.pairing.isPending(socket),
     log: app.log.child({ module: 'bluetooth' }),
-    pipe: opts.bluetoothPipe,
+    bluetooth: () => platform.bluetooth,
   });
   const applyBluetooth = () => bluetooth.setEnabled(config.get().settings.bluetooth === true);
   // Only once the port is ours: a second daemon that fails to start never registers anything.

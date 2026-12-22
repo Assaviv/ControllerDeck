@@ -14,12 +14,14 @@ import type { WindowInfo } from '@controllerdeck/protocol';
 import type { Part, Platform, PlatformEvents, Pointer, Terminal, Windows } from '../platform.js';
 import { createApps } from './apps.js';
 import { createAudio } from './audio.js';
+import { createBluetooth } from './bluetooth.js';
 import { createBrightness } from './brightness.js';
 import { createClipboard } from './clipboard.js';
 import { ShellClient, type ShellApi } from './gnome/shell.js';
 import { createWindows } from './gnome/windows.js';
 import { createLauncher } from './launcher.js';
 import { createMedia } from './media.js';
+import { configDir, makePrivateDir } from './paths.js';
 import { createPointer } from './pointer.js';
 import { createSession } from './session.js';
 import { cpuProvider, memProvider } from './stats.js';
@@ -71,9 +73,10 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
   const apps = createApps(deps);
   const launcher = createLauncher(deps);
   const events = new EventEmitter<PlatformEvents>();
+  const pipe = opts.pipe ?? defaultPipe;
   const sink = new YdotooldSink({
     log,
-    pipe: opts.pipe ?? defaultPipe,
+    pipe,
     onError: (reason) => events.emit('pointerLost', reason),
   });
   const pointer = createPointer(sink, run);
@@ -99,6 +102,8 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     id: 'linux',
     desktop: opts.desktop,
     paths: {
+      configDir: () => configDir(),
+      makePrivateDir,
       findProgram: (name) => find(name, userBinDirs()),
     },
     get apps() {
@@ -142,5 +147,6 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
       client.stop();
     },
     session: { ok: true, api: createSession(deps) },
+    bluetooth: { ok: true, api: createBluetooth(pipe) },
   };
 }

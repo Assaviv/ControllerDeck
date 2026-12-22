@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { BLUETOOTH_SERVICE_UUID } from '@controllerdeck/protocol';
-import { pipe, type PipeProcess } from '../exec.js';
-import { HELPER_SCRIPT } from './helper.js';
-import { helperFrame, helperFrames } from './service.js';
+import { pipe, type PipeProcess } from '../../exec.js';
+import { HELPER_SCRIPT } from './bluetooth.js';
+import { helperFrame, helperFrames } from '../../bluetooth/service.js';
 
 const PYTHON = '/usr/bin/python3';
 const available =

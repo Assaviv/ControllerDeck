@@ -1,5 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import type { MouseButton, WindowInfo } from '@controllerdeck/protocol';
+import type { PipeProcess } from '../exec.js';
 import { ConnectorError } from '../connectors/define.js';
 import type { StatusProvider } from '../status/hub.js';
 
@@ -145,6 +146,15 @@ export interface Session {
   screenshot(mode: 'interactive' | 'screen'): Promise<void>;
 }
 
+export interface Bluetooth {
+  /**
+   * Starts the helper that owns the phone's connection. It copies bytes in frames, both ways:
+   * bluetooth/service.ts writes and reads them, linux/bluetooth.ts describes them. It ends when
+   * its stdin closes. An exit with code `ENOENT` means that something isn't installed.
+   */
+  start(onOutput: (chunk: Buffer) => void): PipeProcess;
+}
+
 export interface Parts {
   apps: Apps;
   launcher: Launcher;
@@ -158,6 +168,7 @@ export interface Parts {
   stats: Stats;
   clipboard: Clipboard;
   session: Session;
+  bluetooth: Bluetooth;
 }
 
 export type PartName = keyof Parts;
@@ -190,6 +201,10 @@ export interface PlatformEvents {
 }
 
 export interface Paths {
+  /** Where the config, the paired devices and the scripts are. */
+  configDir(): string;
+  /** Creates a folder that only this user can read, or makes it so. */
+  makePrivateDir(dir: string): Promise<void>;
   /** Absolute path of a command-line program the user installed (`claude`, `code`). */
   findProgram(name: string): string | undefined;
 }

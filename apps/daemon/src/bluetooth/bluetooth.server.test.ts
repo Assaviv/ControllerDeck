@@ -45,10 +45,9 @@ describe('a phone over Bluetooth', () => {
       configDir: await mkdtemp(join(tmpdir(), 'cd-cfg-')),
       notify: async (c) => void codes.push(c),
       statusProviders: [provider],
-      platform: withParts(testPlatform(), {
+      platform: withParts(testPlatform({ pipe: helper.pipe }), {
         pointer: recordingPointer((e) => void written.push(...e)),
       }),
-      bluetoothPipe: helper.pipe,
     });
     await app.listen({ host: '127.0.0.1', port });
     expect(helper.starts).toHaveLength(0); // off unless switched on
@@ -254,7 +253,7 @@ describe('without the setting', () => {
     const deckDir = await mkdtemp(join(tmpdir(), 'cd-deck-'));
     const configDir = await mkdtemp(join(tmpdir(), 'cd-cfg-'));
     const port = await freePort();
-    const app = await buildServer({ port, deckDir, configDir, bluetoothPipe: pipe });
+    const app = await buildServer({ port, deckDir, configDir, platform: testPlatform({ pipe }) });
     await app.listen({ host: '127.0.0.1', port });
     await app.close();
     expect(pipe).not.toHaveBeenCalled();

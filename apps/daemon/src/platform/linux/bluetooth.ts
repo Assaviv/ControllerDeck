@@ -1,3 +1,10 @@
+import { BLUETOOTH_SERVICE_UUID } from '@controllerdeck/protocol';
+import type { Piper } from '../../exec.js';
+import type { Bluetooth } from '../platform.js';
+
+/** Fedora's own Python: python3-dbus and python3-gobject belong to it, not to one from mise. */
+const PYTHON = '/usr/bin/python3';
+
 /**
  * Node has no RFCOMM sockets, so one long-lived Python helper owns them, like the trackpad's
  * ydotoold helper (05/05). It registers our service with BlueZ, accepts the phone, and copies
@@ -236,3 +243,7 @@ bus.add_signal_receiver(
 bus.watch_name_owner("org.bluez", owner_changed)
 loop.run()
 `;
+
+export const createBluetooth = (pipe: Piper): Bluetooth => ({
+  start: (onOutput) => pipe(PYTHON, ['-I', '-c', HELPER_SCRIPT, BLUETOOTH_SERVICE_UUID], onOutput),
+});

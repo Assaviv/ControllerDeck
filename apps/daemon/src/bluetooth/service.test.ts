@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeHelper } from '../test/bluetooth.js';
+import { testPlatform } from '../test/platform.js';
 import { BluetoothService } from './service.js';
 import { BluetoothSocket } from './socket.js';
 
@@ -15,7 +16,7 @@ function setup() {
     connect: (s) => void sockets.push(s),
     isPairing: () => pairing.open,
     log,
-    pipe: helper.pipe,
+    bluetooth: () => testPlatform({ pipe: helper.pipe }).bluetooth,
   });
   service.setEnabled(true);
   return { helper, sockets, log, pairing, service };

@@ -1,0 +1,15 @@
+import { chmod, mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+/** `$XDG_CONFIG_HOME/controllerdeck` (default `~/.config/controllerdeck`). */
+export function configDir(env: NodeJS.ProcessEnv = process.env): string {
+  const base = env.XDG_CONFIG_HOME || join(homedir(), '.config');
+  return join(base, 'controllerdeck');
+}
+
+/** Creates the folder with mode 0700 (and tightens it if it already existed). */
+export async function makePrivateDir(dir: string): Promise<void> {
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await chmod(dir, 0o700);
+}
