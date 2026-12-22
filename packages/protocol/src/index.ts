@@ -6,3 +6,4 @@ export { PROTOCOL_VERSION } from './version.js';
 export * from './prompt.js';
 export * from './status.js';
 export * from './admin.js';
+export * from './input.js';

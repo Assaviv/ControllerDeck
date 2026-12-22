@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { StatusProps } from './status.js';
+import { KeyboardProps, TrackpadProps } from './input.js';
 
 // Tile add-on types (05/01). Each type's props schema lives here, in the shared package, so
 // the daemon validates a tile's `props` on `config.put` with the same rules the deck uses.
@@ -30,6 +31,21 @@ export const TILE_TYPES = {
       'Shows live PC state: CPU, memory, now playing, volume, a git branch, the clock or the focused app. Can also run an action when tapped.',
     propsSchema: StatusProps,
     defaultEnabled: true,
+  },
+  // Off by default: both drive the PC's mouse and keyboard directly, so they are opt-in.
+  trackpad: {
+    title: 'Trackpad',
+    description:
+      'Use the phone as a touchpad: drag to move the pointer, tap to click, two fingers to right-click or scroll.',
+    propsSchema: TrackpadProps,
+    defaultEnabled: false,
+  },
+  keyboard: {
+    title: 'Keyboard',
+    description:
+      'Type text on the phone and send it to the focused window, plus quick keys like Esc, Tab and the arrows.',
+    propsSchema: KeyboardProps,
+    defaultEnabled: false,
   },
 } as const satisfies Record<string, TileTypeSpec>;
 

@@ -16,6 +16,9 @@ let pressed = false;
  */
 export const isDeckPressed = () => pressed;
 
+/** Attribute for an element whose drags belong to it, not to the page swipe (05/05). */
+export const NO_SWIPE = 'data-no-swipe';
+
 const offset = (index: number, dx: number) => `translateX(calc(${-index * 100}% + ${dx}px))`;
 
 /**
@@ -69,6 +72,8 @@ export function PageDeck(props: {
     if (!e.isPrimary) return;
     pressed = true;
     if (pages.length < 2) return;
+    // Surfaces with their own drag gestures (the trackpad) never start a page swipe.
+    if ((e.target as Element | null)?.closest?.(`[${NO_SWIPE}]`)) return;
     start.current = { x: e.clientX, y: e.clientY, index, pointerId: e.pointerId, swiping: false };
   };
   const onPointerMove = (e: PointerEvent) => {
