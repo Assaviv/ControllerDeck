@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClaudeDetail, ClaudeSession, ClaudeValue } from '@controllerdeck/protocol';
 import { Sheet } from '../builder/Sheet';
+import { useClaudeAsk } from '../state/claudeAsk';
 import { useClaudePopup } from '../state/claudePopup';
 import { useStateKey } from '../state/status';
 import { ClaudeDetails, PlanUsage } from './ClaudeDetails';
+import { answersQuestion, ClaudeAnswer } from './ClaudeAnswer';
+import { ClaudeRequestView } from './ClaudeRequest';
 import { sessionTabs, setupLine } from './claudeText';
 
 /** A session the popup has something to show for: needs input, with a detail or a message. */
@@ -58,7 +61,10 @@ function Questions({ d }: { d: Extract<ClaudeDetail, { kind: 'question' }> }) {
   );
 }
 
-/** What Claude waits for: the permission or the questions, or only the notification's text. */
+/**
+ * What Claude waits for, from the session's status: shortened, or only the notification's text.
+ * Shown until the PC has sent the complete request, and when there is none.
+ */
 function Asking({ s }: { s: ClaudeSession }) {
   const d = s.detail;
   if (s.state !== 'needs-input' || (!d && !s.message)) return null;
@@ -79,10 +85,10 @@ function Asking({ s }: { s: ClaudeSession }) {
  */
 function Tabs(props: { sessions: ClaudeSession[]; id: string; onPick: (id: string) => void }) {
   const picked = useRef<HTMLButtonElement>(null);
-  useEffect(
-    () => picked.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' }),
-    [props.id],
-  );
+  useEffect(() => {
+    // Not returned: newer Chromes give back a promise, which React would call as the clean-up.
+    void picked.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [props.id]);
   return (
     <div
       role="group"
@@ -118,7 +124,7 @@ function Tabs(props: { sessions: ClaudeSession[]; id: string; onPick: (id: strin
 /**
  * Everything about a Claude Code session (09/03), what it is asking first. Opened with
  * `claudePopupStore.getState().open(sessionId)`: by a Claude tile without an action, or by
- * the tile that says "Needs input". Read-only (answer on the PC). Opened for a question, it
+ * the tile that says "Needs input". Opened for a question, it
  * closes by itself once that session stops needing input. Only a tap outside edit mode opens
  * it, and as a modal it covers the edit controls.
  */
@@ -130,11 +136,19 @@ export function ClaudePopup() {
   const close = useClaudePopup((s) => s.close);
   const value = useStateKey(isOpen ? 'claude' : null) as ClaudeValue | undefined;
   const session = value?.sessions.find((s) => s.sessionId === id);
-  // No data (app in the background, PC offline) keeps it; a known other state closes it.
-  const answered = forQuestion && value !== undefined && session?.state !== 'needs-input';
+  const request = useClaudeAsk(isOpen ? id : null);
+  const ask = request?.ask;
+  // No data (app in the background, PC offline) keeps it; a known other state closes it, unless
+  // another request is still open.
+  const answered = forQuestion && value !== undefined && session?.state !== 'needs-input' && !ask;
   useEffect(() => {
     if (answered) close();
   }, [answered, close]);
+  // The next request starts at its top, not where the last one's buttons were.
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ask?.askId && body.current?.parentElement) body.current.parentElement.scrollTop = 0;
+  }, [ask?.askId]);
   // Without a session: the newest at this moment. Kept from then on, so the sheet doesn't
   // change to another one while it is read.
   const newest = isOpen && id === null ? value?.sessions[0]?.sessionId : undefined;
@@ -162,14 +176,31 @@ export function ClaudePopup() {
         </button>
       }
     >
-      <div data-testid="claude-popup" className="flex flex-col gap-5">
+      <div ref={body} data-testid="claude-popup" className="flex flex-col gap-5">
         {setup && <p className="-mb-2 text-sm text-slate-400">{setup}</p>}
         {value && (value.sessions.length > 1 || (!session && value.sessions.length > 0)) && (
           <Tabs sessions={value.sessions} id={id ?? ''} onPick={(next) => open(next)} />
         )}
         {session ? (
           <>
-            <Asking s={session} />
+            {request?.ended && (
+              <p role="status" className="rounded-xl bg-slate-800 px-3 py-2">
+                {/* Not to be read as the answer to the next one, which is below it. */}
+                {ask ? 'The last request was answered ' : 'Answered '}
+                {request.ended === 'pc' ? 'on the PC' : 'from a phone'}
+              </p>
+            )}
+            {ask ? (
+              <div>
+                <ClaudeRequestView
+                  m={{ ...request, ask }}
+                  asButtons={answersQuestion({ ...request, ask })}
+                />
+                <ClaudeAnswer m={{ ...request, ask }} />
+              </div>
+            ) : (
+              !request?.ended && <Asking s={session} />
+            )}
             <ClaudeDetails s={session} />
           </>
         ) : (

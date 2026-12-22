@@ -266,7 +266,7 @@ interface Session {
 }
 
 /** Task types that never run a subagent. Next to only these, none is running. */
-const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
+export const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
 
 /** The type an `Agent` call gets when it names none. */
 const DEFAULT_AGENT = 'general-purpose';
@@ -358,6 +358,19 @@ export class ClaudeStatus {
     let n = 1;
     while (taken.includes(n)) n++;
     s.nth = { project: s.project, n };
+  }
+
+  /** A phone answered the open request (09/05). The tool can run for long before its next event. */
+  answered(sessionId: string, agentId?: string): void {
+    const s = this.find(sessionId);
+    const now = this.now();
+    if (!s) return;
+    if (agentId) this.closeAsk(s, agentId, now, now);
+    else if (s.main.state === 'needs-input') {
+      s.main = { state: 'working', message: '' };
+      this.touch(s, now);
+    }
+    this.publish();
   }
 
   private find(id: string): Session | undefined {

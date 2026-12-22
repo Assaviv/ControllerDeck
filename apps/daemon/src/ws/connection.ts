@@ -3,6 +3,8 @@ import {
   ClientMessage,
   isInputMessage,
   type CatalogOptions,
+  type ClaudeAnswer,
+  type ClaudeWatch,
   type InputMessage,
   type Invoke,
   type PromptResponse,
@@ -12,6 +14,7 @@ import {
 } from '@controllerdeck/protocol';
 import type { ConfigSync } from './config-sync.js';
 import type { Admin } from './admin.js';
+import type { AnswerRight } from '../claude/right.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
 import type { DeckSocket } from '../ws/socket.js';
@@ -61,6 +64,14 @@ export interface ConnectionContext extends AuthContext {
   };
   /** Devices, history and health for the management screens (03/07). */
   admin?: Admin;
+  /** Claude's open requests (09/05): the sheet of an authenticated socket shows a session. */
+  claudeAsks?: {
+    watch(msg: ClaudeWatch, socket: DeckSocket, deviceId: string): void;
+    answer(msg: ClaudeAnswer, socket: DeckSocket, deviceId: string): void;
+    drop(socket: DeckSocket): void;
+  };
+  /** Turning the right to answer them on and off. */
+  answerRight?: AnswerRight;
   /** `slider.set` from authenticated sockets (05/04); `drop` stops a socket's scrolling. */
   sliders?: {
     set(msg: SliderSet, socket: DeckSocket): void;
@@ -119,6 +130,15 @@ export function handleConnection(socket: DeckSocket, ctx: ConnectionContext): vo
         else if (msg.type === 'history.list') await ctx.admin?.historyList(socket);
         else if (msg.type === 'history.get') await ctx.admin?.historyGet(msg, socket);
         else if (msg.type === 'health.get') await ctx.admin?.health(socket);
+        else if (msg.type === 'claude.watch') ctx.claudeAsks?.watch(msg, socket, session.deviceId!);
+        else if (msg.type === 'claude.answer')
+          ctx.claudeAsks?.answer(msg, socket, session.deviceId!);
+        else if (msg.type === 'claude.answers.request')
+          await ctx.answerRight?.request(socket, session.deviceId!);
+        else if (msg.type === 'claude.answers.confirm')
+          await ctx.answerRight?.confirm(msg, socket, session.deviceId!);
+        else if (msg.type === 'claude.answers.off')
+          await ctx.answerRight?.off(msg, socket, session.deviceId!);
         else if (isInputMessage(msg)) ctx.input?.handle(msg, socket);
       })
       .catch((err) => {
@@ -130,6 +150,8 @@ export function handleConnection(socket: DeckSocket, ctx: ConnectionContext): vo
     session.close();
     // Stops any provider only this socket was keeping alive (and kills its child process).
     ctx.state?.drop(socket);
+    ctx.claudeAsks?.drop(socket);
+    ctx.answerRight?.release(socket);
     ctx.sliders?.drop(socket);
     ctx.input?.drop(socket);
   });

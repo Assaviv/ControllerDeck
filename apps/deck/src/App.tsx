@@ -32,6 +32,7 @@ import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
 import { initCatalogSync, useCatalog } from './state/catalog';
 import { initStatusSync } from './state/status';
+import { initClaudeAskSync } from './state/claudeAsk';
 import { AddonsSheet } from './ui/AddonsSheet';
 import { ManageSheet } from './ui/manage/ManageSheet';
 import { enabledTypes, setAddonEnabled } from './tiles/registry';
@@ -55,6 +56,7 @@ initPromptSync(socket);
 initCatalogSync(socket);
 initFocusSync(socket);
 initStatusSync(socket);
+initClaudeAskSync(socket);
 initSound();
 initVoice();
 // Discarding an edit puts back the page this device showed before editing.

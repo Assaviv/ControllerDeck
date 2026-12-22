@@ -185,7 +185,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] Chrome offers "Install app"; the installed app opens full-screen.
 - [x] With "keep awake" on, the screen stays on past the phone's screen timeout.
 - [x] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
-- [ ] Pull the cable halfway or by its PC end while the app is idle: within about 10 s the badge stops saying connected (or Bluetooth takes over), also when Chrome doesn't report the lost connection.
+- [x] Pull the cable halfway or by its PC end while the app is idle: within about 10 s the badge stops saying connected (or Bluetooth takes over), also when Chrome doesn't report the lost connection.
 - [x] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
 
 ### 02/02 Keys (ydotool)
@@ -570,8 +570,29 @@ t SessionEnd                                            # removes the session
 - [ ] A 5 hour limit that is full, with the app open and in front when it resets → a short vibration, a soft tick, "The 5 hour limit has reset."
 - [ ] Turn off the plan limit switch, on a page without a usage tile and with the detail sheet closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes.
 
+### 09/05 Answering Claude from the phone
+**First, in VS Code** (5 minutes, no phone needed). It wasn't possible to try this without VS Code's window. Make an empty folder with these two files, open it in VS Code and trust it:
+- `hook.sh` (`chmod +x`): `#!/bin/bash`, then `cat >/dev/null; for i in $(seq 120); do [ -e allow ] && { rm allow; echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'; exit; }; sleep 1; done`
+- `.claude/settings.json`: `{"permissions":{"ask":["Bash"]},"hooks":{"PermissionRequest":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hook.sh"}]}]}}`
+
+- [ ] Ask Claude: "Run with Bash: touch one.txt" → VS Code shows its prompt at once. Allow it there → Claude goes on at once.
+- [ ] "Run with Bash: touch two.txt", don't answer, and run `touch allow` in that folder → VS Code's prompt goes away and `two.txt` is there.
+
+If one of these fails, don't run the hook installer again (or remove `claude-ask.sh` from `~/.claude/settings.json`). Reading on the phone works without it.
+
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, reload the app on the phone over the cable (an old daemon closes the connection when the sheet asks for a request). Then run `scripts/hooks/install-claude-hooks.sh` and restart open Claude Code sessions, in VS Code with **Developer: Reload Window**.
+- [ ] Before turning it on: let Claude ask for a permission and open the sheet → the complete command, no buttons, "Answer on the PC".
+- [ ] Settings → "Answer Claude from this phone" → the PC shows a code and what it allows. A wrong code → "4 attempts left". The right one → on, and "May answer Claude" in Devices.
+- [ ] A permission, Allow from the phone: a short tap does nothing, holding it does → the prompt on the PC goes away and Claude goes on.
+- [ ] Deny from the phone → Claude says that it was denied.
+- [ ] A question with several choices, answered on the phone → Claude has the right answer.
+- [ ] A permission, answered on the PC with the sheet open → it goes away on the phone.
+- [ ] Pull out the cable while a request is open → the PC's prompt still works.
+- [ ] A request from a subagent → the sheet names it.
+- [ ] Turn it off on the phone → no code, and the buttons are gone from an open request.
+
 ### 09/06 All Claude sessions in one list
-Setup, **in this order**: `corepack pnpm -r build`, reload the app on the phone **over the cable**, then **restart the daemon**. An older app refuses the new fields, and its Claude tiles stop updating. No hook has to be installed again. If "Claude sessions" is missing from "+", switch it on in Settings → Add-ons. After the restart a session appears with its next event, so send a prompt in each.
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then at once reload the app on the phone **over the cable**. Until the reload, an older app refuses the new fields and its Claude tiles stand still. No hook has to be installed again. If "Claude sessions" is missing from "+", switch it on in Settings → Add-ons. After the restart a session appears with its next event, so send a prompt in each.
 
 - [ ] Two real sessions in VS Code in the same project: both are in the list with the names VS Code shows (a new one is "Controller" until Claude has named it), and a tap opens the right one.
 - [ ] Let one ask for permission while the other works: it moves to the top as "Needs input" and stays there. Both alert.
