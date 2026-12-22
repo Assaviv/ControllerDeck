@@ -35,12 +35,14 @@ vi.mock('../net/socket', () => ({
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
 
 const { initStatusSync } = await import('../state/status');
+const { initCatalogSync } = await import('../state/catalog');
 const { Grid } = await import('../ui/Grid');
 const { PageDeck } = await import('../ui/PageDeck');
 
 const fake = fakeSocket();
 initStatusSync(fake.socket);
 fake.helloOk();
+initCatalogSync({ send: () => true, onMessage: () => () => {} });
 
 const tile = (type: string, extra: Partial<Tile> = {}): Tile => ({
   id: 't',

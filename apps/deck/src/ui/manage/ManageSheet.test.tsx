@@ -124,6 +124,30 @@ describe('ManageSheet (03/07)', () => {
     expect(health).toMatch(/GNOME extension present/);
   });
 
+  it('says which parts of the PC are missing, each once', () => {
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const base = { type: 'health' as const, adb: [], ydotoold: false, shellExtension: false };
+    const lines = () => [...screen.getByTestId('health').children].map((li) => li.textContent);
+    const missing = [
+      { part: 'keys', reason: 'ydotoold not running' },
+      { part: 'pointer', reason: 'ydotoold not running' },
+      { part: 'windows', reason: 'GNOME extension not active' },
+      { part: 'brightness', reason: 'brightnessctl is not installed' },
+    ];
+    f.deliver({ ...base, platform: { id: 'linux', desktop: 'gnome', missing } });
+    expect(lines()).toEqual([
+      'adb: no phone connected',
+      'ydotoold not running',
+      'GNOME extension not available',
+      'Brightness: brightnessctl is not installed',
+    ]);
+    // Another desktop has no such extension.
+    const windows = { part: 'windows', reason: 'Not available on this desktop' };
+    f.deliver({ ...base, platform: { id: 'linux', desktop: 'kde', missing: [windows] } });
+    expect(lines().slice(2)).toEqual(['Windows: Not available on this desktop']);
+  });
+
   it('lists devices and revokes one after a confirm; revoking itself warns it must pair again', () => {
     const f = fakeLink();
     render(<ManageSheet link={f.link} onClose={() => {}} />);

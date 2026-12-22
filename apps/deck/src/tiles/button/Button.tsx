@@ -1,5 +1,6 @@
 import { TileIcon } from '../../ui/icons';
 import { tileSurface } from '../../ui/colors';
+import { useUnavailable } from '../../state/catalog';
 import { useTilePress } from '../usePress';
 import type { TilePreviewProps, TileRenderProps } from '../define';
 
@@ -25,6 +26,7 @@ export function Button({ tile, host, disabled, onNavigate }: TileRenderProps) {
   // Destructured: the React compiler lint treats an object whose member feeds `ref` as a ref.
   const { attach, attributes, listeners, style, lifted } = host;
   const { flash, flashCls, press } = useTilePress(tile, onNavigate);
+  const unavailable = useUnavailable(tile.action);
   const surface = tileSurface(tile);
 
   return (
@@ -36,10 +38,13 @@ export function Button({ tile, host, disabled, onNavigate }: TileRenderProps) {
       // A tile without an action is not `disabled`, so it can still be long-pressed and moved.
       disabled={disabled}
       aria-disabled={!tile.action || undefined}
+      // Dimmed but not disabled: the press says why.
+      aria-description={unavailable}
+      data-unavailable={unavailable && true}
       style={{ ...style, ...surface.style, touchAction: 'manipulation' }}
       data-flash={flash}
       data-color={surface.base}
-      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 aria-disabled:opacity-40 aria-disabled:saturate-50 ${surface.text} ${flashCls} ${lifted ? 'opacity-30' : ''}`}
+      className={`flex min-h-0 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl transition-[transform,filter] duration-100 active:scale-[0.93] active:brightness-125 disabled:opacity-40 disabled:saturate-50 aria-disabled:opacity-40 aria-disabled:saturate-50 data-unavailable:opacity-40 data-unavailable:saturate-50 ${surface.text} ${flashCls} ${lifted ? 'opacity-30' : ''}`}
     >
       <ButtonFace tile={tile} />
     </button>

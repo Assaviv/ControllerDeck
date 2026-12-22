@@ -61,9 +61,32 @@ function Ok(props: { ok: boolean; children: ReactNode }) {
   );
 }
 
+/** The parts of the PC by what they do on the phone. */
+const PART_NAMES: Record<string, string> = {
+  apps: 'Apps',
+  launcher: 'Links and folders',
+  terminal: 'Terminal',
+  keys: 'Keyboard',
+  pointer: 'Trackpad',
+  windows: 'Windows',
+  audio: 'Volume',
+  media: 'Media',
+  brightness: 'Brightness',
+  session: 'Lock and screenshot',
+  clipboard: 'Clipboard',
+  stats: 'CPU and memory',
+  bluetooth: 'Bluetooth',
+};
+
 function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
   const h = props.health;
   const phones = h?.adb?.filter((d) => d.state === 'device') ?? [];
+  // The extension only means something on GNOME (or when the PC doesn't say).
+  const gnome = (h?.platform?.desktop ?? 'gnome') === 'gnome';
+  // Its own line already says so.
+  const said = (part: string) =>
+    (part === 'windows' && gnome) || (!h?.ydotoold && (part === 'keys' || part === 'pointer'));
+  const missing = h?.platform?.missing.filter((m) => !said(m.part)) ?? [];
   return (
     <Section
       title="PC status"
@@ -87,9 +110,16 @@ function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
                 : `adb: ${phones.map((p) => `${p.model ?? p.serial}${p.reverse ? '' : ' (no tunnel yet)'}`).join(', ')}`}
           </Ok>
           <Ok ok={h.ydotoold}>ydotoold {h.ydotoold ? 'running' : 'not running'}</Ok>
-          <Ok ok={h.shellExtension}>
-            GNOME extension {h.shellExtension ? 'present' : 'not available'}
-          </Ok>
+          {gnome && (
+            <Ok ok={h.shellExtension}>
+              GNOME extension {h.shellExtension ? 'present' : 'not available'}
+            </Ok>
+          )}
+          {missing.map((m) => (
+            <Ok key={m.part} ok={false}>
+              {PART_NAMES[m.part] ?? m.part}: {m.reason}
+            </Ok>
+          ))}
         </ul>
       )}
     </Section>

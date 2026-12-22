@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Clock, Plus, Trash2 } from 'lucide-react';
-import { useCatalog } from '../../state/catalog';
+import { useCatalog, useUnavailable } from '../../state/catalog';
 import { TileIcon } from '../../ui/icons';
 import { ActionPicker } from '../ActionPicker';
 import { defaultsFor, type FieldErrors } from '../validate';
@@ -20,6 +20,9 @@ function StepBody(props: {
 }) {
   const { step, index, path, errors } = props;
   const byId = useCatalog((s) => s.byId);
+  const unavailable = useUnavailable(
+    step.connector ? { connector: step.connector, params: {} } : undefined,
+  );
 
   if ('delayMs' in step) {
     const id = `${path}-wait`;
@@ -88,6 +91,7 @@ function StepBody(props: {
           Change
         </button>
       </div>
+      {unavailable && <p className="text-sm text-amber-300">Not available: {unavailable}</p>}
       <SchemaForm
         entry={entry}
         value={step.params ?? {}}

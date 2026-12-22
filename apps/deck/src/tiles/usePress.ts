@@ -7,6 +7,8 @@ import * as sound from '../device/sound';
 import { soundFor } from '../device/soundFor';
 import { isNeutral } from '../state/prompt';
 import { isEditing } from '../state/config';
+import { whyUnavailable } from '../state/catalog';
+import { noticeStore } from '../state/notice';
 import { outputStore } from '../state/output';
 import { invokeTimeoutMs } from '../net/timeouts';
 import type { PageTarget } from './define';
@@ -55,6 +57,9 @@ export function useTilePress(tile: Tile, onNavigate?: (target: PageTarget) => bo
       if (isNeutral(r)) return setFlash('idle');
       ok = r.ok;
       if (r.ok && r.output) outputStore.getState().show(r.output, tile.label || 'Output');
+      // Not what was wrong with any other press: only a dimmed button needs explaining.
+      const why = !r.ok && whyUnavailable(tile.action);
+      if (why) noticeStore.getState().show(r.error ?? why);
     } catch {
       ok = false;
     }
