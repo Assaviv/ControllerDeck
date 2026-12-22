@@ -1,0 +1,185 @@
+import { spawn } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { buildServer } from '../server.js';
+import { freePort } from '../test/helpers.js';
+
+// The shell half of 05/03, run for real against temp folders only: a temp HOME for the
+// scripts, a temp settings file, and a daemon on a free port (never 7420).
+
+const HOOKS = fileURLToPath(new URL('../../../../scripts/hooks/', import.meta.url));
+const HOOK = join(HOOKS, 'claude-hook.sh');
+const INSTALL = join(HOOKS, 'install-claude-hooks.sh');
+
+const tmp = (p: string) => mkdtemp(join(tmpdir(), p));
+
+/** Runs a script with only the env it needs (no XDG_CONFIG_HOME: HOME decides). Async, so
+ * a daemon in this process can answer it. */
+function run(
+  script: string,
+  args: string[],
+  env: Record<string, string>,
+  input = '',
+): Promise<{ code: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('/usr/bin/bash', [script, ...args], {
+      env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env },
+      timeout: 10_000,
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+    child.stdin.end(input);
+  });
+}
+
+const STOP = JSON.stringify({ hook_event_name: 'Stop', session_id: 's1', cwd: '/x/proj' });
+
+describe('claude-hook.sh', () => {
+  it('exits 0 silently without a token file', async () => {
+    const home = await tmp('cd-home-');
+    const r = await run(
+      HOOK,
+      [],
+      { HOME: home, CONTROLLERDECK_PORT: String(await freePort()) },
+      STOP,
+    );
+    expect(r).toEqual({ code: 0, stdout: '', stderr: '' });
+  });
+
+  it('exits 0 silently when the daemon is down', async () => {
+    const home = await tmp('cd-home-');
+    await mkdir(join(home, '.config/controllerdeck'), { recursive: true });
+    await writeFile(join(home, '.config/controllerdeck/hook-token'), 'tok\n');
+    const r = await run(
+      HOOK,
+      [],
+      { HOME: home, CONTROLLERDECK_PORT: String(await freePort()) },
+      STOP,
+    );
+    expect(r).toEqual({ code: 0, stdout: '', stderr: '' });
+  });
+
+  it('exits 0 without curl on PATH', async () => {
+    const home = await tmp('cd-home-');
+    await mkdir(join(home, '.config/controllerdeck'), { recursive: true });
+    await writeFile(join(home, '.config/controllerdeck/hook-token'), 'tok\n');
+    const bin = await tmp('cd-bin-');
+    for (const tool of ['cat', 'head']) await symlink(`/usr/bin/${tool}`, join(bin, tool));
+    const r = await run(HOOK, [], { HOME: home, PATH: bin }, STOP);
+    expect(r).toEqual({ code: 0, stdout: '', stderr: '' });
+  });
+
+  it('delivers the event to a running daemon with the token', async () => {
+    const home = await tmp('cd-home-');
+    const deckDir = await tmp('cd-deck-');
+    await writeFile(join(deckDir, 'index.html'), '<!doctype html>');
+    const port = await freePort();
+    // The daemon writes the token where the hook looks for it under this HOME.
+    const app = await buildServer({
+      port,
+      deckDir,
+      configDir: join(home, '.config/controllerdeck'),
+      notify: async () => {},
+      statusProviders: [],
+    });
+    await app.listen({ host: '127.0.0.1', port });
+    try {
+      const r = await run(HOOK, [], { HOME: home, CONTROLLERDECK_PORT: String(port) }, STOP);
+      expect(r.code).toBe(0);
+      expect(app.deck.claude.value().sessions).toEqual([
+        expect.objectContaining({ sessionId: 's1', state: 'done', project: 'proj' }),
+      ]);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('install-claude-hooks.sh', () => {
+  const CMD = '/repo/scripts/hooks/claude-hook.sh';
+  const EVENTS = ['Notification', 'Stop', 'UserPromptSubmit'];
+
+  const setup = async (content?: string) => {
+    const home = await tmp('cd-home-');
+    const dir = join(home, '.claude');
+    await mkdir(dir);
+    const file = join(dir, 'settings.json');
+    if (content !== undefined) await writeFile(file, content);
+    const install = (cmd = CMD) => run(INSTALL, [file, cmd], { HOME: home });
+    const read = async () => JSON.parse(await readFile(file, 'utf8'));
+    const backups = async () =>
+      (await readdir(dir)).filter((f) => f.startsWith('settings.json.controllerdeck-bak.'));
+    return { file, install, read, backups };
+  };
+
+  const ours = (cmd = CMD) => ({ hooks: [{ type: 'command', command: cmd }] });
+
+  it('adds one entry per event, keeps the rest of the file, and is idempotent', async () => {
+    const original = {
+      model: 'opus',
+      hooks: {
+        Stop: [{ hooks: [{ type: 'command', command: 'notify-send done' }] }],
+        PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'x' }] }],
+      },
+    };
+    const s = await setup(JSON.stringify(original));
+    expect((await s.install()).code).toBe(0);
+    const after = await s.read();
+    expect(after.model).toBe('opus');
+    expect(after.hooks.PreToolUse).toEqual(original.hooks.PreToolUse);
+    expect(after.hooks.Stop).toEqual([...original.hooks.Stop, ours()]);
+    expect(after.hooks.Notification).toEqual([ours()]);
+    expect(after.hooks.UserPromptSubmit).toEqual([ours()]);
+    // The backup is the untouched original.
+    const [backup] = await s.backups();
+    expect(JSON.parse(await readFile(join(s.file, '..', backup!), 'utf8'))).toEqual(original);
+
+    const again = await s.install();
+    expect(again.code).toBe(0);
+    expect(again.stdout).toContain('already set');
+    expect(await s.read()).toEqual(after);
+    expect(await s.backups()).toHaveLength(1);
+  });
+
+  it('updates a moved checkout in place instead of adding a second entry', async () => {
+    const s = await setup('{}');
+    await s.install();
+    expect((await s.install('/moved/scripts/hooks/claude-hook.sh')).code).toBe(0);
+    const after = await s.read();
+    for (const e of EVENTS)
+      expect(after.hooks[e]).toEqual([ours('/moved/scripts/hooks/claude-hook.sh')]);
+  });
+
+  it('creates a missing settings file without a backup', async () => {
+    const s = await setup();
+    expect((await s.install()).code).toBe(0);
+    expect(await s.read()).toEqual({
+      hooks: Object.fromEntries(EVENTS.map((e) => [e, [ours()]])),
+    });
+    expect(await s.backups()).toEqual([]);
+  });
+
+  it('quotes a command path with spaces, and still finds it on a rerun', async () => {
+    const s = await setup('{}');
+    await s.install('/my repo/scripts/hooks/claude-hook.sh');
+    expect((await s.install('/my repo/scripts/hooks/claude-hook.sh')).stdout).toContain(
+      'already set',
+    );
+    expect((await s.read()).hooks.Stop).toEqual([ours('"/my repo/scripts/hooks/claude-hook.sh"')]);
+  });
+
+  it('refuses a file that is not a JSON object and leaves it alone', async () => {
+    const s = await setup('{ not json');
+    const r = await s.install();
+    expect(r.code).toBe(1);
+    expect(await readFile(s.file, 'utf8')).toBe('{ not json');
+    expect(await s.backups()).toEqual([]);
+  });
+});

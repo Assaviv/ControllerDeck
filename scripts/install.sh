@@ -5,6 +5,7 @@
 #     (TAG+="uaccess": a per-user ACL from systemd-logind; no group membership,
 #     so no other program gets to read /dev/input/* keyboards)
 #   - installs + enables the ydotoold systemd *user* unit
+#   - adds the ControllerDeck hook to Claude Code (~/.claude/settings.json, backed up first)
 # Run as your normal user; it calls sudo only for the system steps.
 set -euo pipefail
 
@@ -71,6 +72,17 @@ systemctl --user daemon-reload
 systemctl --user enable --now ydotoold.service
 if [[ ${UNIT_CHANGED} -eq 1 ]]; then systemctl --user restart ydotoold.service; fi
 echo "enabled: $(systemctl --user is-active ydotoold.service)"
+
+step "Claude Code hooks"
+# The phone's Claude status tile (05/03). The hook reads the token the daemon writes to
+# ~/.config/controllerdeck/hook-token on start, and does nothing while the daemon is down.
+if ! command -v claude >/dev/null && [[ ! -d ${HOME}/.claude ]]; then
+  echo "Claude Code not found; skipped (run this script again after installing it)"
+elif ! command -v jq >/dev/null; then
+  echo "warning: jq not found; skipped (sudo dnf install jq, then run this script again)" >&2
+else
+  "${REPO_DIR}/scripts/hooks/install-claude-hooks.sh"
+fi
 
 step "done"
 echo "Check: systemctl --user status ydotoold"
