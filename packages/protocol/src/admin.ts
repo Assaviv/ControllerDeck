@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { Config } from './config.js';
+
+// Management screens (03/07): paired devices, config history and the PC's health.
+// Every reply goes only to the socket that asked.
+
+const deviceId = z.string().min(1).max(64);
+const rev = z.number().int().min(0);
+
+// ---------- Client → Server ----------
+
+export const DevicesList = z.strictObject({ type: z.literal('devices.list') });
+
+/** Removes the device's token and closes its sockets. A device may revoke itself. */
+export const DevicesRevoke = z.strictObject({ type: z.literal('devices.revoke'), deviceId });
+
+export const HistoryList = z.strictObject({ type: z.literal('history.list') });
+
+/** Asks for one saved version; restoring it is an ordinary `config.put` of that config. */
+export const HistoryGet = z.strictObject({ type: z.literal('history.get'), rev });
+
+export const HealthGet = z.strictObject({ type: z.literal('health.get') });
+
+// ---------- Server → Client ----------
+
+export const DeviceEntry = z.strictObject({
+  deviceId,
+  name: z.string().max(64),
+  createdAt: z.string().max(64),
+  lastSeen: z.string().max(64),
+  /** Has at least one authenticated socket open now. */
+  connected: z.boolean(),
+  /** The device that asked. */
+  current: z.boolean(),
+});
+
+/** Reply to `devices.list`, and to `devices.revoke` (the list after the revoke). */
+export const Devices = z.strictObject({
+  type: z.literal('devices'),
+  devices: z.array(DeviceEntry).max(256),
+});
+
+export const HistoryEntry = z.strictObject({
+  /** The rev this version had; `history/<rev>.json`. */
+  rev,
+  /** When it was replaced (the file's mtime), ISO 8601. */
+  savedAt: z.string().max(64),
+});
+
+/** Reply to `history.list`, newest first. */
+export const History = z.strictObject({
+  type: z.literal('history'),
+  entries: z.array(HistoryEntry).max(1000),
+});
+
+/** Reply to `history.get`. */
+export const HistoryVersion = z.strictObject({
+  type: z.literal('history.version'),
+  rev,
+  config: Config,
+});
+
+export const AdbDeviceInfo = z.strictObject({
+  serial: z.string().max(128),
+  /** adb's state: `device`, `unauthorized`, `offline`, … */
+  state: z.string().max(32),
+  model: z.string().max(128).optional(),
+  /** `adb reverse tcp:7420` is in place. */
+  reverse: z.boolean(),
+});
+
+/** Reply to `health.get`: what the PC side needs, read from state the daemon already has. */
+export const Health = z.strictObject({
+  type: z.literal('health'),
+  /** Phones adb sees; null when the daemon is not watching adb. */
+  adb: z.array(AdbDeviceInfo).max(32).nullable(),
+  /** The ydotoold socket exists (key combos, typing, paste). */
+  ydotoold: z.boolean(),
+  /** The GNOME extension answers on D-Bus. */
+  shellExtension: z.boolean(),
+});
+
+export type DevicesList = z.infer<typeof DevicesList>;
+export type DevicesRevoke = z.infer<typeof DevicesRevoke>;
+export type HistoryList = z.infer<typeof HistoryList>;
+export type HistoryGet = z.infer<typeof HistoryGet>;
+export type HealthGet = z.infer<typeof HealthGet>;
+export type DeviceEntry = z.infer<typeof DeviceEntry>;
+export type Devices = z.infer<typeof Devices>;
+export type HistoryEntry = z.infer<typeof HistoryEntry>;
+export type History = z.infer<typeof History>;
+export type HistoryVersion = z.infer<typeof HistoryVersion>;
+export type AdbDeviceInfo = z.infer<typeof AdbDeviceInfo>;
+export type Health = z.infer<typeof Health>;
