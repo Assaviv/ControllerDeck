@@ -18,6 +18,8 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 
 - **Works over USB.** The daemon listens only on `127.0.0.1`. `adb reverse` carries the
   connection over the cable, so nothing is exposed on Wi-Fi or the LAN.
+- **Bluetooth as well, if you want it.** Off by default. Once set up, the deck moves to Bluetooth
+  when you unplug the cable, and back when you plug it in.
 - **No free-form shell, by design.** Buttons pick from a catalog of typed actions. The daemon
   validates every parameter and starts processes with argv arrays (`shell: false`). The only way
   to run your own code is a script you place in `~/.config/controllerdeck/scripts/`.
@@ -80,6 +82,8 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 - Fedora (tested on 44) with **GNOME Shell on Wayland** (tested on 50)
 - **Node.js 22+** and **pnpm** (via `corepack`)
 - **adb** (Android platform tools), and an Android phone with USB debugging enabled
+- Optional, for Bluetooth: Chrome 138+ on the phone, a Bluetooth adapter in the PC, and
+  `python3-dbus` and `python3-gobject`
 - Optional, per action: `ydotool` (keys, installed by the setup script), `playerctl`, `wpctl`,
   `wl-clipboard`, `brightnessctl`, `ptyxis`, `code`, `claude`
 
@@ -114,6 +118,25 @@ Then connect the phone:
 The first run creates a starter **Dev** profile: Back/Forward, terminal, Claude Code, search,
 VS Code, media, lock and screenshot.
 
+### Connect by Bluetooth (optional)
+
+Set the phone up over the cable first; app updates need the cable too. Then open **Settings →
+Set up Bluetooth** on the phone and follow the steps:
+
+1. **Allow Bluetooth connections** in ControllerDeck. This has to come before pairing.
+2. **Pair** the phone and the PC in their Bluetooth settings. Start on the phone only. If they were
+   paired before, remove the pairing on both first.
+3. Turn off **Audio** and **Calls** for the PC in the phone's Bluetooth settings. Otherwise the
+   phone's sound plays from the PC.
+4. **Force stop Chrome** and open the deck again. The guide continues there.
+5. **Choose your PC** in Chrome's list. This is skipped if Chrome already knows it.
+6. **Test** it. After that you can unplug the cable.
+
+**Settings → Connection** shows the connection in use and lets each phone choose _Automatic_,
+_Cable_ or _Bluetooth_. To turn Bluetooth off for all phones, use **Settings → Devices, backup and
+status**. If something doesn't work, see the troubleshooting table in
+[`context/TESTING.md`](context/TESTING.md).
+
 ### Run at login (optional)
 
 ```bash
@@ -137,7 +160,9 @@ to connected devices. The port can be changed with `CONTROLLERDECK_PORT` (defaul
 ## Security model
 
 - **Loopback only.** The daemon binds to `127.0.0.1`. The phone reaches it only through the
-  authorized adb tunnel.
+  authorized adb tunnel, or over Bluetooth if you turn that on.
+- **Bluetooth is off by default.** When it is on, only a device paired with the PC can connect, and
+  it still needs a ControllerDeck device token.
 - **DNS-rebinding and cross-site protection.** Requests are refused unless `Host` is
   `localhost:7420` or `127.0.0.1:7420`. `Origin` is checked on the WebSocket upgrade and on
   state-changing HTTP calls.
