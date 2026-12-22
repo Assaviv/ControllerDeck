@@ -34,7 +34,7 @@ Tried on this PC: the `/usage` call takes about 3 s, uses no tokens, and returns
 - **One list for all sessions** (06), chosen over a tile per session. Waiting sessions come first, and every session alerts.
 - **Missing is better than wrong.** If a source breaks after a Claude Code update, its field disappears; the rest goes on working. Nothing is guessed: no built-in table of window sizes or prices.
 - **Only what is shown is kept.** No prompts, answers, file contents or command output leave the reader. Memory only, nothing written to disk.
-- **Showing and answering are separate.** 01–04 can't change what Claude does. 05 can, and is off until turned on at the PC.
+- **Showing and answering are separate.** 01–04 can't change what Claude does. 05 lets a phone read the complete request from the start; answering is off until it is turned on for that phone and confirmed at the PC.
 
 ### Alternatives considered
 | Option | Why not |

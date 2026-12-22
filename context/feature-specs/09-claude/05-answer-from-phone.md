@@ -1,12 +1,19 @@
 # 05 – Answering from the phone
 
 ## Goal
-When Claude asks for permission or has a question, the user can answer on the phone. The prompt on the PC stays usable, and the first answer counts.
+When Claude asks for permission or has a question, the phone shows the complete request. With a setting, the user can also answer it there. The prompt on the PC stays usable, and the first answer counts.
 
-**This changes what a paired phone can do.** Until now it could only start actions from the catalog. With this, it can let Claude run a command on the PC. It is therefore off by default, turned on per phone at the PC, and only offered when the phone shows everything that is being approved.
+| | Every paired phone | A phone with "Answer from this phone" on |
+|---|---|---|
+| See the complete request | Yes, from the start | Yes |
+| Allow, deny, choose an option | No: "Answer on the PC" | Yes |
+
+Decided by the user on 2026-12-22: on by default, but read-only. The setting makes it write too.
+
+**Answering changes what a paired phone can do.** Until now it could only start actions from the catalog. With this, it can let Claude run a command on the PC. Answering is therefore off until it is turned on for that phone, confirmed at the PC, and only offered when the phone shows everything that is being approved.
 
 ## Step 0: check first
-Try these with a throwaway hook in VS Code and in the terminal, and write the results here. If 1 or 2 fails in VS Code, stop: the feature would block the PC's own prompt.
+Try these with a throwaway hook in VS Code and in the terminal, and write the results here. If 1 or 2 fails in VS Code, build only the read-only part: a waiting hook would block the PC's own prompt. The read-only part needs no waiting hook.
 
 | # | Question |
 |---|---|
@@ -17,14 +24,15 @@ Try these with a throwaway hook in VS Code and in the terminal, and write the re
 | 5 | Does it work for prompts from subagents? |
 
 ## Implementation
-1. **Turning it on** (never through the normal settings, because a phone can change those):
+0. **Reading** (every paired phone, no setting): the present hook already sends the whole request. The daemon keeps the complete text of an open request in memory, sends it to a phone only while its sheet shows that request, and drops it when the request ends. The limits of step 5 apply; above them the sheet shows the start and says that it is cut. No new hook, and nothing waits.
+1. **Turning on answering** (never through the synced settings, because a phone can change those):
    - On the phone: Settings → Claude → "Answer from this phone". The PC shows a notification with a 6-digit code and what it allows. The code is typed on the phone, with the same limits as pairing.
    - Saved for that phone in `devices.json` as `claudeAnswers: true`. New phones don't have it. Revoking the phone removes it.
    - Turning it off needs no code, from the phone or from the PC's device list. The list shows which phones have it.
 2. **A second hook script** (`claude-ask.sh`) for `PermissionRequest`. The present one stays as it is: silent and at most 2 s.
    - It sends the request to `POST /hooks/claude/ask` with the hook token and waits for the answer, at most 9 minutes (Claude Code's own limit is 10).
-   - Daemon not running, no connected phone with the right, an error, or time is up: no output and exit 0, so the PC's prompt decides alone.
-   - `install.sh` adds this hook only when asked (`--claude-answers`), and says what it does.
+   - Daemon not running, no connected phone with the right, an error, or time is up: no output and exit 0, so the PC's prompt decides alone. While no phone has the right, it is over at once.
+   - The normal hook installer adds it, so that the setting is the only switch. The installer says what it does. If step 0 fails for VS Code, it isn't installed.
 3. **Daemon** (`claude/asks.ts`): each request gets a random id and is held in memory with the socket of its hook.
    - The answer message is `claude.answer { askId, decision: 'allow' | 'deny' }`, or the chosen options for a question. The phone never sends a command or changed input.
    - An answer counts only from a phone with the right, for an open request, once. Everything else gets an error and changes nothing.
@@ -34,7 +42,7 @@ Try these with a throwaway hook in VS Code and in the terminal, and write the re
    - Deny: `behavior: "deny"` with the fixed text "Denied from the phone".
    - Question: the original questions as they came from the hook, plus the chosen labels, checked against the options offered.
    - Claude Code's own deny rules still win over this.
-5. **Showing everything:** the present popup shortens long text and leaves out file contents. That is fine for reading, but not for approving.
+5. **Showing everything:** the present popup shortens long text and leaves out file contents. The sheet shows the complete request instead, to every paired phone. It is also the condition for approving.
 
    | Request | "Allow" is offered when |
    |---|---|
@@ -44,14 +52,15 @@ Try these with a throwaway hook in VS Code and in the terminal, and write the re
    | MCP and other tools | The server, tool and complete input fit in 4,000 characters |
    | Leaving plan mode, changing Claude's settings, anything unknown | Never. "Answer on the PC" |
 
-   "Deny" is always offered. File contents and commands are sent only to phones with the right, only for the open request, and aren't kept.
-6. **On the phone:** the sheet shows the project, who asks (main or which subagent), the request, and **Deny** / **Allow once**.
+   To a phone with the right, "Deny" is always offered. File contents and commands are sent only to paired phones, only for the open request, and aren't kept or logged.
+6. **On the phone:** the sheet shows the project, who asks (main or which subagent) and the request. With the right also **Deny** / **Allow once**; without it "Answer on the PC", and a line that says where to turn answering on.
    - "Allow once" has to be held for 0.7 s, so a stray tap does nothing. Buttons react only 0.5 s after a request appears or changes, so nobody approves the one that just slid in.
    - Several requests: one after the other, oldest first, with "1 of 3".
    - Questions: options as buttons, several where allowed. "Something else" stays on the PC in this version.
 7. **Record:** the daemon logs time, phone, tool and decision. Not the command or contents.
 
 ## Risks
+- **Reading is on for every paired phone,** so whoever sees the screen can read commands and file changes that Claude asks about. The deck already showed the command's start and the file's name. Only an open sheet shows more.
 - **An open phone on the desk.** The deck keeps the screen on, so anyone who can touch it could approve. Holding the button doesn't stop them. The page that turns this on says so.
 - **A stolen phone** has the right until it is revoked. Over the cable or Bluetooth it must be near the PC to use it.
 - **Deciding on a small screen** is easier to get wrong. That is why only complete requests can be approved, and only once.
@@ -68,7 +77,9 @@ Try these with a throwaway hook in VS Code and in the terminal, and write the re
 
 ## Check When Done
 - [ ] Step 0 is answered for VS Code and the terminal.
-- [ ] Without the right: `claude.answer` is refused, and full commands or contents never reach that phone.
+- [ ] Without the right: the complete request is shown, there are no buttons, and `claude.answer` is refused.
+- [ ] A phone that isn't paired, or whose sheet is closed, never gets the complete request. It is gone from the daemon's memory when the request ends.
+- [ ] With no phone that has the right, a permission prompt on the PC isn't delayed.
 - [ ] A phone can't give itself the right through `config.put` or any other message.
 - [ ] Answering twice, late, for another id, or after "Answered on the PC" does nothing.
 - [ ] Allow, deny and a question, each from the phone and each from the PC. Both at the same moment: one counts, no error.
