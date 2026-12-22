@@ -4,6 +4,10 @@ export interface Settings {
   vibration: boolean;
   /** Loudness of the sound effects, 0–100; 0 = off. */
   effectsVolume: number;
+  /** Loudness of the spoken announcements, 0–100; 0 = off. */
+  voiceVolume: number;
+  /** The `voiceURI` of the voice that speaks them; '' = the phone's default English voice. */
+  voiceURI: string;
   keepAwake: boolean;
   /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
   autoSwitch: boolean;
@@ -15,6 +19,8 @@ const KEY = 'controllerdeck.settings';
 const DEFAULTS: Settings = {
   vibration: true,
   effectsVolume: 50,
+  voiceVolume: 70,
+  voiceURI: '',
   keepAwake: true,
   autoSwitch: true,
   focusPopup: true,

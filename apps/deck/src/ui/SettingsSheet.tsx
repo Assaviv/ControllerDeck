@@ -1,6 +1,9 @@
+import { useSyncExternalStore } from 'react';
 import { MonitorSmartphone, Pencil, Puzzle, Volume2, VolumeX, Wand2 } from 'lucide-react';
+import * as announce from '../device/announce';
 import type { Settings } from '../device/settings';
 import * as sound from '../device/sound';
+import { englishVoices, watchVoices } from '../device/voice';
 import type { ConnState } from '../net/socket';
 import { ConnectionBadge } from './ConnectionBadge';
 import { shortAppName, useFocus } from '../state/focus';
@@ -51,30 +54,60 @@ function Toggle(props: { label: string; checked: boolean; onChange: (v: boolean)
 }
 
 /** The native `change` fires once, on release (React's `onChange` is every step of the drag). */
-function previewOnRelease(el: HTMLInputElement | null) {
+const onRelease = (preview: (v: number) => void) => (el: HTMLInputElement | null) => {
   if (!el) return;
-  const release = () => sound.preview(Number(el.value));
+  const release = () => preview(Number(el.value));
   el.addEventListener('change', release);
   return () => el.removeEventListener('change', release);
-}
+};
 
-function EffectsSlider(props: { value: number; onChange: (v: number) => void }) {
+function VolumeSlider(props: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  /** Plays the new level, on release. */
+  preview: (v: number) => void;
+}) {
   const Icon = props.value === 0 ? VolumeX : Volume2;
   return (
     <label className="flex items-center gap-3 py-3">
-      <span>Sound effects</span>
+      <span>{props.label}</span>
       <Icon className="ml-auto h-5 w-5 shrink-0 text-slate-400" aria-hidden />
       <input
         type="range"
         min={0}
         max={100}
         step={5}
-        aria-label="Sound effects"
+        aria-label={props.label}
         className="h-6 w-40 accent-sky-500"
         value={props.value}
         onChange={(e) => props.onChange(Number(e.target.value))}
-        ref={previewOnRelease}
+        ref={onRelease(props.preview)}
       />
+    </label>
+  );
+}
+
+/** The phone's English voices; nothing when it has none. Only rendered at a voice volume above 0. */
+function VoicePicker(props: { value: string; onChange: (uri: string) => void }) {
+  const voices = useSyncExternalStore(watchVoices, englishVoices);
+  if (voices.length === 0) return null;
+  return (
+    <label className="flex items-center justify-between gap-3 py-3">
+      <span className="shrink-0">Voice type</span>
+      <select
+        className="min-w-0 rounded-lg bg-slate-800 px-3 py-2"
+        // A voice the phone no longer has: the default speaks, so show that.
+        value={voices.some((v) => v.voiceURI === props.value) ? props.value : ''}
+        onChange={(e) => props.onChange(e.target.value)}
+      >
+        <option value="">Default</option>
+        {voices.map((v, i) => (
+          <option key={i} value={v.voiceURI}>
+            {v.name}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }
@@ -145,10 +178,27 @@ export function SettingsSheet(props: {
           checked={settings.vibration}
           onChange={(v) => update({ vibration: v })}
         />
-        <EffectsSlider
+        <VolumeSlider
+          label="Sound effects"
           value={settings.effectsVolume}
           onChange={(v) => update({ effectsVolume: v })}
+          preview={(v) => sound.preview(v)}
         />
+        <VolumeSlider
+          label="Voice"
+          value={settings.voiceVolume}
+          onChange={(v) => update({ voiceVolume: v })}
+          preview={(v) => announce.preview(v)}
+        />
+        {settings.voiceVolume > 0 && (
+          <VoicePicker
+            value={settings.voiceURI}
+            onChange={(uri) => {
+              update({ voiceURI: uri });
+              announce.preview(settings.voiceVolume, uri);
+            }}
+          />
+        )}
         <Toggle
           label="Keep screen awake"
           checked={settings.keepAwake}

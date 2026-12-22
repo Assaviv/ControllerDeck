@@ -1,6 +1,6 @@
 # ControllerDeck — manual test guide
 
-One guide for everything that is built so far (features 01, 02, 03/01–07, 04/01–04, 05/01–03, plus the colourful deck).
+One guide for everything that is built so far (features 01, 02, 03/01–07, 04/01–04, 05/01–05, 05/07–08, plus the colourful deck).
 Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
 
 Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch `main`).
@@ -420,6 +420,25 @@ Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's *
 - [ ] Edit mode: moving tiles, changing pages and **Test on the PC** are silent.
 - [ ] Switch to another app and let Claude finish → nothing plays.
 - [ ] Vibration off in Settings → the sounds still play.
+
+### 05/08 Voice announcements
+Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Chrome allows speech only after a tap). Media volume up. The phone needs a text-to-speech engine with English installed (Android settings → Text-to-speech). Announcements about Claude need a Claude tile on the page shown.
+- [ ] Settings → **Voice**: drag and let go → "Voice volume 40" once, at that loudness, in **English** (also with the phone in Hebrew). Nothing while dragging.
+- [ ] **Voice type** below it lists English voices only; picking one says "Voice volume N" in that accent. Both settings are remembered after a reload.
+- [ ] Drag to 0 → the icon shows muted, the picker disappears and speech stops at once; nothing below is spoken. Drag it up → the picker is back.
+- [ ] Claude finishes → chime, then "Claude is done in (project)." They don't overlap.
+- [ ] A permission prompt → "Claude needs your permission in …". A multiple-choice question → "Claude has a question in …". Never the command, file or question itself.
+- [ ] Press **Esc** in Claude Code → nothing is said.
+- [ ] Two Claude tiles on the same page → each announcement is said once, without a stutter.
+- [ ] Two sessions finishing together → one after the other. The same session changing twice quickly → the newer one is said (the older is cut off), and it is not lost.
+- [ ] Screenshot button → shutter, then "Screenshot saved." Cancel the screenshot → nothing.
+- [ ] A failing button (e.g. a media button with no player) → error tone, then "(label) failed." Without a label → "Action failed."
+- [ ] Keyboard tile and slider errors → the tone only, no speech.
+- [ ] Reload the app, or unplug/replug the cable, while Claude shows Done → nothing is said.
+- [ ] Sound effects at 0, Voice at 70 → no sounds, the voice speaks at once. The other way round → sounds only.
+- [ ] Switch to another app while it speaks → it stops. Let Claude finish there, then come back → nothing is read out.
+- [ ] Edit mode → nothing is said.
+- [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).
 
 ## 6. Troubleshooting
 
