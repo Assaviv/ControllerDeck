@@ -30,6 +30,7 @@ const settings = {
   keepAwake: true,
   autoSwitch: true,
   focusPopup: true,
+  connection: 'auto' as const,
 };
 const sheet = (onAddRule?: () => void, update: (p: object) => void = () => {}) => (
   <SettingsSheet

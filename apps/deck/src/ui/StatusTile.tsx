@@ -1,4 +1,5 @@
 import { Settings as Gear } from 'lucide-react';
+import { useConnLabel } from '../net/connection';
 import type { ConnState } from '../net/socket';
 import { shortAppName, useFocus } from '../state/focus';
 
@@ -8,17 +9,11 @@ const DOT: Record<ConnState, string> = {
   closed: 'bg-rose-500',
 };
 
-const STATE_LABEL: Record<ConnState, string> = {
-  open: 'Connected',
-  connecting: 'Connecting…',
-  closed: 'Plug in the cable',
-};
-
 /** What the status tile says about the PC: the focused app, or the connection state. */
 export function useStatusText(conn: ConnState): string {
   const ctx = useFocus((s) => s.ctx);
-  if (conn !== 'open') return STATE_LABEL[conn];
-  if (!ctx || !ctx.shellAvailable) return STATE_LABEL.open;
+  const label = useConnLabel(conn);
+  if (conn !== 'open' || !ctx || !ctx.shellAvailable) return label;
   return ctx.window ? shortAppName(ctx.window) : 'Desktop';
 }
 
@@ -32,9 +27,10 @@ export function StatusTile(props: {
   style?: React.CSSProperties;
 }) {
   const text = useStatusText(props.conn);
+  const label = useConnLabel(props.conn);
   return (
     <button
-      aria-label={`Settings (${STATE_LABEL[props.conn]})`}
+      aria-label={`Settings (${label})`}
       data-testid="status-tile"
       onClick={props.onOpen}
       style={props.style}

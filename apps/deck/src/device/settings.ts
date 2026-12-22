@@ -1,5 +1,8 @@
 import { useCallback, useState } from 'react';
 
+/** How this phone connects: the cable when it is in and Bluetooth otherwise, or only one. */
+export type ConnectionMode = 'auto' | 'usb' | 'bluetooth';
+
 export interface Settings {
   vibration: boolean;
   /** Loudness of the sound effects, 0–100; 0 = off. */
@@ -13,6 +16,7 @@ export interface Settings {
   autoSwitch: boolean;
   /** Show the small popup with the window's details when focus changes on the PC. */
   focusPopup: boolean;
+  connection: ConnectionMode;
 }
 
 const KEY = 'controllerdeck.settings';
@@ -24,6 +28,7 @@ const DEFAULTS: Settings = {
   keepAwake: true,
   autoSwitch: true,
   focusPopup: true,
+  connection: 'auto',
 };
 
 export function loadSettings(): Settings {

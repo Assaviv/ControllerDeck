@@ -286,6 +286,7 @@ describe('Settings → Add-ons', () => {
           keepAwake: true,
           autoSwitch: true,
           focusPopup: true,
+          connection: 'auto',
         }}
         update={() => {}}
         onClose={() => {}}
