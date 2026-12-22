@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Claude Code hook (05/03): forwards the hook JSON on stdin to the ControllerDeck daemon,
 # which shows the session's state on the phone. Wired into ~/.claude/settings.json for
-# Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse and PostToolUseFailure by scripts/install.sh.
+# Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure,
+# PermissionRequest and PreToolUse (AskUserQuestion) by scripts/install.sh.
 #
-# It must never get in Claude Code's way: no output, a 2 s cap, and exit 0 whatever happens
-# (daemon down, curl or the token file missing).
+# It must never get in Claude Code's way: no output (so never a permission decision), a 2 s
+# cap, and exit 0 whatever happens (daemon down, curl or the token file missing).
 port="${CONTROLLERDECK_PORT:-7420}"
 token_file="${XDG_CONFIG_HOME:-$HOME/.config}/controllerdeck/hook-token"
 
