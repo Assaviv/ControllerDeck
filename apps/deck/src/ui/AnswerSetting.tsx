@@ -44,10 +44,10 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
   }, [link]);
 
   if (!me) return null;
-  const toggle = (on: boolean) => {
+  const toggle = () => {
     setError(null);
-    if (!on && me.on) link.send({ type: 'claude.answers.off', deviceId: me.id });
-    setStep(on ? 'explain' : 'closed');
+    if (me.on) link.send({ type: 'claude.answers.off', deviceId: me.id });
+    setStep(!me.on && step === 'closed' ? 'explain' : 'closed');
   };
   return (
     <div>
@@ -56,8 +56,9 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
         <input
           type="checkbox"
           className="h-6 w-6 shrink-0 accent-sky-500"
-          checked={me.on || step !== 'closed'}
-          onChange={(e) => toggle(e.target.checked)}
+          // Only what the PC says: not checked while the code is still missing.
+          checked={me.on}
+          onChange={toggle}
         />
       </label>
       {step !== 'closed' && (

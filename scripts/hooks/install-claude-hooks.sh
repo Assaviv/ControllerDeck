@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Adds ControllerDeck's Claude Code hooks to a Claude Code settings file: claude-hook.sh for the
 # events listed below (05/03, 09/01), and claude-ask.sh for permission requests (09/05), which
-# does nothing until a phone was given the right to answer, with a code shown on this PC. PreToolUse gets two entries: AskUserQuestion, and one
-# for all tools that runs in the background (async), so it never delays a tool call.
-# Idempotent: an existing ControllerDeck entry (any command ending in /claude-hook.sh or /claude-ask.sh) is
-# updated in place (command and matcher), never duplicated; everything else in the file is
-# kept. The file is backed up before it is changed, and left alone when nothing changes.
+# does nothing until a phone was given the right to answer, with a code shown on this PC.
+# PreToolUse gets two entries: AskUserQuestion, and one for all tools that runs in the background
+# (async), so it never delays a tool call.
+# Idempotent: an existing ControllerDeck entry (any command ending in /claude-hook.sh or
+# /claude-ask.sh) is updated in place (command and matcher), never duplicated; everything else in
+# the file is kept. The file is backed up before it is changed, and left alone when nothing
+# changes.
 #
 #   install-claude-hooks.sh [settings.json] [hook command] [ask command]
 # Defaults: ~/.claude/settings.json and this folder's two scripts. Needs jq.
@@ -79,5 +81,6 @@ printf '%s\n' "${merged}" >"${tmp}"
 if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
 echo "Claude Code hooks added to ${SETTINGS}. Restart running Claude Code sessions to use them."
-echo "claude-ask.sh lets a phone answer permission requests and questions, once \"Answer from this phone\""
-echo "is turned on there and confirmed with the code this PC shows. Until then it does nothing."
+echo "claude-ask.sh lets a phone answer permission requests and questions, once \"Answer Claude from"
+echo "this phone\" is turned on there and confirmed with the code this PC shows. Until then it does"
+echo "nothing."

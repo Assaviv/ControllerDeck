@@ -12,7 +12,7 @@ function Pieces({ text, prose }: { text: string; prose?: boolean }) {
     if (prose && 'mark' in p && p.mark === 'U+FE0F') return null; // only makes an emoji colourful
     if ('mark' in p)
       return (
-        <mark key={i} className="mx-0.5 rounded bg-amber-300 px-1 text-xs font-bold text-black">
+        <mark key={i} className="mx-0.5 rounded whitespace-nowrap bg-amber-300 px-1 text-xs font-bold text-black">
           {p.mark}
         </mark>
       );

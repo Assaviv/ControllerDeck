@@ -30,7 +30,8 @@ describe('Settings: answer Claude from this phone (09/05)', () => {
     const f = setup();
     expect(box().checked).toBe(false);
     fireEvent.click(box());
-    // Nothing is sent before it was explained.
+    // Only explained: still off, and nothing is sent.
+    expect(box().checked).toBe(false);
     expect(f.sent).toEqual([]);
     expect(document.body.textContent).toContain('run commands and change files');
     fireEvent.click(screen.getByRole('button', { name: 'Show a code on the PC' }));

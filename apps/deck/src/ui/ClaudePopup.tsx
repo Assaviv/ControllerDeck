@@ -184,7 +184,9 @@ export function ClaudePopup() {
           <>
             {request?.ended && (
               <p role="status" className="rounded-xl bg-slate-800 px-3 py-2">
-                {request.ended === 'pc' ? 'Answered on the PC' : 'Answered from a phone'}
+                {/* Not to be read as the answer to the next one, which is below it. */}
+                {ask ? 'The last request was answered ' : 'Answered '}
+                {request.ended === 'pc' ? 'on the PC' : 'from a phone'}
               </p>
             )}
             {ask ? (

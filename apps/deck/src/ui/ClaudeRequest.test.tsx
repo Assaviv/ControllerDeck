@@ -138,6 +138,24 @@ describe('the complete request in the sheet (09/05)', () => {
     deliver({ total: 0, ended: 'pc' });
     expect(screen.getByRole('status').textContent).toBe('Answered on the PC');
     expect(screen.queryByTestId('claude-request')).toBeNull();
+    // With the next one on screen, it can't be read as the answer to that.
+    deliver({ ask: ask(bash('ls -a'), { askId: 'a2' }), ended: 'pc' });
+    expect(screen.getByRole('status').textContent).toBe('The last request was answered on the PC');
+  });
+
+  // Newer Chromes return a promise from scrollIntoView; React then took the whole deck down.
+  it('closes with several sessions', async () => {
+    const scroll = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockReturnValue(Promise.resolve() as unknown as void);
+    await open();
+    act(() =>
+      status.patch('claude', { sessions: [session(), { ...session(), sessionId: 's2' }] }),
+    );
+    expect(scroll).toHaveBeenCalled();
+    act(() => claudePopupStore.getState().close());
+    expect(screen.queryByTestId('claude-popup')).toBeNull();
+    scroll.mockRestore();
   });
 
   it('opened for a question, it stays while a request is open and closes after it', async () => {
