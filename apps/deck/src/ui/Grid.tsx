@@ -43,6 +43,7 @@ function GridTile({
   lifted,
   enabled,
   onNavigate,
+  onOpenFolder,
 }: {
   tile: Tile;
   at: Rect;
@@ -52,6 +53,7 @@ function GridTile({
   lifted: boolean;
   enabled: ReadonlySet<string>;
   onNavigate?: (target: PageTarget) => boolean;
+  onOpenFolder?: (tileId: string) => void;
 }) {
   const { setNodeRef, attributes, listeners } = useDraggable({
     id: tile.id,
@@ -61,7 +63,15 @@ function GridTile({
   const reason = inertReason(tile.type, enabled);
   const Render = tileDef(tile.type)?.Render;
   if (reason || !Render) return <InertTile tile={tile} host={host} reason={reason ?? 'unknown'} />;
-  return <Render tile={tile} host={host} disabled={disabled} onNavigate={onNavigate} />;
+  return (
+    <Render
+      tile={tile}
+      host={host}
+      disabled={disabled}
+      onNavigate={onNavigate}
+      onOpenFolder={onOpenFolder}
+    />
+  );
 }
 
 /** A rectangle of grid cells (0-based). */
@@ -139,6 +149,7 @@ export function Grid({
   status,
   onReorder,
   onNavigate,
+  onOpenFolder,
   enabled = DEFAULT_ENABLED,
 }: {
   page: Page;
@@ -149,6 +160,8 @@ export function Grid({
   onReorder?: (page: Page) => void;
   /** A `flow.page` button was pressed; true when the switch happened. */
   onNavigate?: (target: PageTarget) => boolean;
+  /** A folder tile was tapped. */
+  onOpenFolder?: (tileId: string) => void;
   /**
    * Renders the built-in status cell (settings, connection, focused app). It takes the first
    * free 2×1 (or 1×1) spot, or a strip below a full grid, and stays usable while the buttons
@@ -258,6 +271,7 @@ export function Grid({
             lifted={tile.id === activeId}
             enabled={enabled}
             onNavigate={onNavigate}
+            onOpenFolder={onOpenFolder}
           />
         ))}
         {status && (

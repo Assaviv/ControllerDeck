@@ -37,9 +37,10 @@ function Stepper(props: {
   );
 }
 
-/** Page name and size. Shrinking is refused while tiles would be cut off; those are listed. */
+/** Page name and size (only the size for a folder, whose name is its tile's label). Shrinking is refused while tiles would be cut off; those are listed. */
 export function PageSettingsSheet(props: {
   page: Page;
+  folder?: boolean;
   onApply: (page: Page) => void;
   onClose: () => void;
 }) {
@@ -59,7 +60,7 @@ export function PageSettingsSheet(props: {
 
   return (
     <Sheet
-      title="Page settings"
+      title={props.folder ? 'Folder size' : 'Page settings'}
       onClose={props.onClose}
       footer={
         <div className="flex gap-2">
@@ -76,15 +77,17 @@ export function PageSettingsSheet(props: {
         </div>
       }
     >
-      <label className="flex flex-col gap-1 py-2">
-        <span className="text-sm text-slate-400">Name</span>
-        <input
-          className="rounded-lg bg-slate-800 px-3 py-2"
-          value={name}
-          maxLength={64}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      {!props.folder && (
+        <label className="flex flex-col gap-1 py-2">
+          <span className="text-sm text-slate-400">Name</span>
+          <input
+            className="rounded-lg bg-slate-800 px-3 py-2"
+            value={name}
+            maxLength={64}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+      )}
       <Stepper
         label="Columns"
         value={cols}

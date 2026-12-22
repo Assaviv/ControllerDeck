@@ -1,4 +1,4 @@
-import { Config } from '@controllerdeck/protocol';
+import { Config, allTiles } from '@controllerdeck/protocol';
 import { invalidTiles, type Lookup } from '../../builder/validate';
 
 // Export / import of config.json (03/07). The PC validates every put again; these checks
@@ -11,11 +11,10 @@ export interface Counts {
 }
 
 export function configCounts(c: Config): Counts {
-  const pages = c.profiles.flatMap((p) => p.pages);
   return {
     profiles: c.profiles.length,
-    pages: pages.length,
-    tiles: pages.reduce((n, p) => n + p.tiles.length, 0),
+    pages: c.profiles.reduce((n, p) => n + p.pages.length, 0),
+    tiles: [...allTiles(c)].length,
   };
 }
 
@@ -45,10 +44,7 @@ export function parseImport(text: string, lookup: Lookup | null): ImportResult {
     const first = invalidTiles(parsed.data, lookup).entries().next().value;
     if (first) {
       const [id, problem] = first;
-      const tile = parsed.data.profiles
-        .flatMap((p) => p.pages)
-        .flatMap((p) => p.tiles)
-        .find((t) => t.id === id);
+      const tile = [...allTiles(parsed.data)].find((t) => t.id === id);
       const name = tile?.label ? `“${tile.label}”` : `Tile ${id}`;
       return { ok: false, error: `${name} has invalid settings: ${problem}` };
     }

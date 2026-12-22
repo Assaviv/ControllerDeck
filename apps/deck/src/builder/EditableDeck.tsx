@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Page } from '@controllerdeck/protocol';
+import { Pencil, Ruler } from 'lucide-react';
+import {
+  MAX_FOLDER_DEPTH,
+  allTiles,
+  folderPage,
+  tilesOnPage,
+  type Page,
+} from '@controllerdeck/protocol';
 import * as haptics from '../device/haptics';
 import { useConfig } from '../state/config';
 import { useCatalog } from '../state/catalog';
@@ -10,7 +17,16 @@ import { PageSettingsSheet } from './PageSettingsSheet';
 import { PagesSheet } from './PagesSheet';
 import { PageRail } from './PageRail';
 import { RulesSheet } from './RulesSheet';
-import { activePages, navStore, shownPage, useNav, viewedProfile } from '../state/nav';
+import {
+  activePages,
+  folderName,
+  navStore,
+  openFolders,
+  shownPage,
+  useNav,
+  viewedProfile,
+} from '../state/nav';
+import { FolderBar } from '../ui/FolderBar';
 import { TileInspector } from './TileInspector';
 import { invalidTiles, serverTileError } from './validate';
 import { addTile, removeTile, replacePage, type Cell } from './layout';
@@ -18,9 +34,11 @@ import { useLongPress } from './useLongPress';
 import { addableTypes, enabledTypes } from '../tiles/registry';
 
 type SheetState =
-  | { kind: 'add'; at: Cell }
+  // `on`: the grid it is for. Android's Back can leave the folder while the sheet is open.
+  | { kind: 'add'; at: Cell; on: string }
   | { kind: 'tile'; id: string }
   | { kind: 'page' }
+  | { kind: 'folder-size'; on: string }
   | { kind: 'pages' }
   | { kind: 'rules'; focusRule?: number }
   | null;
@@ -31,7 +49,10 @@ export interface RulesRequest {
   focusRule?: number;
 }
 
-/** Edit-mode screen: the grid editor over the draft's page, plus sheets and the Save bar. */
+/**
+ * Edit-mode screen: the grid editor over the draft's page or the folder open on it, plus sheets
+ * and the Save bar.
+ */
 function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => void }) {
   const draft = useConfig((s) => s.draft);
   const setDraft = useConfig((s) => s.setDraft);
@@ -59,6 +80,10 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
   const profile = viewedProfile(draft, nav);
   const page = shownPage(draft, nav);
   const pages = activePages(draft, nav);
+  const folders = useNav((s) => s.folders);
+  const trail = openFolders(page, folders);
+  const openIds = trail.map((t) => t.id);
+  const { setFolders } = navStore.getState();
   const showPage = (profileId: string, pageId: string) =>
     navStore.getState().setPage(profileId, pageId);
   // Tiles whose action settings are invalid block Save (only known once the catalog is in).
@@ -69,12 +94,31 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
   const server = serverTileError(saveError);
   const enabled = useMemo(() => enabledTypes(draft), [draft]);
   if (!draft || !page || !profile) return null;
+  /** The grid being edited: the page's, or that of the innermost open folder. */
+  const folder = trail.at(-1);
+  const grid = (folder && folderPage(folder)) ?? page;
   const marked = new Set(invalid.keys());
   if (server) marked.add(server.tileId);
-  const selected = sheet?.kind === 'tile' ? page.tiles.find((t) => t.id === sheet.id) : undefined;
+  // A folder shows the mark of a tile inside it, so the way to the problem is visible.
+  for (const t of grid.tiles) {
+    const inner = folderPage(t);
+    if (inner && [...tilesOnPage(inner)].some((n) => marked.has(n.id))) marked.add(t.id);
+  }
+  const selected = sheet?.kind === 'tile' ? grid.tiles.find((t) => t.id === sheet.id) : undefined;
 
+  /** Deleting a folder takes its tiles along: say so (Discard brings them back). */
+  const noteDeleted = (next: Page) => {
+    const gone = grid.tiles.find((t) => !next.tiles.some((n) => n.id === t.id));
+    const inner = gone && folderPage(gone);
+    const n = inner ? [...tilesOnPage(inner)].length : 0;
+    setNotice(
+      gone && n > 0
+        ? `“${folderName(gone)}” was deleted with ${n} ${n === 1 ? 'tile' : 'tiles'} in it. Discard undoes it.`
+        : null,
+    );
+  };
   const apply = (next: Page | null) => {
-    if (next) setDraft(replacePage(draft, page.id, next));
+    if (next) setDraft(replacePage(draft, next.id, next));
     else setNotice('That cell is taken.');
     setSheet(null);
   };
@@ -96,25 +140,57 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
         <div className="min-h-0 min-w-0 flex-1 lg:flex lg:items-center lg:justify-center lg:p-6">
           <div
             data-testid="grid-frame"
-            className={`h-full lg:overflow-hidden lg:rounded-[2rem] lg:border-4 lg:border-slate-700 ${
-              page.grid.cols > page.grid.rows
+            className={`flex h-full flex-col lg:overflow-hidden lg:rounded-[2rem] lg:border-4 lg:border-slate-700 ${
+              grid.grid.cols > grid.grid.rows
                 ? 'lg:aspect-[19.5/9] lg:h-auto lg:max-h-full lg:w-full'
                 : 'lg:aspect-[9/19.5] lg:max-w-full'
             }`}
           >
-            <GridEditor
-              page={page}
-              onChange={(p) => {
-                setNotice(null);
-                // The inspector stays open on its tile (and disappears if it was trashed).
-                setDraft(replacePage(draft, page.id, p));
-              }}
-              onAdd={(at) => setSheet({ kind: 'add', at })}
-              onTileMenu={(tile) => setSheet({ kind: 'tile', id: tile.id })}
-              selectedId={selected?.id ?? null}
-              invalidIds={marked}
-              enabled={enabled}
-            />
+            {folder && (
+              <FolderBar page={page} trail={trail}>
+                <button
+                  type="button"
+                  aria-label="Folder size"
+                  className="rounded-2xl bg-slate-800 px-4"
+                  onClick={() => setSheet({ kind: 'folder-size', on: grid.id })}
+                >
+                  <Ruler className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Edit this folder's tile"
+                  className="rounded-2xl bg-slate-800 px-4"
+                  onClick={() => {
+                    // Its tile is on the grid one level up.
+                    setFolders(openIds.slice(0, -1));
+                    setSheet({ kind: 'tile', id: folder.id });
+                  }}
+                >
+                  <Pencil className="h-5 w-5" />
+                </button>
+              </FolderBar>
+            )}
+            <div className="min-h-0 flex-1">
+              <GridEditor
+                key={grid.id}
+                page={grid}
+                onChange={(p) => {
+                  noteDeleted(p);
+                  // The inspector stays open on its tile (and disappears if it was trashed).
+                  setDraft(replacePage(draft, grid.id, p));
+                }}
+                onAdd={(at) => setSheet({ kind: 'add', at, on: grid.id })}
+                // Tapping a folder goes inside; holding it (or the pencil inside) edits the tile.
+                onTileMenu={(tile, held) => {
+                  if (held || !folderPage(tile)) return setSheet({ kind: 'tile', id: tile.id });
+                  setSheet(null);
+                  setFolders([...openIds, tile.id]);
+                }}
+                selectedId={selected?.id ?? null}
+                invalidIds={marked}
+                enabled={enabled}
+              />
+            </div>
           </div>
         </div>
         {!selected && (
@@ -126,9 +202,13 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
           <TileInspector
             key={selected.id}
             tile={selected}
-            page={page}
-            onPage={(p) => setDraft(replacePage(draft, page.id, p))}
-            onDelete={() => apply(removeTile(page, selected.id))}
+            page={grid}
+            onPage={(p) => setDraft(replacePage(draft, grid.id, p))}
+            onDelete={() => {
+              const next = removeTile(grid, selected.id);
+              noteDeleted(next);
+              apply(next);
+            }}
             onClose={() => setSheet(null)}
             serverError={server?.tileId === selected.id ? server.message : undefined}
             enabled={enabled.has(selected.type)}
@@ -149,14 +229,16 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
         }}
         notice={notice}
         invalid={invalid}
-        labelOf={(id) => page.tiles.find((t) => t.id === id)?.label || 'A button'}
+        labelOf={(id) => [...allTiles(draft)].find((t) => t.id === id)?.label || 'A button'}
       />
-      {sheet?.kind === 'add' && (
+      {sheet?.kind === 'add' && sheet.on === grid.id && (
         <AddTileSheet
           at={sheet.at}
-          page={page}
-          types={addableTypes(enabled, pcTileTypes)}
-          onAdd={(t) => apply(addTile(page, t))}
+          page={grid}
+          types={addableTypes(enabled, pcTileTypes).filter(
+            (d) => d.type !== 'folder' || trail.length < MAX_FOLDER_DEPTH,
+          )}
+          onAdd={(t) => apply(addTile(grid, t))}
           onClose={() => setSheet(null)}
         />
       )}
@@ -184,6 +266,9 @@ function Editor(props: { openRules?: RulesRequest | null; onRulesOpened?: () => 
       )}
       {sheet?.kind === 'page' && (
         <PageSettingsSheet page={page} onApply={apply} onClose={() => setSheet(null)} />
+      )}
+      {sheet?.kind === 'folder-size' && sheet.on === grid.id && (
+        <PageSettingsSheet folder page={grid} onApply={apply} onClose={() => setSheet(null)} />
       )}
     </div>
   );

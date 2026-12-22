@@ -1,17 +1,13 @@
-import type { Config, TileType, TileTypeInfo } from '@controllerdeck/protocol';
+import { allTiles, type Config, type TileType, type TileTypeInfo } from '@controllerdeck/protocol';
 import { Sheet } from '../builder/Sheet';
 import { Switch } from '../builder/form/ui';
 import { TILE_DEFS, enabledTypes } from '../tiles/registry';
 import { TileIcon } from './icons';
 
-/** How many tiles of each type the config has, across every profile and page. */
+/** How many tiles of each type the config has, across every profile, page and folder. */
 export function tileCounts(config: Config | null): Map<string, number> {
   const out = new Map<string, number>();
-  for (const profile of config?.profiles ?? []) {
-    for (const page of profile.pages) {
-      for (const t of page.tiles) out.set(t.type, (out.get(t.type) ?? 0) + 1);
-    }
-  }
+  for (const t of config ? allTiles(config) : []) out.set(t.type, (out.get(t.type) ?? 0) + 1);
   return out;
 }
 

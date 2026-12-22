@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Config as ConfigSchema, type Config } from '@controllerdeck/protocol';
+import { Config as ConfigSchema, allTiles, type Config, type Tile } from '@controllerdeck/protocol';
 import {
   addPage,
   addProfile,
@@ -12,6 +12,7 @@ import {
   renameProfile,
   setActiveProfile,
 } from './pages';
+import { replacePage } from './layout';
 import { invalidTiles } from './validate';
 
 const cfg = (): Config => ({
@@ -166,5 +167,68 @@ describe('profiles', () => {
     expect(c.activeProfileId).toBe(r.profileId);
     expect(c.contextRules).toEqual([]);
     expect(deleteProfile(c, r.profileId)).toBeNull();
+  });
+});
+
+describe('tiles inside folders', () => {
+  const at = (x: number) => ({ x, y: 0, w: 1, h: 1 });
+  /** Dev's first page: a folder with a page link, a "Go to page" button and another folder. */
+  const nested = (): Config => {
+    const c = cfg();
+    const inner = (id: string, tiles: Tile[]): Tile => ({
+      id,
+      type: 'folder',
+      pos: at(1),
+      props: { page: { id: `${id}-page`, name: 'F', grid: { cols: 3, rows: 2 }, tiles } },
+    });
+    c.profiles[0]!.pages[0]!.tiles.push(
+      inner('f', [
+        { id: 'link', type: 'page-link', pos: at(0), props: { pageId: 'p2' } },
+        inner('f2', [{ id: 'home', type: 'page-link', pos: at(0), props: { profileId: 'dev' } }]),
+        { ...c.profiles[0]!.pages[0]!.tiles[0]!, id: 'go2', pos: at(2) },
+      ]),
+    );
+    return valid(c);
+  };
+
+  it('get fresh ids in copies of a page or profile (every id stays unique)', () => {
+    const p = duplicatePage(nested(), 'p1')!;
+    // `valid` fails on any duplicate id, folder pages included.
+    expect([...allTiles(valid(p.config))]).toHaveLength(12);
+    expect([...allTiles(valid(duplicateProfile(nested(), 'dev')!.config))]).toHaveLength(12);
+  });
+
+  it('links in a copied profile open the copies', () => {
+    const { config, profileId } = duplicateProfile(nested(), 'dev')!;
+    const copy = config.profiles.find((p) => p.id === profileId)!;
+    const more = copy.pages[1]!.id;
+    const tiles = [...allTiles({ profiles: [copy] })];
+    const links = tiles.filter((t) => t.type === 'page-link').map((t) => t.props);
+    expect(links).toEqual([{ pageId: more }, { profileId }]);
+    expect(tiles.filter((t) => t.action).map((t) => t.action!.params)).toEqual([
+      { pageId: more },
+      { pageId: more },
+    ]);
+  });
+
+  it('links to a deleted page or profile are flagged and block Save', () => {
+    const c = deletePage(nested(), 'p2')!;
+    expect([...brokenPageLinks(c).keys()].sort()).toEqual(['go', 'go2', 'link']);
+    expect(invalidTiles(c, () => undefined).get('link')).toMatch(/page that was deleted/);
+    const other = addProfile(nested())!.config;
+    const gone = structuredClone(other);
+    gone.profiles[1]!.pages[0]!.tiles.push(gone.profiles[0]!.pages[0]!.tiles[1]!);
+    gone.profiles.shift();
+    expect(brokenPageLinks(gone).get('home')).toMatch(/profile that was deleted/);
+  });
+
+  it('replacePage reaches the page inside a folder', () => {
+    const next = replacePage(nested(), 'f2-page', {
+      id: 'f2-page',
+      name: 'F',
+      grid: { cols: 5, rows: 5 },
+      tiles: [],
+    });
+    expect([...allTiles(valid(next))].map((t) => t.id)).toEqual(['go', 'f', 'link', 'f2', 'go2']);
   });
 });

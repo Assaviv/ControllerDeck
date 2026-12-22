@@ -1,5 +1,11 @@
 import { createStore, useStore, type StoreApi } from 'zustand';
-import type { Config, Page, Profile } from '@controllerdeck/protocol';
+import {
+  folderPage,
+  type Config,
+  type Page,
+  type Profile,
+  type Tile,
+} from '@controllerdeck/protocol';
 import type { ConfigState } from './config';
 
 /**
@@ -12,6 +18,13 @@ export interface NavState {
   /** The profile this device shows; null = not picked yet (the config's default). */
   profileId: string | null;
   pageByProfile: Record<string, string>;
+  /**
+   * Folders open on the shown page (05/06), outermost first, by tile id. Not remembered across
+   * reloads; every page or profile switch, whoever makes it, closes them. Read it through
+   * `openFolders`: a folder may have been deleted meanwhile.
+   */
+  folders: string[];
+  setFolders(ids: string[]): void;
   /** Show `pageId` of `profileId` (switches the profile too). */
   setPage(profileId: string, pageId: string): void;
   /** Show `profileId` on the page this device last showed there. */
@@ -21,7 +34,7 @@ export interface NavState {
 }
 
 /** The data part of NavState (what the helpers below need). */
-export type NavView = Pick<NavState, 'profileId' | 'pageByProfile'>;
+export type NavView = Pick<NavState, 'profileId' | 'pageByProfile'> & { folders?: string[] };
 
 const PAGES_KEY = 'controllerdeck.pages';
 const PROFILE_KEY = 'controllerdeck.profile';
@@ -58,12 +71,14 @@ function persist(v: NavView) {
 export function createNavStore(initial?: Partial<NavView>) {
   return createStore<NavState>()((set, get) => {
     const put = (v: NavView) => {
-      set(v);
+      set({ ...v, folders: v.folders ?? [] });
       persist(v);
     };
     return {
       profileId: initial?.profileId ?? null,
       pageByProfile: initial?.pageByProfile ?? {},
+      folders: initial?.folders ?? [],
+      setFolders: (folders) => set({ folders }),
       setPage(profileId, pageId) {
         put({ profileId, pageByProfile: { ...get().pageByProfile, [profileId]: pageId } });
       },
@@ -71,7 +86,11 @@ export function createNavStore(initial?: Partial<NavView>) {
         put({ profileId, pageByProfile: get().pageByProfile });
       },
       restore(snap) {
-        put({ profileId: snap.profileId, pageByProfile: { ...snap.pageByProfile } });
+        put({
+          profileId: snap.profileId,
+          pageByProfile: { ...snap.pageByProfile },
+          folders: snap.folders,
+        });
       },
     };
   });
@@ -114,6 +133,24 @@ export function shownPage(config: Config | null, nav: NavView): Page | undefined
   return activePages(config, nav)[pageIndex(config, nav)];
 }
 
+/**
+ * The folder tiles open on `page`, outermost first. Stops at the first one that isn't there
+ * (deleted on the PC, or on another page), so what is left of the way in stays open.
+ */
+export function openFolders(page: Page | undefined, ids: readonly string[]): Tile[] {
+  const out: Tile[] = [];
+  let at = page;
+  for (const id of ids) {
+    const tile = at?.tiles.find((t) => t.id === id);
+    at = tile && folderPage(tile);
+    if (!tile || !at) break;
+    out.push(tile);
+  }
+  return out;
+}
+
+export const folderName = (tile: Tile) => tile.label || 'Folder';
+
 /** The profile that holds page `pageId`, if any. */
 export function profileOfPage(config: Config, pageId: string): string | undefined {
   return config.profiles.find((p) => p.pages.some((g) => g.id === pageId))?.id;
@@ -129,8 +166,8 @@ export function followEditSessions(config: StoreApi<ConfigState>, nav: StoreApi<
   let before: NavView | null = null;
   return config.subscribe((s, prev) => {
     if (s.draft && !prev.draft) {
-      const { profileId, pageByProfile } = nav.getState();
-      before = { profileId, pageByProfile: { ...pageByProfile } };
+      const { profileId, pageByProfile, folders } = nav.getState();
+      before = { profileId, pageByProfile: { ...pageByProfile }, folders };
     } else if (!s.draft && prev.draft) {
       // `config.ok` ends a save while `savingRev` is still set; Discard / Reload don't.
       if (prev.savingRev === null && before) nav.getState().restore(before);

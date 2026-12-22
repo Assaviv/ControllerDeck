@@ -1,21 +1,21 @@
-import { nanoid } from 'nanoid';
 import type { Page, Tile } from '@controllerdeck/protocol';
 import type { TileDef } from '../tiles/define';
 import { TileIcon } from '../ui/icons';
 import { fits, type Cell } from './layout';
+import { freshId } from './pages';
 import { Sheet } from './Sheet';
 
 /** A new tile of `def` at `at`: its default size, or its minimum size when that's all that fits. */
 export function newTile(def: TileDef, at: Cell, page: Page): Tile {
   const size =
     [def.defaultSize, def.minSize].find((s) => fits(page, { ...at, ...s })) ?? def.defaultSize;
-  return {
-    id: nanoid(),
+  return freshId({
+    id: 'new',
     type: def.type,
     pos: { ...at, ...size },
     ...(def.newLabel ? { label: def.newLabel } : {}),
     props: structuredClone(def.defaultProps ?? {}),
-  };
+  });
 }
 
 /** "+" on an empty cell: the add-ons that are switched on (Settings → Add-ons). */
