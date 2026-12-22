@@ -19,6 +19,8 @@ const MAX_KEYS = 32;
 export interface StatusValues {
   /** Latest valid value per subscribed key. Missing = no data yet (or the PC is gone). */
   values: Readonly<Record<string, unknown>>;
+  /** The PC's clock minus this phone's, in ms (0 until a message told us). */
+  clockOffset: number;
 }
 
 export interface StatusSocket {
@@ -34,7 +36,7 @@ const chunks = (keys: string[]) => {
 };
 
 export function createStatusSync(socket: StatusSocket) {
-  const values = createStore<StatusValues>()(() => ({ values: {} }));
+  const values = createStore<StatusValues>()(() => ({ values: {}, clockOffset: 0 }));
   /** Tiles using each key right now. */
   const counts = new Map<string, number>();
   /** Keys the daemon has from us on this connection. */
@@ -42,6 +44,19 @@ export function createStatusSync(socket: StatusSocket) {
   /** `hello.ok` seen on this connection: the daemon takes subscriptions now. */
   let ready = false;
   let scheduled = false;
+  /** `clockOffset` was measured on this connection. */
+  let clockKnown = false;
+
+  /**
+   * A message is always read later than it was sent, so each one gives an offset that is too
+   * low by its delay. The highest of a connection is the closest to the truth.
+   */
+  const readClock = (at: number) => {
+    const offset = at - Date.now();
+    if (clockKnown && offset <= values.getState().clockOffset) return;
+    clockKnown = true;
+    values.setState({ clockOffset: offset });
+  };
 
   const setValues = (fn: (v: Record<string, unknown>) => Record<string, unknown>) =>
     values.setState((s) => ({ values: fn({ ...s.values }) }));
@@ -81,9 +96,11 @@ export function createStatusSync(socket: StatusSocket) {
     if (m.type === 'hello.ok') {
       // A new connection has no subscriptions: send every live key again.
       ready = true;
+      clockKnown = false;
       sent.clear();
       schedule();
     } else if (m.type === 'state.patch' && sent.has(m.key)) {
+      if (m.at !== undefined) readClock(m.at);
       const r = stateValueSchema(m.key).safeParse(m.value);
       if (r.success) setValues((v) => ({ ...v, [m.key]: r.data }));
     }
@@ -144,7 +161,10 @@ export function useDocumentVisible(): boolean {
   );
 }
 
-const NO_STORE: StoreApi<StatusValues> = createStore<StatusValues>()(() => ({ values: {} }));
+const NO_STORE: StoreApi<StatusValues> = createStore<StatusValues>()(() => ({
+  values: {},
+  clockOffset: 0,
+}));
 
 /**
  * The latest value of `key` (undefined = no data), subscribing while this tile is on screen.
@@ -158,4 +178,24 @@ export function useStateKey(key: StateKey | null): unknown {
   const s = sync;
   useEffect(() => (live && s && key ? s.acquire(key) : undefined), [live, s, key]);
   return useStore(s?.values ?? NO_STORE, (st) => (live && key ? st.values[key] : undefined));
+}
+
+const everySecond = (fn: () => void) => {
+  const timer = setInterval(fn, 1000);
+  return () => clearInterval(timer);
+};
+const never = () => () => {};
+const second = () => Math.floor(Date.now() / 1000);
+
+/**
+ * The PC's time now, moving on once a second while on screen (for running times). `fixed`:
+ * a preview's own time, which stands still.
+ */
+export function usePcNow(fixed?: number): number {
+  const pageVisible = useContext(PageVisible);
+  const appVisible = useDocumentVisible();
+  const live = fixed === undefined && pageVisible && appVisible;
+  const now = useSyncExternalStore(live ? everySecond : never, second);
+  const offset = useStore(sync?.values ?? NO_STORE, (st) => st.clockOffset);
+  return fixed ?? now * 1000 + offset;
 }

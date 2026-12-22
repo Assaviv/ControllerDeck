@@ -5,13 +5,13 @@ Today one tile shows whether Claude is working, waiting or done ([05/03](../05-a
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Session details](01-session-details.md) | Install + Daemon + Protocol | 05/03 | 🟨 Implemented, tests green; PC/phone check pending | `feat/claude-session-details` |
-| 02 | [Plan usage](02-plan-usage.md) | Daemon + Protocol | – | ⬜ Not started | |
-| 03 | [Tiles, overview and detail sheet](03-tiles-and-sheet.md) | Deck | 01, 02 | ⬜ Not started | |
+| 02 | [Plan usage](02-plan-usage.md) | Daemon + Protocol | – | 🟨 Implemented, tests green; checks by hand pending | `feat/claude-plan-usage` |
+| 03 | [Tiles and detail sheet](03-tiles-and-sheet.md) | Protocol + Daemon + Deck | 01, 02 | 🟨 Implemented, tests green; phone check pending | `feat/claude-tiles` |
 | 04 | [Alerts](04-alerts.md) | Deck + Daemon | 01, 02 | ⬜ Not started | |
 | 05 | [Answering from the phone](05-answer-from-phone.md) | Install + Daemon + Protocol + Deck | 01, 03 | ⬜ Not started | |
 | 06 | [All sessions in one list](06-session-list.md) | Daemon + Protocol + Deck | 05/03, 01 | ⬜ Not started | |
 
-**01 came first** and has the subagent rule. Next is 06, which fixes that a waiting session is hidden by a newer one. Then 02, then 03 and 04. 05 comes last and starts with a check of its own.
+**01 came first** and has the subagent rule, then 02 and 03. Next is 06, which fixes that a waiting session is hidden by a newer one, and 04. 05 comes last and starts with a check of its own.
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
@@ -30,7 +30,7 @@ It has to work in the VS Code extension, which is what the user runs. Checked on
 Tried on this PC: the `/usage` call takes about 3 s, uses no tokens, and returns the 5-hour and weekly limits with their reset times.
 
 ## Key decisions
-- **Small tiles, an overview tile and one detail sheet.** Every Claude tile opens the same sheet.
+- **Small tiles and one detail sheet.** Every new Claude tile opens the same sheet. A large overview tile was dropped: the list of all sessions (06) does that job.
 - **One list for all sessions** (06), chosen over a tile per session. Waiting sessions come first, and every session alerts.
 - **Missing is better than wrong.** If a source breaks after a Claude Code update, its field disappears; the rest goes on working. Nothing is guessed: no built-in table of window sizes or prices.
 - **Only what is shown is kept.** No prompts, answers, file contents or command output leave the reader. Memory only, nothing written to disk.

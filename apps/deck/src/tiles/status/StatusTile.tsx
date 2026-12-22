@@ -3,8 +3,8 @@ import { CirclePause, CirclePlay, CircleStop, GitBranch } from 'lucide-react';
 import {
   STATUS_SOURCES,
   StatusProps,
+  isClaudeSessionSource,
   stateKeyOf,
-  type ClaudeState,
   type ClaudeValue,
   type CpuValue,
   type GitValue,
@@ -25,14 +25,15 @@ import { useTilePress } from '../usePress';
 import { isEditing } from '../../state/config';
 import { claudePopupStore } from '../../state/claudePopup';
 import { askingSession } from '../../ui/ClaudePopup';
+import { CLAUDE_LOOK, sessionOf } from '../../ui/claudeText';
+import { ClaudeFace, UsageFace } from './ClaudeFace';
+import { sampleOf, SAMPLE_NOW } from './claudeSample';
+import { Big, Caption, Line, NO_DATA } from './parts';
 import type { TilePreviewProps, TileRenderProps } from '../define';
 
 // The status tile's face: one look per source and format. Every line truncates, so the
 // tile never overflows whatever size the play grid gives it. `undefined` value = no data
 // (not subscribed yet, PC offline); media `null` = no player running.
-
-/** Shown in place of a value the deck doesn't have. */
-export const NO_DATA = '—';
 
 /** Formats that make sense for each source (the rest show as text). */
 export const FORMATS_FOR: Record<StatusSource, readonly StatusFormat[]> = {
@@ -44,6 +45,11 @@ export const FORMATS_FOR: Record<StatusSource, readonly StatusFormat[]> = {
   git: ['text'],
   'window.active': ['text'],
   claude: ['text'],
+  'claude.context': ['text', 'big-number', 'bar'],
+  'claude.usage': ['text', 'big-number', 'bar'],
+  'claude.agents': ['text', 'big-number'],
+  'claude.activity': ['text'],
+  'claude.tokens': ['text', 'big-number'],
 };
 
 /**
@@ -83,28 +89,6 @@ function useMinute(): Date {
 const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 const pct = (n: number) => `${Math.round(n)}%`;
 const basename = (dir: string) => dir.split('/').filter(Boolean).pop() ?? dir;
-
-function Line(props: { className?: string; wrap?: boolean; children: ReactNode }) {
-  return (
-    <span
-      className={`max-w-full leading-tight ${props.wrap ? 'line-clamp-2 px-1 text-center' : 'block truncate px-1.5'} ${props.className ?? ''}`}
-    >
-      {props.children}
-    </span>
-  );
-}
-/** The big value: shrinks with the tile (`@container` in StatusBody), so 1×1 still shows it whole. */
-const Big = (props: { children: string }) => (
-  <span
-    data-testid="big-value"
-    className="block max-w-full truncate text-[clamp(1rem,26cqw,1.875rem)] leading-tight font-bold tabular-nums"
-  >
-    {props.children}
-  </span>
-);
-const Caption = (props: { children: ReactNode }) => (
-  <Line className="text-xs font-semibold opacity-75">{props.children}</Line>
-);
 
 /** CPU, memory and volume: one number out of a whole, in three looks. */
 interface Gauge {
@@ -292,15 +276,6 @@ function WindowBody({ label }: { label?: string }) {
   );
 }
 
-const CLAUDE_LOOK: Record<ClaudeState, { text: string; dot: string }> = {
-  working: { text: 'Working…', dot: 'bg-sky-400' },
-  'needs-input': { text: 'Needs input', dot: 'bg-amber-400 animate-pulse' },
-  background: { text: 'Working in the background', dot: 'bg-sky-400' },
-  done: { text: 'Done', dot: 'bg-emerald-400' },
-  idle: { text: 'Stopped', dot: 'bg-slate-400' },
-  error: { text: 'Stopped on an error', dot: 'bg-red-400' },
-};
-
 function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
   const newest = v === undefined ? undefined : (v as ClaudeValue).sessions[0];
   if (!newest) {
@@ -357,9 +332,18 @@ export function useClaudeAlerts(value: unknown): void {
   }, [value]);
 }
 
-/** What the tile shows for `props`, given the key's value (ignored by deck-local sources). */
-export function StatusBody(props: { tile: Tile; props: StatusProps; value: unknown }) {
-  const { source, format, repo } = props.props;
+/**
+ * What the tile shows for `props`, given the key's value (ignored by deck-local sources).
+ * `now`: a preview's fixed time; the live tile counts by itself.
+ */
+export function StatusBody(props: {
+  tile: Tile;
+  props: StatusProps;
+  value: unknown;
+  now?: number;
+}) {
+  const { source, repo } = props.props;
+  const format = FORMATS_FOR[source].includes(props.props.format) ? props.props.format : 'text';
   const label = props.tile.label;
   let body: ReactNode;
   switch (source) {
@@ -378,13 +362,34 @@ export function StatusBody(props: { tile: Tile; props: StatusProps; value: unkno
     case 'claude':
       body = <ClaudeBody label={label} v={props.value} />;
       break;
-    default:
+    case 'claude.usage':
       body = (
-        <GaugeBody
-          g={gauge(source, label, props.value)}
-          format={FORMATS_FOR[source].includes(format) ? format : 'text'}
+        <UsageFace
+          format={format}
+          limit={props.props.limit}
+          label={label}
+          value={props.value}
+          now={props.now}
         />
       );
+      break;
+    case 'claude.context':
+    case 'claude.agents':
+    case 'claude.activity':
+    case 'claude.tokens':
+      body = (
+        <ClaudeFace
+          source={source}
+          format={format}
+          project={props.props.project}
+          label={label}
+          value={props.value}
+          now={props.now}
+        />
+      );
+      break;
+    default:
+      body = <GaugeBody g={gauge(source, label, props.value)} format={format} />;
   }
   return (
     <span
@@ -399,10 +404,12 @@ export function StatusBody(props: { tile: Tile; props: StatusProps; value: unkno
 
 /**
  * Static face for the editor, the inspector and the drag ghost: never asks the PC for
- * anything, so values show as "no data" (the clock and focused app are local and live).
+ * anything, so values show as "no data" (the clock and focused app are local and live). The
+ * tiles with Claude's details show made-up values, because their looks differ a lot.
  */
 export function StatusPreview({ tile }: TilePreviewProps) {
-  return <StatusBody tile={tile} props={readProps(tile).props} value={undefined} />;
+  const { props } = readProps(tile);
+  return <StatusBody tile={tile} props={props} value={sampleOf(props)} now={SAMPLE_NOW} />;
 }
 
 /** The live tile: subscribes to its key while on screen, and runs its action when tapped. */
@@ -415,10 +422,22 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
   useClaudeAlerts(props.source === 'claude' ? value : undefined);
   const surface = tileSurface(tile);
   const act = !!tile.action;
-  // Claude waiting on the user: the tap also shows what it is asking (its action still runs).
+  const openClaude = () => {
+    const { open } = claudePopupStore.getState();
+    if (props.source === 'claude') {
+      // Waiting on the user: the tap also shows what it is asking (its action still runs).
+      const asking = askingSession(value);
+      if (asking) open(asking.sessionId, true);
+    } else if (!act && isClaudeSessionSource(props.source)) {
+      const shown =
+        value === undefined ? undefined : sessionOf(value as ClaudeValue, props.project);
+      open(shown?.sessionId ?? null);
+    } else if (!act && props.source === 'claude.usage') {
+      open(null);
+    }
+  };
   const onPress = () => {
-    const asking = props.source === 'claude' ? askingSession(value) : undefined;
-    if (asking && !isEditing()) claudePopupStore.getState().open(asking.sessionId);
+    if (!isEditing()) openClaude();
     void press();
   };
 

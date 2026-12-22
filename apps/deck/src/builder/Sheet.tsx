@@ -11,6 +11,8 @@ import { X } from 'lucide-react';
  */
 export function Sheet(props: {
   title: string;
+  /** Shown in place of `title` when plain text isn't enough (a name in another script). */
+  heading?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
@@ -41,7 +43,7 @@ export function Sheet(props: {
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 py-2 pr-2 pl-5">
-          <h2 className="truncate text-lg font-semibold">{props.title}</h2>
+          <h2 className="truncate text-lg font-semibold">{props.heading ?? props.title}</h2>
           <button
             type="button"
             aria-label="Close"

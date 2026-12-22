@@ -9,11 +9,14 @@ import { findOnPath, userBinDirs } from '../util/which.js';
 export const CLAUDE_ARGS = ['', '--continue', '--resume'] as const;
 
 /**
- * Resolved once at startup. PATH first, then `~/.local/bin` (where the native installer
+ * PATH first, then `~/.local/bin` (where the native installer
  * puts it, and which a systemd user unit's PATH usually lacks). The absolute path is
  * passed to the terminal, so the terminal's own PATH doesn't matter.
  */
-export const claudeBin: string | undefined = findOnPath('claude', process.env.PATH, userBinDirs());
+export const findClaude = () => findOnPath('claude', process.env.PATH, userBinDirs());
+
+/** Resolved once at startup. */
+export const claudeBin: string | undefined = findClaude();
 
 export const claudeOpen = defineConnector({
   id: 'claude.open',

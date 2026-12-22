@@ -139,6 +139,7 @@ describe('a phone over Bluetooth', () => {
       type: 'state.patch',
       key: 'sys.cpu',
       value: { percent: 33 },
+      at: expect.any(Number),
     });
     c.drop();
     await until(() => !emits.has('sys.cpu'));

@@ -17,7 +17,9 @@ export function fakeSocket() {
     },
     deliver: (m: ServerMessage) => onMsg(m),
     helloOk: () => onMsg({ type: 'hello.ok', deviceId: 'dev' } as ServerMessage),
-    patch: (key: string, value: unknown) => onMsg({ type: 'state.patch', key, value }),
+    /** `at`: the PC's clock when it was sent. */
+    patch: (key: string, value: unknown, at?: number) =>
+      onMsg({ type: 'state.patch', key, value, at } as ServerMessage),
     drop: () => {
       open = false;
       onSt('closed');

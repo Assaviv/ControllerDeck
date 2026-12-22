@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { follow, run } from './exec.js';
+import { describe, expect, it, vi } from 'vitest';
+import { capture, follow, run } from './exec.js';
 
 // Real processes (no execa mock). Regression for clipboard.paste hanging: `wl-copy` forks a
 // background child that keeps the output pipes open, so waiting on captured output never ends.
@@ -40,5 +40,55 @@ describe('follow (long-running children)', () => {
     const child = follow('sleep', ['30']);
     child.kill();
     await expect(child.exited).resolves.toMatchObject({});
+  });
+});
+
+describe('capture (a program with children of its own)', () => {
+  const opts = (o: Partial<Parameters<typeof capture>[2]> = {}) => ({
+    cwd: '/',
+    env: { PATH: process.env.PATH },
+    timeoutMs: 5000,
+    maxChars: 10_000,
+    signal: new AbortController().signal,
+    ...o,
+  });
+  const sh = (script: string, o?: Partial<Parameters<typeof capture>[2]>) =>
+    capture('sh', ['-c', script], opts(o));
+  const isGone = (pid: string) =>
+    vi.waitFor(() => expect(() => process.kill(Number(pid), 0)).toThrow());
+
+  it('gives the output, also for a non-zero exit, with only the given environment', async () => {
+    process.env.CD_TEST_LEAK = 'x';
+    await expect(sh('printf "$A$CD_TEST_LEAK"; exit 1', { env: { A: 'a' } })).resolves.toEqual({
+      stdout: 'a',
+    });
+    delete process.env.CD_TEST_LEAK;
+  });
+
+  it.each([
+    ['that wait', 'sleep 60 & echo $!; wait'],
+    ['that ignore SIGTERM', "trap '' TERM; sleep 60 & echo $!; wait; sleep 60"],
+  ])('a timeout ends the children %s', async (_name, script) => {
+    const r = await sh(script, { timeoutMs: 300 });
+    expect(r.ended).toBe('timeout');
+    await isGone(r.stdout.trim());
+  });
+
+  it('ends children that outlive the program', async () => {
+    const r = await sh('sleep 60 >/dev/null & echo $!');
+    expect(r.ended).toBeUndefined();
+    await isGone(r.stdout.trim());
+  });
+
+  it('stops on too much output, an abort, and a missing program', async () => {
+    await expect(sh('yes', { maxChars: 1000 })).resolves.toMatchObject({ ended: 'output' });
+    const c = new AbortController();
+    const running = sh('sleep 60', { signal: c.signal });
+    c.abort();
+    await expect(running).resolves.toMatchObject({ ended: 'aborted' });
+    await expect(sh('true', { signal: c.signal })).resolves.toMatchObject({ ended: 'aborted' });
+    await expect(capture('controllerdeck-no-such-program', [], opts())).resolves.toMatchObject({
+      ended: 'not started',
+    });
   });
 });

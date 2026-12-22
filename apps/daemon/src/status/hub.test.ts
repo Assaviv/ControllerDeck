@@ -68,13 +68,13 @@ describe('StatusHub', () => {
     hub.subscribe(sub('sys.cpu'), a.socket);
     provider.emit('sys.cpu', { percent: 12 });
     expect(patches(a.sent)).toEqual([
-      { type: 'state.patch', key: 'sys.cpu', value: { percent: 12 } },
+      { type: 'state.patch', key: 'sys.cpu', value: { percent: 12 }, at: expect.any(Number) },
     ]);
 
     const b = fakeSocket();
     hub.subscribe(sub('sys.cpu'), b.socket);
     expect(patches(b.sent)).toEqual([
-      { type: 'state.patch', key: 'sys.cpu', value: { percent: 12 } },
+      { type: 'state.patch', key: 'sys.cpu', value: { percent: 12 }, at: expect.any(Number) },
     ]);
   });
 
