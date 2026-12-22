@@ -23,6 +23,8 @@ import type { ShellApi } from './dbus/shell.js';
 import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
+import { ClaudeUsage } from './status/claudeUsage.js';
+import { findClaude } from './connectors/claude/open.connector.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 import { InputService } from './input/service.js';
@@ -67,8 +69,10 @@ export interface ServerOptions {
   /** The GNOME extension client, handed to connectors as `ctx.shell`. */
   shell?: ShellApi;
   /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. The
-   * `claude` provider (fed by the hook route) is always added in front. */
+   * `claude` (fed by the hook route) and `claude.usage` providers are always added in front. */
   statusProviders?: StatusProvider[];
+  /** Finds the `claude` command for the plan usage (09/02); tests pass a fake one. */
+  findClaude?: () => string | undefined;
   /** Phones the adb watcher sees, for the status panel (03/07). main.ts wires the watcher. */
   adbDevices?: () => AdbDeviceInfo[] | undefined;
   /** ydotoold health for the status panel; defaults to checking its socket exists. */
@@ -129,8 +133,19 @@ export async function buildServer(opts: ServerOptions) {
   const statusLog = app.log.child({ module: 'status' });
   const claude = new ClaudeStatus();
   registerClaudeHook(app, await loadHookToken(cfgDir), claude);
+  const claudeUsage = new ClaudeUsage({
+    findClaude: opts.findClaude ?? findClaude,
+    cwd: join(cfgDir, 'claude-usage'),
+    isActive: () => claude.isActive(),
+    log: statusLog,
+  });
+  claude.onTurn = (what) => claudeUsage.turn(what);
   const status = new StatusHub({
-    providers: [claude.provider(), ...(opts.statusProviders ?? defaultStatusProviders(statusLog))],
+    providers: [
+      claude.provider(),
+      claudeUsage.provider(),
+      ...(opts.statusProviders ?? defaultStatusProviders(statusLog)),
+    ],
     allowedGitDirs: () => gitDirsInConfig(config.get()),
     log: statusLog,
   });
@@ -140,6 +155,7 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', async () => {
     config.off('change', revalidateStatus);
     status.close();
+    await claudeUsage.close();
   });
   const sliders = createSliderService({
     findTile: (tileId) => config.findTile(tileId),
