@@ -5,7 +5,7 @@ An installable, full-screen deck app. It keeps the screen awake, vibrates on pre
 
 ## Implementation
 1. `apps/deck/`: Vite + React + TS. Styling with Tailwind. `vite-plugin-pwa`, whose manifest sets `name`, `display: fullscreen`, `orientation: any` (portrait and landscape; changed from portrait on 2026-12-20), `theme_color`, and icons (192/512 plus maskable). The service worker precaches the app shell.
-2. `src/net/socket.ts`: a WebSocket client with reconnect (exponential backoff capped at 5s, and an immediate retry on `visibilitychange` → visible) and a typed `send(msg: ClientMessage)`.
+2. `src/net/socket.ts`: a WebSocket client with reconnect (exponential backoff capped at 5s, and an immediate retry on `visibilitychange` → visible) and a typed `send(msg: ClientMessage)`. A cable pulled out isn't always reported, so after 5 s without a message it invokes `deck.probe`, a connector that doesn't exist: the daemon refuses it at once. No answer within 3 s counts as disconnected.
    - The `invoke` helper returns a promise that settles on the `result` with the same `reqId`, or rejects after a 5s timeout.
 3. `src/ui/ConnectionBadge.tsx`: shows connected, connecting or "plug in the cable".
 4. `src/device/haptics.ts`: `tap()` = `navigator.vibrate(15)`, `error()` = `[40, 60, 40]`, plus a "Vibration" on/off setting.

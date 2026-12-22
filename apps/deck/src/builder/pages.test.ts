@@ -107,6 +107,21 @@ describe('profiles', () => {
     expect(setActiveProfile(c, 'nope')).toBeNull();
   });
 
+  it('a copy has the same rules and fallback, for its own pages', () => {
+    const base = cfg();
+    base.profiles[0]!.contextFallback = { mode: 'page', pageId: 'p1' };
+    const c = valid(duplicateProfile(base, 'dev')!.config);
+    const [main, more] = c.profiles[1]!.pages;
+    expect(c.profiles[1]!.contextFallback).toEqual({ mode: 'page', pageId: main!.id });
+    expect(c.contextRules).toEqual([
+      ...base.contextRules,
+      ...base.contextRules.map((r) => ({ ...r, pageId: more!.id })),
+    ]);
+    // Deleting the page takes them along.
+    const gone = valid(deletePage(c, main!.id));
+    expect(gone.profiles[1]!.contextFallback).toBeUndefined();
+  });
+
   it('duplicates with fresh ids and points page and profile links at the copies', () => {
     const base = cfg();
     const other = addProfile(base)!;

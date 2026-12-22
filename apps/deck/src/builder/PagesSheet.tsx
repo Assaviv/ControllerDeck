@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, Ruler, Star, Trash2, Wand2 } from 'luci
 import type { Config } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
 import { inputCls } from './form/ui';
+import { rulesOf } from '../state/rules';
 import {
   addPage,
   addProfile,
@@ -269,7 +270,7 @@ export function PagesSheet(props: {
           onClick={props.onRules}
         >
           <Wand2 className="h-5 w-5" /> Rules: show a page for the focused app (
-          {draft.contextRules.length})
+          {rulesOf(draft, props.profileId).length})
         </button>
       </section>
     </Sheet>

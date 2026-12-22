@@ -33,6 +33,14 @@ describe('context rule edits', () => {
     expect(ids(c)).toEqual(['a', 'b']); // untouched
   });
 
+  it("moves a rule past other profiles' rules, which keep their place", () => {
+    const c = cfg([r('g'), r('other'), r('g')]);
+    c.contextRules[2] = { match: { wmClass: 'second' }, pageId: 'g' };
+    const names = moveRule(c, 0, 1)!.contextRules.map((x) => x.match.wmClass);
+    expect(names).toEqual(['second', 'other', 'g']);
+    expect(moveRule(c, 1, 1)).toBeNull();
+  });
+
   it('refuses out-of-range edits and a full list', () => {
     const c = cfg([r('a')]);
     expect(updateRule(c, 3, r('z'))).toBeNull();
@@ -54,16 +62,17 @@ describe('context rule edits', () => {
 describe('setFallback', () => {
   it('stores the mode, and a page only for "page"', () => {
     const c = cfg([]);
-    expect(setFallback(c, 'stay', 'g').contextFallback).toEqual({ mode: 'stay' });
-    const page = setFallback(c, 'page', 'g');
-    expect(page.contextFallback).toEqual({ mode: 'page', pageId: 'g' });
-    expect(setFallback(page, 'page', 'x', 'h').contextFallback).toEqual({
+    const own = (x: Config) => x.profiles[0]!.contextFallback;
+    expect(own(setFallback(c, 'p', 'stay', 'g'))).toEqual({ mode: 'stay' });
+    const page = setFallback(c, 'p', 'page', 'g');
+    expect(own(page)).toEqual({ mode: 'page', pageId: 'g' });
+    expect(own(setFallback(page, 'p', 'page', 'x', 'h'))).toEqual({
       mode: 'page',
       pageId: 'h',
     });
     // Switching back to "page" keeps the page picked before.
-    expect(setFallback(page, 'page', 'x').contextFallback?.pageId).toBe('g');
-    expect(setFallback(page, 'back', 'g').contextFallback).toEqual({ mode: 'back' });
-    expect(c.contextFallback).toBeUndefined(); // untouched
+    expect(own(setFallback(page, 'p', 'page', 'x'))?.pageId).toBe('g');
+    expect(own(setFallback(page, 'p', 'back', 'g'))).toEqual({ mode: 'back' });
+    expect(own(c)).toBeUndefined(); // untouched
   });
 });

@@ -11,6 +11,8 @@ import {
   type Profile,
   type Tile,
 } from '@controllerdeck/protocol';
+import { fallbackOf, rulesOf } from '../state/rules';
+import { MAX_RULES } from './contextRules';
 
 // Pure page/profile edits on a config (03/06). Each returns a new Config, or null when the
 // change is refused (the last page or profile, or a limit).
@@ -154,7 +156,16 @@ export function duplicatePage(
  */
 function dropRulesFor(c: Config, gone: ReadonlySet<string>): Config {
   const fb = c.contextFallback;
-  const next = { ...c, contextRules: c.contextRules.filter((r) => !gone.has(r.pageId)) };
+  const next = {
+    ...c,
+    contextRules: c.contextRules.filter((r) => !gone.has(r.pageId)),
+    profiles: c.profiles.map((p) => {
+      if (!p.contextFallback?.pageId || !gone.has(p.contextFallback.pageId)) return p;
+      const next = { ...p };
+      delete next.contextFallback;
+      return next;
+    }),
+  };
   if (fb?.pageId && gone.has(fb.pageId)) delete next.contextFallback;
   return next;
 }
@@ -207,6 +218,10 @@ export function duplicateProfile(
   const pages = src.pages
     .map((g) => clonePage(g, g.name, ids))
     .map((g) => remapLinks(g, ids, self));
+  // It behaves like the original: same rules and fallback, for its own pages.
+  const rules = rulesOf(c, profileId).map((r) => ({ ...r, pageId: ids.get(r.pageId)! }));
+  const contextRules = [...c.contextRules, ...rules].slice(0, MAX_RULES);
+  const { mode, pageId } = fallbackOf(c, profileId);
   const copy: Profile = {
     id,
     name: uniqueName(
@@ -214,10 +229,11 @@ export function duplicateProfile(
       c.profiles.map((p) => p.name),
     ),
     pages,
+    contextFallback: pageId ? { mode, pageId: ids.get(pageId)! } : { mode },
   };
   const i = c.profiles.indexOf(src);
   const profiles = [...c.profiles.slice(0, i + 1), copy, ...c.profiles.slice(i + 1)];
-  return { config: { ...c, profiles }, profileId: copy.id };
+  return { config: { ...c, profiles, contextRules }, profileId: copy.id };
 }
 
 /**

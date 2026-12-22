@@ -17,7 +17,7 @@ const start: Config = {
   rev: 1,
   activeProfileId: 'home',
   profiles: [
-    { id: 'home', name: 'Home', pages: [page('h1')] },
+    { id: 'home', name: 'Home', pages: [page('h1'), page('h2')] },
     { id: 'dev', name: 'Dev', pages: [page('d1')] },
   ],
   contextRules: [],
@@ -65,13 +65,13 @@ describe('RulesSheet', () => {
     expect(latest.contextRules).toEqual([{ match: { wmClass: 'Code' }, pageId: 'h1' }]);
     expect(screen.getByText('Matches the focused window')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Show page'), { target: { value: 'd1' } });
+    fireEvent.change(screen.getByLabelText('Show page'), { target: { value: 'h2' } });
     fireEvent.change(screen.getByLabelText('Title pattern (optional)'), {
       target: { value: '([' },
     });
     expect(latest.contextRules[0]).toEqual({
       match: { wmClass: 'Code', titleRegex: '([' },
-      pageId: 'd1',
+      pageId: 'h2',
     });
     expect(screen.getByRole('alert').textContent).toMatch(/not a valid regular expression/);
 
@@ -84,6 +84,28 @@ describe('RulesSheet', () => {
 
     fireEvent.click(screen.getByLabelText('Delete rule 1'));
     expect(latest.contextRules).toEqual([]);
+  });
+
+  it("lists and offers only the edited profile's rules and pages", () => {
+    const contextRules = [
+      { match: { wmClass: 'other-profile' }, pageId: 'd1' },
+      { match: { wmClass: 'mine' }, pageId: 'h1' },
+    ];
+    const onDraft = vi.fn();
+    render(
+      <RulesSheet
+        draft={{ ...start, contextRules }}
+        onDraft={onDraft}
+        currentPageId="h1"
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getAllByTestId('context-rule')).toHaveLength(1);
+    expect(screen.getByDisplayValue('mine')).toBeTruthy();
+    const options = within(screen.getByLabelText('Show page')).getAllByRole('option');
+    expect(options.map((o) => o.textContent)).toEqual(['H1', 'H2']);
+    fireEvent.click(screen.getByLabelText('Delete rule 1'));
+    expect(onDraft.mock.lastCall![0].contextRules).toEqual([contextRules[0]]);
   });
 
   it('always offers a way out: a ✕ in the header and Done next to how saving works', () => {
@@ -133,12 +155,14 @@ describe('RulesSheet', () => {
     expect(screen.queryByLabelText('Fallback page')).toBeNull();
 
     fireEvent.click(radio('Go to page'));
-    expect(latest.contextFallback).toEqual({ mode: 'page', pageId: 'h1' });
-    fireEvent.change(screen.getByLabelText('Fallback page'), { target: { value: 'd1' } });
-    expect(latest.contextFallback).toEqual({ mode: 'page', pageId: 'd1' });
+    const own = () => latest.profiles[0]!.contextFallback;
+    expect(own()).toEqual({ mode: 'page', pageId: 'h1' });
+    fireEvent.change(screen.getByLabelText('Fallback page'), { target: { value: 'h2' } });
+    expect(own()).toEqual({ mode: 'page', pageId: 'h2' });
 
     fireEvent.click(radio('Stay'));
-    expect(latest.contextFallback).toEqual({ mode: 'stay' });
+    expect(own()).toEqual({ mode: 'stay' });
+    expect(latest.profiles[1]!.contextFallback).toBeUndefined();
     expect(screen.queryByLabelText('Fallback page')).toBeNull();
   });
 });

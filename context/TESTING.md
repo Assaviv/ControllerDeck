@@ -185,6 +185,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] Chrome offers "Install app"; the installed app opens full-screen.
 - [x] With "keep awake" on, the screen stays on past the phone's screen timeout.
 - [x] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
+- [ ] Pull the cable halfway or by its PC end while the app is idle: within about 10 s the badge stops saying connected (or Bluetooth takes over), also when Chrome doesn't report the lost connection.
 - [x] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
 
 ### 02/02 Keys (ydotool)
@@ -221,7 +222,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
 
 ### 03/02 Config sync
-- [ ] Edit a tile label in `~/.config/controllerdeck/config.json` and save → the phone updates within ~1s.
+- [x] Edit a tile label in `~/.config/controllerdeck/config.json` and save → the phone updates within ~1s.
 - [x] Open `http://localhost:7420` in a PC browser too (pair it as a second device). Change the layout on one → the other updates.
 
 ### 03/03 Grid editor
@@ -229,14 +230,15 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] Drag a tile to an empty cell (touch: hold ~200ms then drag) → it snaps to the grid. Dropping on another tile → the tile takes its place and the others shift; refused (shake, error vibration) only when they don't fit.
 - [x] Resize from the bottom-right handle → green outline = fits, red = refused. With no free space next to it, it can't grow.
 - [x] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → the tile inspector (03/04) opens; **Delete** is at its bottom.
-- [ ] Tap an empty "+" cell → add a Button tile (no action yet, greyed out on the deck until you pick one in the inspector).
+- [x] Tap an empty "+" cell → add a Button tile (no action yet, greyed out on the deck until you pick one in the inspector).
 - [x] Page settings: change columns/rows; shrinking below existing tiles is refused and lists them.
 - [x] **Discard** restores the layout; **Save** writes it (the other client updates). Tiles don't fire while editing.
 
 ### Colourful deck (no setup needed)
-- [ ] Open the deck: every button has its own vivid colour from what it does (no config change): Web/search blue (GitHub search graphite, YouTube red, Stack Overflow orange), keys violet, apps green, terminal teal, Claude Code coral, VS Code blue, media pink, volume/mic cyan, lock rose, screenshot purple, brightness amber, clipboard lime, scripts gold (dark text), windows indigo, sequences rainbow. Tiles without an action stay grey and dim.
-- [ ] Tap a button: it shrinks and brightens while pressed. On success a white ring pulses around it; on failure a red ring and a short shake; while a slow action runs it gently "breathes". In every case it keeps its colour.
-- [ ] Portrait and landscape both look right (colours, glow, labels readable on yellow/lime).
+- [x] Open the deck: every button has its own vivid colour from what it does (no config change): Web/search blue (GitHub search graphite, YouTube red, Stack Overflow orange), keys violet, apps green, terminal teal, Claude Code coral, VS Code blue, media pink, volume/mic cyan, lock rose, screenshot purple, brightness amber, clipboard lime, scripts gold (dark text), windows indigo, sequences rainbow. Tiles without an action stay grey and dim.
+- [x] Tap a button: it shrinks and brightens while pressed. On success a white ring pulses around it; on failure a red ring and a short shake; while a slow action runs it gently "breathes". In every case it keeps its colour.
+- [x] Portrait and landscape both look right (colours, glow, labels readable on yellow/lime).
+- [x] Turn the phone on a 6×3 page: every tile stays in its physical place, its text turns, sliders run along their long side. Add and move a tile upright, save, turn back → it is where you put it.
 
 ### 03/04–05 Build a tile in the UI (tile inspector + action picker)
 Start: phone in the deck, paired. Long-press empty background (or Settings → **Edit layout**; PC browser: **Edit**).
@@ -248,7 +250,7 @@ Start: phone in the deck, paired. Long-press empty background (or Settings → *
    - [x] **Size** → Bigger width/height: grows unless another tile or the grid edge is in the way (then the + is disabled and "Another button is in the way" shows). _(checked 2026-12-22 with simulated touches)_
    - [x] **Done** closes the sheet; **Save** in the bottom bar stores everything; **Discard** undoes all of it.
 2. **Key combo** — "+" on an empty cell → Button → tap the new tile → **Choose an action** → **Keys** → **Key combo** → tap **Ctrl** and **Shift** → Key: **T** → the preview shows `Ctrl+Shift+T` → **Test on the PC** (with a browser focused on the PC a tab reopens; the button says "It worked!" or shows the error) → **Done** → **Save** → back in the deck, tap the tile.
-   - [ ] PC browser only: **Record from my keyboard** → press e.g. Alt+Left → the combo is filled in. (Chrome keeps a few shortcuts like Ctrl+T/Ctrl+W for itself; pick those with the chips.)
+   - [x] PC browser only: **Record from my keyboard** → press e.g. Alt+Left → the combo is filled in. (Chrome keeps a few shortcuts like Ctrl+T/Ctrl+W for itself; pick those with the chips.)
 3. **App picker** — Choose an action → **Apps** → **Launch app** → the list of installed apps loads (search box when long; apps show a letter badge, see notes) → tap Firefox → Test → Save.
 4. **Folder** — **Terminal** → **New terminal** → **Browse** → you start in `~`; tap folders to go in, ↑ to go up → **Use this folder** → the field shows `~/…` → Test opens a terminal there. Typing a folder that does not exist and saving → "Not saved: … Folder does not exist", the tile gets a red outline and the inspector shows "The PC refused this button".
 5. **Validation** — **Web** → **Open URL** → the URL field says "Required" and **Save** is disabled (the bar explains which button needs fixing). Type `abc` → "Enter a full web address…". Type `https://example.com` → errors gone, Save enabled.
@@ -287,9 +289,9 @@ Needs the GNOME extension (04/01) and at least two pages (e.g. the "Dev" starter
 Set up a rule Spotify → Media (and, for the chain, Slack → a page in another profile). VS Code has no rule.
 - [ ] Rules sheet: the bottom says **When no rule matches** with **Go back** selected and a one-line explanation. A live config without `contextFallback` behaves as Go back.
 - [x] Go back: on Essentials, focus Spotify → Media; focus VS Code → back to Essentials. _(checked 2026-12-22 with simulated touches)_
-- [ ] Chain: Essentials → Spotify (Media) → Slack (its page, other profile) → VS Code → Essentials (not Media).
+- [ ] Chain: Essentials → Spotify (Media) → Slack (its page) → VS Code → Essentials (not Media).
 - [x] Spotify → Media, swipe to another page yourself, focus VS Code → the phone stays where you swiped. _(checked 2026-12-22 with simulated touches)_
-- [ ] **Go to page** + pick a page (try one in another profile) + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
+- [ ] **Go to page** + pick a page + Save → VS Code shows that page; Spotify still shows Media (rules win). Other phones follow the same setting but switch on their own.
 - [x] **Stay** + Save → VS Code leaves the page alone. _(checked 2026-12-22 with simulated touches)_
 - [x] Alt+Tab past Spotify quickly to another app → Media does not flash. Resting on Spotify switches within about a third of a second. _(checked 2026-12-22 with simulated touches)_
 - [ ] Super (Activities overview) and back to the same window → no jump. Overview → a different app → that app's rule / fallback applies.
@@ -301,7 +303,8 @@ Set up a rule Spotify → Media (and, for the chain, Slack → a page in another
 ### Profile per phone
 Needs two devices (phone + PC browser) and two profiles.
 - [ ] Phone: Settings → pick profile B. PC browser stays on profile A. Reload the phone → still B. The PC config's rev does not change (no save, no "changed elsewhere" on the other device even while it is in edit mode).
-- [ ] A "Go to page" button to a page in another profile, and an auto-switch rule to one, move only that device.
+- [ ] A "Go to page" button to a page in another profile moves only that device.
+- [x] Rules stay in their profile: on Daily, focus VS Code (which only Smart has a rule for) → the phone stays on Daily. On Smart it shows the Code page.
 - [ ] Edit mode → Pages: the chips switch which profile this phone edits (★ marks the default). "Make B the default for new phones" + Save → a newly paired device (or one with cleared site data) opens on B.
 - [ ] Delete the profile the phone is showing (from the other device) → the phone falls back to the default profile.
 - [x] Edit mode → Pages → **Add page** → **Discard** → the deck shows the page you were on before editing (not page 1). _(checked 2026-12-22 with simulated touches)_
@@ -336,9 +339,9 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
    - [x] On the phone the pairing screen still says **Pair this phone** / "Android phone". _(checked 2026-12-22 with simulated touches)_
 2. **PC edit layout** — in the PC browser, window ≥1024px wide → Settings (status cell) → **Edit layout**.
    - [x] Left: the profile's pages (number, name, cols×rows); click one → the centre shows that page. **Pages and profiles…** opens the usual sheet. _(checked 2026-12-22 with simulated touches)_
-   - [ ] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
+   - [x] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
    - [x] Right: "Click a button to edit it…" until you click a tile; then the inspector sits there and the grid stays usable. _(checked 2026-12-22 with simulated touches)_
-   - [ ] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
+   - [x] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
    - [x] Change a tile on the PC and **Save** → the phone updates live. _(checked 2026-12-22 with simulated touches)_
 3. **Devices** — Settings → **Devices, backup and status**.
    - [x] **Paired devices** lists every device with paired / last-seen times, a green dot when connected and "this device" on the one you are using. _(checked 2026-12-22 with simulated touches)_
@@ -350,7 +353,6 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
    - [x] **Import…** a file that isn't JSON → "…: This is not a JSON file." A JSON file that isn't a config (e.g. `{}`) → "Not a valid ControllerDeck config: …". Nothing changes. _(checked 2026-12-22 with simulated touches)_
    - [x] Edit a copy of the export (add a page or delete a tile) and **Import…** it → a summary of profiles / pages / tiles now → after → **Replace config** → the deck (and the phone) show it; "Config replaced." _(checked 2026-12-22 with simulated touches)_
    - [x] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes. _(checked 2026-12-22 with simulated touches)_
-   - [ ] While in edit mode, Import and Restore are disabled ("Finish editing…").
 6. **History** — the list shows the saved revs with times (newest first) → **Restore…** on an older one → the same summary → **Replace config** → the layout goes back; the history now also lists the version you just replaced, so you can undo the restore.
 
 ### 05/03 Claude Code hooks

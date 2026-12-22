@@ -70,6 +70,21 @@ describe('Config', () => {
     expect(fb({ mode: 'back', extra: 1 }).success).toBe(false);
   });
 
+  it("a profile's own fallback needs one of its own pages", () => {
+    const base = config([]);
+    const other = { ...structuredClone(base.profiles[0]!), id: 'other' };
+    other.pages[0]!.id = 'elsewhere';
+    const fb = (contextFallback: unknown) =>
+      Config.safeParse({
+        ...base,
+        profiles: [{ ...base.profiles[0]!, contextFallback }, other],
+      }).success;
+    expect(fb({ mode: 'stay' })).toBe(true);
+    expect(fb({ mode: 'page', pageId: 'g' })).toBe(true);
+    expect(fb({ mode: 'page', pageId: 'elsewhere' })).toBe(false);
+    expect(fb({ mode: 'page' })).toBe(false);
+  });
+
   it('checks a context rule title pattern compiles', () => {
     const rule = (titleRegex: string) => ({
       ...config([]),

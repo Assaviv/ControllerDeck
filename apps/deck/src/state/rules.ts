@@ -98,9 +98,23 @@ export interface SwitchTarget {
   pageId: string;
 }
 
-/** The fallback in force: the config's, or `back` when the field is absent (older configs). */
-export function fallbackOf(config: Config): ContextFallback {
-  return config.contextFallback ?? { mode: 'back' };
+/** The rules of one profile: those that show one of its pages, in priority order. */
+export function rulesOf(config: Config, profileId: string | undefined): ContextRule[] {
+  return config.contextRules.filter((r) => profileOfPage(config, r.pageId) === profileId);
+}
+
+/**
+ * The fallback in force in a profile: its own, else the config-wide one from before profiles had
+ * theirs (unless that shows another profile's page), else `back`.
+ */
+export function fallbackOf(config: Config, profileId: string | undefined): ContextFallback {
+  const own = config.profiles.find((p) => p.id === profileId)?.contextFallback;
+  if (own) return own;
+  const shared = config.contextFallback;
+  if (shared && (!shared.pageId || profileOfPage(config, shared.pageId) === profileId)) {
+    return shared;
+  }
+  return { mode: 'back' };
 }
 
 /**
@@ -136,6 +150,9 @@ export function shownTarget(config: Config, nav: NavView): SwitchTarget | undefi
  * nothing. Rules come first; the fallback only answers a window of a *different* app, so a
  * dialog of the focused app never moves the deck.
  *
+ * Only the shown profile's rules and fallback count: focus never moves a phone to another
+ * profile.
+ *
  * Fallback `back` with chained rules (Essentials → Spotify: Media → Slack: Chat → VS Code)
  * returns to Essentials, the page from before the first automatic switch: the user's own
  * choice, not a page a rule picked on the way.
@@ -152,10 +169,10 @@ export function decideSwitch(
   // The user moved since the last automatic switch: that return point no longer applies.
   const live = back && same(shown, back.at) ? back : null;
 
-  const rule = matchRule(config.contextRules, next);
+  const profileId = viewedProfile(config, nav)?.id;
+  if (!profileId) return { go: null, back: live };
+  const rule = matchRule(rulesOf(config, profileId), next);
   if (rule) {
-    const profileId = profileOfPage(config, rule.pageId);
-    if (!profileId) return { go: null, back: live };
     const target = { profileId, pageId: rule.pageId };
     if (same(shown, target)) return { go: null, back: live };
     const origin = live?.origin ?? shown;
@@ -163,7 +180,7 @@ export function decideSwitch(
   }
 
   if (prev && sameApp(prev, next)) return { go: null, back };
-  const fallback = fallbackOf(config);
+  const fallback = fallbackOf(config, profileId);
   if (fallback.mode === 'stay') return { go: null, back: null };
   let target: SwitchTarget | undefined;
   if (fallback.mode === 'back') {
@@ -171,8 +188,7 @@ export function decideSwitch(
     // The page may have been deleted (or moved to another profile) since.
     if (target && profileOfPage(config, target.pageId) !== target.profileId) target = undefined;
   } else if (fallback.pageId) {
-    const profileId = profileOfPage(config, fallback.pageId);
-    if (profileId) target = { profileId, pageId: fallback.pageId };
+    target = { profileId, pageId: fallback.pageId };
   }
   if (!target || same(shown, target)) return { go: null, back: null };
   return { go: { ...target, by: 'fallback' }, back: null };
@@ -203,9 +219,7 @@ const navKey = (v: NavView) => `${v.profileId ?? ''}\0${JSON.stringify(v.pageByP
 
 /**
  * Follows the PC's focus: once focus has rested on a window for SETTLE_MS, a matching rule
- * shows its page, else the fallback applies (see decideSwitch). A page in another profile
- * switches this device's profile too (local, like picking a profile in Settings; the config
- * is not written). Never while editing, offline, or while the user is touching the deck.
+ * shows its page, else the fallback applies (see decideSwitch). Never while editing, offline, or while the user is touching the deck.
  *
  * Any navigation not made here (a swipe, a "Go to page", the editor, a profile pick) cancels
  * a pending switch and forgets the return point and the "auto" mark.
