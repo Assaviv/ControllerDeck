@@ -295,8 +295,10 @@ function WindowBody({ label }: { label?: string }) {
 const CLAUDE_LOOK: Record<ClaudeState, { text: string; dot: string }> = {
   working: { text: 'Working…', dot: 'bg-sky-400' },
   'needs-input': { text: 'Needs input', dot: 'bg-amber-400 animate-pulse' },
+  background: { text: 'Working in the background', dot: 'bg-sky-400' },
   done: { text: 'Done', dot: 'bg-emerald-400' },
   idle: { text: 'Stopped', dot: 'bg-slate-400' },
+  error: { text: 'Stopped on an error', dot: 'bg-red-400' },
 };
 
 function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
@@ -330,6 +332,7 @@ function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
  * Vibrates, plays a sound and says it when the newest Claude session changes to needs-input or done.
  * Only a change counts: the first value after mounting or reconnecting (`undefined` before it)
  * is just remembered, so opening the app or a reconnect never buzzes, chimes or speaks.
+ * `background` is silent: "done" comes when the work is really finished.
  */
 export function useClaudeAlerts(value: unknown): void {
   const last = useRef<string | undefined>(undefined);

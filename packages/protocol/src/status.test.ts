@@ -64,6 +64,17 @@ describe('state keys', () => {
     expect(schema.safeParse({ sessions: [{ ...session, state: 'idle' }] }).success).toBe(true);
     expect(schema.safeParse({ sessions: [{ ...session, state: 'asleep' }] }).success).toBe(false);
     expect(schema.safeParse({ sessions: [{ ...session, extra: 1 }] }).success).toBe(false);
+    const details = {
+      state: 'background',
+      subagents: [{ id: 'a', type: 'Explore', state: 'running', startedAt: 1, quiet: true }],
+      context: { tokens: 10, window: 100 },
+      activity: { tool: 'Read', text: 'Reading x', since: 1 },
+      background: { tasks: [{ type: 'shell' }], nextWakeupAt: 2 },
+      tokens: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1, since: 1 },
+    };
+    expect(schema.safeParse({ sessions: [{ ...session, ...details }] }).success).toBe(true);
+    const odd = { ...details, context: { tokens: 10, percent: 10 } };
+    expect(schema.safeParse({ sessions: [{ ...session, ...odd }] }).success).toBe(false);
     const many = Array.from({ length: MAX_CLAUDE_SESSIONS + 1 }, () => session);
     expect(schema.safeParse({ sessions: many }).success).toBe(false);
   });
