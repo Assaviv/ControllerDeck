@@ -602,6 +602,17 @@ Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then
 - [ ] The tile at 2×1, 2×2 and 4×3, with the phone upright and turned: no row is cut in half.
 - [ ] With TalkBack, a row reads "Phone controller, needs input, 2 minutes".
 
+### 07/01 Platform layer
+Nothing should look or work differently, except for actions the PC can't do. Reload the deck over the cable first: an old deck refuses the new catalog. A phone that uses Bluetooth needs the cable once.
+
+- [ ] The checklists of 02 and 04 above still pass, and the trackpad, the sliders, the status tiles and Bluetooth work.
+- [ ] `gnome-extensions disable controllerdeck@local`: within about a second the window buttons on the phone are dimmed. Pressing one shows "GNOME extension not active". `gnome-extensions enable controllerdeck@local`: they are back, without a reload.
+- [ ] Locking the PC dims the window buttons too (GNOME switches extensions off on the lock screen); unlocking brings them back.
+- [ ] `systemctl --user stop ydotoold; rm "$XDG_RUNTIME_DIR/.ydotool_socket"` (ydotoold leaves the file behind, and the daemon goes by the file): within about 5 seconds the key buttons are dimmed, and a sequence with a key step starts nothing. `systemctl --user start ydotoold` brings them back.
+- [ ] Edit layout → a dimmed button: the inspector says why, and the button can be changed, moved and saved. In the action picker such actions are last in their group and can't be picked.
+- [ ] Settings → Devices, backup and status: "PC status" lists what is missing, for example "Brightness: brightnessctl is not installed".
+- [ ] Restart the daemon while something is missing: the layout is still there, and there is no new `config.invalid…` file in `~/.config/controllerdeck`.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |

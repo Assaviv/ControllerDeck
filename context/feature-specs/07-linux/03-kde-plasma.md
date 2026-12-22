@@ -15,7 +15,7 @@ On Plasma 6 with Wayland, everything that works on GNOME works too, including wi
 3. **KWin restarts:** watch the name `org.kde.KWin`. When it comes back, load the watcher again. On shutdown, unload it.
 4. **Screenshot:** the portal code we have (`dbus/portal.ts`), answered by KDE's portal. The key fallback opens Spectacle.
 5. **The rest:** `loginctl lock-session`, `notify-send`, `wl-copy`, `wpctl` and `playerctl` are expected to work unchanged; check each one. Pairing codes are critical notifications: they must stay visible and appear with "Do not disturb" on.
-6. **App names:** the `resourceClass` or desktop file name KWin reports must match the app list, as `context/app-name.ts` does for GNOME.
+6. **App names:** the `resourceClass` or desktop file name KWin reports must match the app list, as `platform/linux/app-name.ts` does for GNOME.
 7. **Installer:** on KDE, skip the GNOME extension and add Konsole to the terminals to look for.
 
 ## Scope Limits
