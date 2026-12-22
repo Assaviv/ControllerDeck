@@ -50,7 +50,7 @@ Today the daemon keeps up to 8 sessions, but the tile and the alerts use only th
 7. **Tap on a row:** opens the popup for that session. While it needs input: the question or permission, as today. Otherwise: title, project, state and time. [03](03-tiles-and-sheet.md) later replaces this with the detail sheet. "+2 more" opens the full list. In edit mode a tap selects the tile.
    - `ClaudePopup` can already show any session by id; only `askingSession` looks at the newest alone.
    - Rows are at least 44 px high.
-8. **Alerts for every session: built with [04](04-alerts.md) instead,** following these rules. `useClaudeAlerts` moves from the tile into the app and compares each session with its own previous state. This is step 4 of [04](04-alerts.md): with two Claude tiles on a page the phone vibrates twice today, and a third tile would make it worse.
+8. **Alerts for every session: built with [04](04-alerts.md) instead** (its notes say how), following these rules. `useClaudeAlerts` moves from the tile into the app and compares each session with its own previous state. This is step 4 of [04](04-alerts.md): before that, the phone vibrated once per Claude tile on the page.
    - A session seen for the first time after a connection is only remembered. One that appears later in "Needs input" does alert.
    - Several within 1 s: one vibration and one sound, "needs input" wins over "done". The voice says them one after the other, waiting ones first, at most two, then "and 2 more".
    - If a session's state changed before its sentence is spoken, the sentence is dropped.
@@ -73,7 +73,7 @@ Today the daemon keeps up to 8 sessions, but the tile and the alerts use only th
 - [ ] Tests: rows keep their order while three sessions send events in turn.
 - [ ] Tests: titles from the hook, from the transcript and from neither; a half line at the end; a path outside Claude's folder is refused.
 - [ ] Tests: 9 sessions, with the oldest needing input: it stays.
-- [ ] Alerts: two sessions done together give one vibration; three Claude tiles on the page give one; a page without a Claude tile still gives one; a reconnect gives none.
+- [x] (Done in 04.) Alerts: two sessions done together give one vibration; three Claude tiles on the page give one; a page without a Claude tile still gives one; a reconnect gives none.
 - [ ] 1, 3 and 8 sessions at 2×1, 2×2 and 4×3, portrait and landscape: no row is cut in half.
 - [ ] Long and Hebrew titles look right.
 - [ ] A screen reader reads a row as "Phone controller, needs input, 2 minutes".

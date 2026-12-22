@@ -7,11 +7,11 @@ Today one tile shows whether Claude is working, waiting or done ([05/03](../05-a
 | 01 | [Session details](01-session-details.md) | Install + Daemon + Protocol | 05/03 | 🟨 Implemented, tests green; PC/phone check pending | `feat/claude-session-details` |
 | 02 | [Plan usage](02-plan-usage.md) | Daemon + Protocol | – | 🟨 Implemented, tests green; checks by hand pending | `feat/claude-plan-usage` |
 | 03 | [Tiles and detail sheet](03-tiles-and-sheet.md) | Protocol + Daemon + Deck | 01, 02 | 🟨 Implemented, tests green; phone check pending | `feat/claude-tiles` |
-| 04 | [Alerts](04-alerts.md) | Deck + Daemon | 01, 02 | ⬜ Not started | |
+| 04 | [Alerts](04-alerts.md) | Deck | 01, 02 | 🟨 Implemented, tests green; phone check pending | `feat/claude-alerts` |
 | 05 | [Answering from the phone](05-answer-from-phone.md) | Install + Daemon + Protocol + Deck | 01, 03 | ⬜ Not started | |
 | 06 | [All sessions in one list](06-session-list.md) | Daemon + Protocol + Deck | 05/03, 01 | ⬜ Not started | |
 
-**01 came first** and has the subagent rule, then 02 and 03. Next is 06, which fixes that a waiting session is hidden by a newer one, and 04. 05 comes last and starts with a check of its own.
+**01 came first** and has the subagent rule, then 02 and 03. 04 is built too, with the alerts for every session that were planned in 06. The rest of 06 still has to come: on the tile, a waiting session is hidden by a newer one. 05 comes last and starts with a check of its own.
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 

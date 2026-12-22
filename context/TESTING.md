@@ -432,7 +432,7 @@ Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's *
 - [ ] Screenshot button → click, then a two-part shutter once the screenshot is taken. Cancel the screenshot → no shutter.
 - [ ] A failing button (e.g. a media button with no player) → click, then a low double buzz.
 - [ ] Keyboard tile: quick keys and Send click. Trackpad and slider drags make no sound.
-- [ ] Claude Code (needs a Claude tile on the page shown): finished → rising chime; needs input → three quick notes. You can tell them and the error tone apart without looking.
+- [ ] Claude Code (on any page): finished → rising chime; needs input → three quick notes. You can tell them and the error tone apart without looking.
 - [ ] Reload the app, or unplug/replug the cable, while Claude shows Done → no chime.
 - [ ] Swipe to another page → a very soft tick; a swipe that snaps back → none. A context rule switching the page ticks too. Opening the app doesn't.
 - [ ] Tap a button ten times fast → separate clicks, not louder and louder.
@@ -441,7 +441,7 @@ Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's *
 - [ ] Vibration off in Settings → the sounds still play.
 
 ### 05/08 Voice announcements
-Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Chrome allows speech only after a tap). Media volume up. The phone needs a text-to-speech engine with English installed (Android settings → Text-to-speech). Announcements about Claude need a Claude tile on the page shown.
+Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Chrome allows speech only after a tap). Media volume up. The phone needs a text-to-speech engine with English installed (Android settings → Text-to-speech).
 - [ ] Settings → **Voice**: drag and let go → "Voice volume 40" once, at that loudness, in **English** (also with the phone in Hebrew). Nothing while dragging.
 - [ ] **Voice type** below it lists English voices only; picking one says "Voice volume N" in that accent. Both settings are remembered after a reload.
 - [ ] Drag to 0 → the icon shows muted, the picker disappears and speech stops at once; nothing below is spoken. Drag it up → the picker is back.
@@ -539,6 +539,36 @@ Add Status tiles in edit mode and choose "Claude context", "Claude usage", "Clau
 - [ ] Set a tile's Session to a project, then work in another one → the tile stays with its project.
 - [x] Usage: the same numbers as `/usage` in VS Code (see 09/02).
 - [ ] With TalkBack, a tile with a bar reads "Context, 62 percent".
+
+### 09/04 Alerts (Claude Code)
+Setup: `corepack pnpm -r build`, then reload the app on the phone. The daemon doesn't need a restart. Tap the deck once: before that, Chrome allows no vibration, sound or voice. Turn the phone's media volume up.
+
+**Test values through the hook route.** They make a session "Test" on the phone and don't touch Claude Code. In the repo folder on the PC:
+```bash
+t() { printf '{"session_id":"alert-test","cwd":"/x/Test","hook_event_name":"%s"%s}' "$1" "${2:-}" | scripts/hooks/claude-hook.sh; sleep "${3:-3}"; }
+t UserPromptSubmit                                      # nothing (the session appears)
+t Stop                                                  # done
+t UserPromptSubmit; t PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"ls"}'   # needs input
+t UserPromptSubmit; t StopFailure ',"error":"server_error"'                                   # error
+t UserPromptSubmit; t StopFailure ',"error":"rate_limit"'                                     # stopped by the plan limit
+t UserPromptSubmit
+for i in 1 2 3 4 5; do t SubagentStart ",\"agent_id\":\"a$i\",\"agent_type\":\"Explore\"" 0; done; sleep 1
+for i in 1 2 3 4 5; do t SubagentStop ",\"agent_id\":\"a$i\",\"agent_type\":\"Explore\"" 0; done; sleep 3   # one tick
+t SessionEnd                                            # removes the session
+```
+- [ ] Done: one long vibration, rising chime, "Claude is done in Test." Needs input: three pulses, three quick notes, "Claude needs your permission in Test." Both as before.
+- [ ] Error: two short pulses and a long one, low double buzz, "Claude stopped with an error in Test." With `rate_limit`: the same, but "Claude stopped. The plan limit is reached."
+- [ ] Five subagents: one very short vibration and one soft tick, about 2 s after the first one finished. No voice.
+- [ ] All of it also on a page without a Claude tile, and only once on a page with several.
+- [ ] Two real sessions: one waits for you while you work in the other → it still alerts.
+- [ ] Settings → **Claude alerts**: turn each switch off and send its test value → silent, while the others still alert. The switches are remembered after a reload.
+- [ ] In edit mode, and with another app in front: nothing, and nothing afterwards either.
+
+**The three limit alerts can't be sent this way:** 80%, 95% and "has reset" come from Claude Code's own `/usage`, not from a hook. They need the real limit.
+- [ ] A limit that is at 80% or more when you first open this version alerts once, after your first tap: two medium pulses, two soft falling notes, "Weekly limit at 80 percent." From 95%: two long pulses, the same fall twice and louder, "… at 95 percent."
+- [ ] Reload the app → it isn't repeated.
+- [ ] A 5 hour limit that is full, with the app open and in front when it resets → a short vibration, a soft tick, "The 5 hour limit has reset."
+- [ ] Turn off the plan limit switch, on a page without a usage tile and with the detail sheet closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes.
 
 ## 6. Troubleshooting
 
