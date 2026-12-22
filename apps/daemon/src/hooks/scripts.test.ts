@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/p
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildServer } from '../server.js';
 import { freePort } from '../test/helpers.js';
 
@@ -92,10 +92,18 @@ describe('claude-hook.sh', () => {
     await app.listen({ host: '127.0.0.1', port });
     try {
       const r = await run(HOOK, [], { HOME: home, CONTROLLERDECK_PORT: String(port) }, STOP);
-      expect(r.code).toBe(0);
+      expect(r).toEqual({ code: 0, stdout: '', stderr: '' });
       expect(app.deck.claude.value().sessions).toEqual([
         expect.objectContaining({ sessionId: 's1', state: 'done', project: 'proj' }),
       ]);
+      // The time the script started goes along (with a comma as the decimal sign too).
+      const sent = vi.spyOn(app.deck.claude, 'handle');
+      const before = Date.now();
+      const env = { HOME: home, CONTROLLERDECK_PORT: String(port), LC_ALL: 'de_DE.UTF-8' };
+      await run(HOOK, [], env, STOP);
+      const at = sent.mock.lastCall![1]!;
+      expect(at).toBeGreaterThanOrEqual(before);
+      expect(at).toBeLessThanOrEqual(Date.now());
     } finally {
       await app.close();
     }
@@ -113,6 +121,13 @@ describe('install-claude-hooks.sh', () => {
     'PostToolUse',
     'PostToolUseFailure',
     'PermissionRequest',
+    'StopFailure',
+    'SessionStart',
+    'SubagentStart',
+    'SubagentStop',
+    'PreCompact',
+    'PostCompact',
+    'PostModelSwitch',
   ];
 
   const setup = async (content?: string) => {
@@ -129,7 +144,11 @@ describe('install-claude-hooks.sh', () => {
   };
 
   const ours = (cmd = CMD) => ({ hooks: [{ type: 'command', command: cmd }] });
-  const asks = (cmd = CMD) => ({ matcher: 'AskUserQuestion', ...ours(cmd) });
+  /** Both PreToolUse entries: the question, and every tool in the background. */
+  const asks = (cmd = CMD) => [
+    { matcher: 'AskUserQuestion', ...ours(cmd) },
+    { hooks: [{ type: 'command', command: cmd, async: true }] },
+  ];
 
   it('adds one entry per event, keeps the rest of the file, and is idempotent', async () => {
     const original = {
@@ -143,8 +162,8 @@ describe('install-claude-hooks.sh', () => {
     expect((await s.install()).code).toBe(0);
     const after = await s.read();
     expect(after.model).toBe('opus');
-    // The user's Bash matcher is kept; ours is a separate AskUserQuestion-only entry.
-    expect(after.hooks.PreToolUse).toEqual([...original.hooks.PreToolUse, asks()]);
+    // The user's Bash matcher is kept; ours are separate entries.
+    expect(after.hooks.PreToolUse).toEqual([...original.hooks.PreToolUse, ...asks()]);
     expect(after.hooks.Stop).toEqual([...original.hooks.Stop, ours()]);
     expect(after.hooks.Notification).toEqual([ours()]);
     expect(after.hooks.UserPromptSubmit).toEqual([ours()]);
@@ -166,20 +185,20 @@ describe('install-claude-hooks.sh', () => {
     const after = await s.read();
     for (const e of EVENTS)
       expect(after.hooks[e]).toEqual([ours('/moved/scripts/hooks/claude-hook.sh')]);
-    expect(after.hooks.PreToolUse).toEqual([asks('/moved/scripts/hooks/claude-hook.sh')]);
+    expect(after.hooks.PreToolUse).toEqual(asks('/moved/scripts/hooks/claude-hook.sh'));
   });
 
   it('fixes the matcher of an existing PreToolUse entry of ours instead of adding one', async () => {
     const s = await setup(JSON.stringify({ hooks: { PreToolUse: [ours()] } }));
     expect((await s.install()).code).toBe(0);
-    expect((await s.read()).hooks.PreToolUse).toEqual([asks()]);
+    expect((await s.read()).hooks.PreToolUse).toEqual(asks());
   });
 
   it('creates a missing settings file without a backup', async () => {
     const s = await setup();
     expect((await s.install()).code).toBe(0);
     expect(await s.read()).toEqual({
-      hooks: { ...Object.fromEntries(EVENTS.map((e) => [e, [ours()]])), PreToolUse: [asks()] },
+      hooks: { ...Object.fromEntries(EVENTS.map((e) => [e, [ours()]])), PreToolUse: asks() },
     });
     expect(await s.backups()).toEqual([]);
   });

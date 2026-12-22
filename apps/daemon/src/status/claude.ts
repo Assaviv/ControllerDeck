@@ -4,23 +4,47 @@ import {
   CLAUDE_DETAIL_LIMITS as L,
   MAX_CLAUDE_SESSIONS,
   type ClaudeDetail,
+  CLAUDE_SESSION_LIMITS as S,
   type ClaudeSession,
   type ClaudeState,
+  type ClaudeSubagent,
   type ClaudeValue,
   type StateKey,
 } from '@controllerdeck/protocol';
+import {
+  activityText,
+  backgroundTasks,
+  clip,
+  isObj,
+  modelName,
+  nextWakeup,
+  text,
+  type BackgroundTask,
+  type Input,
+} from './claudeDetails.js';
+import { claudeProjectsDir, TranscriptReader } from './claudeTranscript.js';
 import type { StatusProvider } from './hub.js';
 
-// Claude Code status (05/03). Unlike the polled providers this one is pushed: Claude Code's
+// Claude Code status (05/03, details 09/01). Unlike the polled providers this one is pushed: Claude Code's
 // hooks POST to `/hooks/claude`, which calls `ClaudeStatus.handle`. The sessions are kept
 // whether or not anyone is subscribed, so a deck that subscribes later sees the latest state.
 
 /** A session not heard from in this long is dropped at the next update. */
 export const CLAUDE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+/** A running subagent not heard from in this long is "no news", and later dropped. */
+export const SUBAGENT_QUIET_MS = 30 * 60 * 1000;
+export const SUBAGENT_DROP_MS = 2 * 60 * 60 * 1000;
+/** Changes other than a session's state reach the phone at most this often. */
+export const EMIT_INTERVAL_MS = 500;
+/** A session's transcript is read at most this often. */
+export const TRANSCRIPT_INTERVAL_MS = 2000;
+
+/** A field that only adds a detail: a wrong type drops the field, not the event. */
+const extra = (max: number) => z.string().max(max).optional().catch(undefined);
 
 /**
  * The hook JSON Claude Code writes to the hook's stdin. Only the fields we use are checked;
- * the rest (`transcript_path`, `prompt`, …) are ignored and never stored.
+ * the rest (`prompt`, `last_assistant_message`, …) are ignored and never stored.
  */
 export const ClaudeHookBody = z.looseObject({
   hook_event_name: z.string().max(64),
@@ -32,12 +56,28 @@ export const ClaudeHookBody = z.looseObject({
   // tool input never turns into a 400 (and never into stored file contents).
   tool_name: z.unknown().optional(),
   tool_input: z.unknown().optional(),
+  // Details (09/01). `agent_id` is strict: without it the event would count as the main
+  // conversation's.
+  agent_id: z.string().max(S.id).optional(),
+  agent_type: extra(1000),
+  transcript_path: extra(4096),
+  permission_mode: extra(S.word),
+  model: extra(1000),
+  to_model: extra(1000),
+  source: extra(64),
+  tool_use_id: extra(256),
+  effort: z.unknown().optional(),
+  context_window: z.unknown().optional(),
+  tool_response: z.unknown().optional(),
+  background_tasks: z.unknown().optional(),
+  session_crons: z.unknown().optional(),
+  error: z.unknown().optional(),
 });
 export type ClaudeHookBody = z.infer<typeof ClaudeHookBody>;
 
 const EVENT_STATE: Record<string, ClaudeState> = {
   UserPromptSubmit: 'working',
-  Stop: 'done',
+  StopFailure: 'error',
   // Esc (or a denied permission) ends the turn without a Stop.
   Interrupt: 'idle',
 };
@@ -58,14 +98,22 @@ export function stateForEvent(body: ClaudeHookBody, prev?: ClaudeState): ClaudeS
   // Fires as the permission dialog opens (the permission_prompt Notification only follows
   // after ~6 s), with the tool and its input.
   if (body.hook_event_name === 'PermissionRequest') return 'needs-input';
-  // Registered only for AskUserQuestion, whose questions are shown to the user right away.
-  if (body.hook_event_name === 'PreToolUse')
-    return body.tool_name === 'AskUserQuestion' ? 'needs-input' : null;
+  if (body.hook_event_name === 'PreToolUse') {
+    // Its questions are shown to the user right away.
+    if (body.tool_name === 'AskUserQuestion') return 'needs-input';
+    // A tool call without a new prompt: a background task or a scheduled wake-up woke Claude.
+    // It doesn't answer an open question: tool calls can run next to one that waits.
+    return typeof body.tool_name === 'string' && prev !== 'working' && prev !== 'needs-input'
+      ? 'working'
+      : null;
+  }
+  if (body.hook_event_name === 'Stop')
+    return backgroundTasks(body.background_tasks)?.length ? 'background' : 'done';
   if (body.hook_event_name === 'Notification') {
     const type = body.notification_type;
     if (type === undefined || ASKS.has(type)) return 'needs-input';
-    // ~60 s with no prompt typed: waiting for the user. Keep a "Done", fix anything else.
-    if (type === 'idle_prompt') return prev && prev !== 'done' && prev !== 'idle' ? 'idle' : null;
+    // ~60 s with no prompt typed: the turn is over, so "Working" and "Needs input" are stale.
+    if (type === 'idle_prompt') return prev === 'working' || prev === 'needs-input' ? 'idle' : null;
     return null;
   }
   // A tool finished: if it was waiting on the user (a permission prompt, a question), the
@@ -75,16 +123,6 @@ export function stateForEvent(body: ClaudeHookBody, prev?: ClaudeState): ClaudeS
   return EVENT_STATE[body.hook_event_name] ?? null;
 }
 
-const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
-
-type Input = Record<string, unknown>;
-const isObj = (v: unknown): v is Input => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A trimmed, clipped string field, or undefined when missing, empty or not a string. */
-const text = (v: unknown, max: number): string | undefined => {
-  if (typeof v !== 'string') return undefined;
-  const t = v.trim();
-  return t ? clip(t, max) : undefined;
-};
 const firstText = (input: Input, keys: string[], max: number) =>
   keys.map((k) => text(input[k], max)).find((t) => t !== undefined);
 
@@ -165,60 +203,414 @@ export function detailFor(body: ClaudeHookBody): ClaudeDetail | undefined {
 }
 
 /** The tile's message line when the hook sent none (PermissionRequest, PreToolUse). */
-function messageFor(detail: ClaudeDetail | undefined): string {
-  if (!detail) return '';
-  if (detail.kind === 'permission') return `Claude needs your permission to use ${detail.tool}`;
+function messageFor(detail: ClaudeDetail | undefined, agent?: string): string {
+  const who = agent ? `Claude (${agent})` : 'Claude';
+  if (!detail) return agent ? `${who} needs your input` : '';
+  if (detail.kind === 'permission') return `${who} needs your permission to use ${detail.tool}`;
   return detail.questions[0]!.question || 'Claude has a question';
 }
 
-export class ClaudeStatus {
-  private sessions: ClaudeSession[] = [];
-  private emit: ((value: unknown) => void) | null = null;
+/** What a session is asking the user; `message` is the tile's line. */
+interface Ask {
+  message: string;
+  detail?: ClaudeDetail;
+}
 
-  constructor(private readonly now: () => number = Date.now) {}
+interface Subagent extends Omit<ClaudeSubagent, 'quiet'> {
+  heardAt: number;
+}
+
+/** Everything known about one session. The phone gets a `ClaudeSession` made from it. */
+interface Session {
+  id: string;
+  project: string;
+  /** The main conversation's own state; an open request of a subagent goes over it. */
+  main: { state: ClaudeState } & Ask;
+  /** Permission requests by agent id. A closed one stays, with the time it was closed. */
+  asks: Map<string, { sent: number; open?: Ask }>;
+  at: number;
+  heardAt: number;
+  /** When the hook of the main conversation's last event started. */
+  sentAt: number;
+  subagents: Map<string, Subagent>;
+  /** `Agent` calls whose subagent hasn't started yet: only the call has the description. */
+  calls: { useId?: string; type: string; description?: string; sent: number }[];
+  activity?: ClaudeSession['activity'];
+  turnStartedAt?: number;
+  /** The id, as Claude Code sends it. */
+  model?: string;
+  effort?: string;
+  mode?: string;
+  window?: number;
+  background?: { tasks: BackgroundTask[]; nextWakeupAt?: number };
+  error?: string;
+  compacting?: boolean;
+  compactedAt?: number;
+  transcript?: TranscriptReader;
+  readAt: number;
+  /** A read is waiting or running; `again` = one more after it. */
+  reading?: 'waiting' | 'running';
+  again?: boolean;
+}
+
+/** Task types that never run a subagent. Next to only these, none is running. */
+const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
+
+/** The type an `Agent` call gets when it names none. */
+const DEFAULT_AGENT = 'general-purpose';
+/** Claude Code reports no start or end for this one to a user's hooks. */
+const UNREPORTED_AGENT = 'web-fetch';
+
+export interface ClaudeStatusOptions {
+  /** Claude Code's `projects` folder: transcripts are read only in there. */
+  projectsDir?: string;
+}
+
+export class ClaudeStatus {
+  private sessions: Session[] = [];
+  /** Sessions that just ended, by id, with the time: an async event may still arrive. */
+  private readonly ended = new Map<string, number>();
+  private emit: ((value: unknown) => void) | null = null;
+  private emittedAt = 0;
+  /** The states in the last emitted value. */
+  private emittedStates = '';
+  private emitTimer?: NodeJS.Timeout;
+  private tick?: NodeJS.Timeout;
+
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly opts: ClaudeStatusOptions = {},
+  ) {}
 
   value(): ClaudeValue {
-    return { sessions: this.sessions };
+    const now = this.now();
+    return { sessions: this.sessions.map((s) => toProtocol(s, now)) };
   }
 
-  /** Applies one hook event. Returns false when the event isn't one we track. */
-  handle(body: ClaudeHookBody): boolean {
+  /**
+   * Applies one hook event. `sent` is when the hook started (its arrival when unknown).
+   * Returns false when nothing we track changed.
+   */
+  handle(body: ClaudeHookBody, sent = Infinity): boolean {
+    const now = this.now();
+    sent = Math.min(sent, now);
+    const before = JSON.stringify(this.value());
     if (body.hook_event_name === 'SessionEnd') {
-      const before = this.sessions.length;
-      this.sessions = this.sessions.filter((s) => s.sessionId !== body.session_id);
-      if (this.sessions.length === before) return false;
-      this.emit?.(this.value());
-      return true;
+      this.ended.delete(body.session_id);
+      this.ended.set(body.session_id, sent);
+      for (const id of [...this.ended.keys()].slice(0, -MAX_CLAUDE_SESSIONS)) this.ended.delete(id);
+      this.sessions = this.sessions.filter((s) => s.id !== body.session_id);
+    } else if (sent > (this.ended.get(body.session_id) ?? -1)) {
+      if (body.agent_id) this.fromSubagent(body, body.agent_id, sent, now);
+      else this.fromMain(body, sent, now);
+      this.sessions = this.sessions.filter((s) => now - s.heardAt < CLAUDE_SESSION_TTL_MS);
+      this.sessions.length = Math.min(this.sessions.length, MAX_CLAUDE_SESSIONS);
     }
-    const prev = this.sessions.find((s) => s.sessionId === body.session_id);
-    const state = stateForEvent(body, prev?.state);
-    if (!state) return false;
-    const at = this.now();
-    const session: ClaudeSession = {
-      sessionId: body.session_id,
-      state,
-      project: body.cwd ? clip(basename(body.cwd), 256) : (prev?.project ?? ''),
-      message: '',
-      at,
-    };
-    if (state === 'needs-input') {
-      // A Notification about the same prompt (it follows a PermissionRequest by ~6 s) keeps
-      // the detail we already have; any other state drops it.
-      const fresh = detailFor(body);
-      const still = !fresh && prev?.state === 'needs-input' ? prev : undefined;
-      const detail = fresh ?? still?.detail;
-      const message = (body.message ?? '').trim();
-      session.message = clip(message || still?.message || messageFor(fresh), 500);
-      if (detail) session.detail = detail;
-    }
-    this.sessions = [
-      session,
-      ...this.sessions.filter(
-        (s) => s.sessionId !== session.sessionId && at - s.at < CLAUDE_SESSION_TTL_MS,
-      ),
-    ].slice(0, MAX_CLAUDE_SESSIONS);
-    this.emit?.(this.value());
+    if (JSON.stringify(this.value()) === before) return false;
+    this.publish();
     return true;
+  }
+
+  private find(id: string): Session | undefined {
+    return this.sessions.find((s) => s.id === id);
+  }
+
+  private create(body: ClaudeHookBody, state: ClaudeState, now: number): Session {
+    const session: Session = {
+      id: body.session_id,
+      project: body.cwd ? clip(basename(body.cwd), 256) : '',
+      main: { state, message: '' },
+      asks: new Map(),
+      at: now,
+      heardAt: now,
+      sentAt: 0,
+      subagents: new Map(),
+      calls: [],
+      readAt: -Infinity,
+    };
+    // Last: a session that has only started must not hide one that is doing something.
+    this.sessions = [...this.sessions.slice(0, MAX_CLAUDE_SESSIONS - 1), session];
+    return session;
+  }
+
+  /** The session's state was reported: it becomes the newest one. */
+  private touch(s: Session, now: number): void {
+    s.at = now;
+    this.sessions = [s, ...this.sessions.filter((o) => o !== s)];
+  }
+
+  // ---------- Events of the main conversation ----------
+
+  private fromMain(body: ClaudeHookBody, sent: number, now: number): void {
+    const event = body.hook_event_name;
+    let s = this.find(body.session_id);
+    if (!s) {
+      if (event !== 'SessionStart' && !stateForEvent(body)) return;
+      s = this.create(body, 'idle', now);
+    }
+    s.heardAt = now;
+    if (event === 'PreToolUse') {
+      this.agentCalled(s, body, sent);
+      // Its hook is async. An older one says nothing about now.
+      if (sent < s.sentAt) return;
+    }
+    s.sentAt = Math.max(s.sentAt, sent);
+    this.readFacts(s, body);
+    if (event !== 'Notification') s.compacting = event === 'PreCompact';
+
+    switch (event) {
+      case 'SessionStart':
+        // After a compaction the turn goes on. Any other start: nothing is running yet.
+        if (body.source === 'compact') break;
+        if (s.main.state !== 'done') s.main = { state: 'idle', message: '' };
+        s.asks.clear();
+        s.subagents.clear();
+        delete s.background;
+        this.endTurn(s);
+        break;
+      case 'UserPromptSubmit':
+        s.turnStartedAt = sent;
+        break;
+      case 'PreToolUse':
+      case 'PermissionRequest': {
+        const tool = text(body.tool_name, S.type);
+        const input = isObj(body.tool_input) ? body.tool_input : {};
+        if (tool) {
+          const line = activityText(tool, input);
+          // The request for a call that was just announced doesn't restart its clock.
+          if (event === 'PreToolUse' || s.activity?.text !== line)
+            s.activity = { tool, text: line, since: sent };
+        }
+        break;
+      }
+      case 'PostToolUse':
+      case 'PostToolUseFailure':
+        this.agentReturned(s, body, sent);
+        if (event === 'PostToolUse') this.readTranscript(s);
+        break;
+      case 'PostCompact':
+        s.compactedAt = sent;
+        this.readTranscript(s, true);
+        break;
+      case 'Stop':
+        this.readBackground(s, body, now);
+        // Ends that were never reported (an interrupted subagent, for example).
+        if (backgroundTasks(body.background_tasks)?.every((t) => NO_SUBAGENT.has(t.type))) {
+          for (const a of s.subagents.values()) end(a, sent);
+          s.asks.clear();
+        }
+        this.readTranscript(s, true);
+        break;
+      case 'Interrupt':
+        // Esc also closes a subagent's permission dialog.
+        s.asks.clear();
+        break;
+    }
+
+    // The reminder for a subagent's request doesn't say whose it is.
+    if (event === 'Notification' && s.main.state !== 'needs-input' && openAsk(s)) return;
+    const state = stateForEvent(body, s.main.state);
+    if (!state) return;
+    if (body.cwd) s.project = clip(basename(body.cwd), 256);
+    s.main =
+      state === 'needs-input'
+        ? { state, ...askFrom(body, s.main.state === 'needs-input' ? s.main : undefined) }
+        : { state, message: '' };
+    delete s.error;
+    if (state === 'error')
+      s.error =
+        typeof body.error === 'string' && /^[a-z_]{1,64}$/.test(body.error)
+          ? body.error
+          : 'unknown';
+    if (state !== 'working' && state !== 'needs-input') this.endTurn(s);
+    this.touch(s, now);
+  }
+
+  private endTurn(s: Session): void {
+    delete s.activity;
+    delete s.turnStartedAt;
+    s.calls = [];
+  }
+
+  /** Model, effort, mode, window size and transcript, from any event that has them. */
+  private readFacts(s: Session, body: ClaudeHookBody): void {
+    const model = text(body.to_model ?? body.model, 1000);
+    if (model && model !== s.model) {
+      s.model = model;
+      delete s.window; // the old model's
+    }
+    const size = isObj(body.context_window) ? body.context_window.context_window_size : undefined;
+    if (Number.isSafeInteger(size) && (size as number) > 0) s.window = size as number;
+    if (isObj(body.effort)) s.effort = text(body.effort.level, S.word) ?? s.effort;
+    s.mode = text(body.permission_mode, S.word) ?? s.mode;
+    const path = body.transcript_path;
+    if (path?.startsWith('/') && path !== s.transcript?.path)
+      s.transcript = new TranscriptReader(path, this.opts.projectsDir ?? claudeProjectsDir());
+  }
+
+  /** `background_tasks` and `session_crons`, which both belong to the main conversation. */
+  private readBackground(s: Session, body: ClaudeHookBody, now: number, ending?: string): void {
+    const all = backgroundTasks(body.background_tasks);
+    for (const t of all ?? []) {
+      const a = t.id ? s.subagents.get(t.id) : undefined;
+      if (a && t.description) a.description = t.description;
+    }
+    const tasks = all?.filter((t) => ending === undefined || t.id !== ending) ?? [];
+    const nextWakeupAt = nextWakeup(body.session_crons, now);
+    if (tasks.length || nextWakeupAt) s.background = { tasks, nextWakeupAt };
+    else delete s.background;
+  }
+
+  // ---------- Subagents ----------
+
+  /** An event inside a subagent: it never changes the main conversation's own state. */
+  private fromSubagent(body: ClaudeHookBody, id: string, sent: number, now: number): void {
+    const event = body.hook_event_name;
+    const asks =
+      event === 'PreToolUse' ? body.tool_name === 'AskUserQuestion' : !!stateIfAsking(body);
+    let s = this.find(body.session_id);
+    if (!s) {
+      if (!asks) return;
+      s = this.create(body, 'working', now);
+    }
+    s.heardAt = now;
+    const agent = s.subagents.get(id);
+    if (agent) agent.heardAt = now;
+
+    if (asks) {
+      const last = s.asks.get(id);
+      // The async copy of a question can arrive after its answer.
+      if (last && sent < last.sent) return;
+      const who = text(body.agent_type, S.type);
+      const ask = askFrom({ ...body, message: undefined }, last?.open, who ?? 'A subagent');
+      s.asks.set(id, { sent, open: ask });
+      this.touch(s, now);
+      return;
+    }
+    switch (event) {
+      case 'SubagentStart': {
+        const type = text(body.agent_type, S.type);
+        if (!type) return;
+        const call = s.calls.findIndex((c) => c.type === type);
+        const description =
+          agent?.description ?? (call < 0 ? undefined : s.calls.splice(call, 1)[0]!.description);
+        s.subagents.delete(id); // a resumed one becomes the newest
+        s.subagents.set(id, {
+          id,
+          type,
+          ...(description ? { description } : {}),
+          state: 'running',
+          startedAt: sent,
+          heardAt: now,
+        });
+        prune(s, now);
+        return;
+      }
+      case 'SubagentStop':
+        this.closeAsk(s, id, sent, now);
+        // One of Claude Code's own helpers, which never started.
+        if (!agent) return;
+        end(agent, sent);
+        this.readBackground(s, body, now, id);
+        this.readTranscript(s);
+        return;
+      case 'PreToolUse':
+        this.agentCalled(s, body, sent);
+        return;
+      case 'PostToolUse':
+      case 'PostToolUseFailure':
+        this.closeAsk(s, id, sent, now);
+        this.agentReturned(s, body, sent);
+        return;
+    }
+  }
+
+  private closeAsk(s: Session, id: string, sent: number, now: number): void {
+    const wasOpen = s.asks.get(id)?.open;
+    if (!s.asks.has(id)) return;
+    s.asks.set(id, { sent });
+    if (wasOpen) this.touch(s, now);
+  }
+
+  /** An `Agent` call: keeps its description for the subagent that starts next. */
+  private agentCalled(s: Session, body: ClaudeHookBody, sent: number): void {
+    if (body.tool_name !== 'Agent' && body.tool_name !== 'Task') return;
+    const input = isObj(body.tool_input) ? body.tool_input : {};
+    const type = text(input.subagent_type, S.type) ?? DEFAULT_AGENT;
+    if (type === UNREPORTED_AGENT) return;
+    const description = text(input.description, S.text);
+    // This hook is async, so the subagent can have started already.
+    const started = [...s.subagents.values()].find(
+      (a) => a.type === type && !a.description && a.state === 'running' && a.startedAt >= sent,
+    );
+    if (started) {
+      if (description) started.description = description;
+    } else if (sent >= (s.turnStartedAt ?? 0))
+      s.calls.push({ useId: body.tool_use_id, type, description, sent });
+    s.calls.sort((a, b) => a.sent - b.sent);
+    s.calls = s.calls.slice(-S.runningSubagents);
+  }
+
+  /** The result of an `Agent` call names its subagent, which settles what pairing guessed. */
+  private agentReturned(s: Session, body: ClaudeHookBody, sent: number): void {
+    if (body.tool_name !== 'Agent' && body.tool_name !== 'Task') return;
+    if (body.tool_use_id) s.calls = s.calls.filter((c) => c.useId !== body.tool_use_id);
+    const result = isObj(body.tool_response) ? body.tool_response : {};
+    if (typeof result.agentId !== 'string') return;
+    const agent = s.subagents.get(result.agentId);
+    const description = isObj(body.tool_input) ? text(body.tool_input.description, S.text) : '';
+    if (agent && description) agent.description = description;
+    if (result.status !== 'completed') return;
+    if (agent) end(agent, sent);
+    s.asks.delete(result.agentId);
+  }
+
+  // ---------- Transcript ----------
+
+  /** Reads what was added, after the hook got its answer. The file can lag behind the hook, so
+   * the last event of a turn asks for one more read. */
+  private readTranscript(s: Session, again = false): void {
+    if (!s.transcript) return;
+    if (again || s.reading === 'running') s.again = true;
+    if (s.reading) return;
+    s.reading = 'waiting';
+    const wait = Math.max(0, s.readAt + TRANSCRIPT_INTERVAL_MS - this.now());
+    setTimeout(() => {
+      s.reading = 'running';
+      s.readAt = this.now();
+      void s.transcript!.read().then(() => {
+        s.reading = undefined;
+        if (!this.sessions.includes(s)) return;
+        this.publish();
+        if (!s.again) return;
+        s.again = false;
+        this.readTranscript(s);
+      });
+    }, wait).unref();
+  }
+
+  // ---------- To the phone ----------
+
+  /** A change of any session's state goes out at once, the rest at most twice a second. */
+  private publish(): void {
+    if (!this.emit) return;
+    const value = this.value();
+    const states = JSON.stringify(
+      value.sessions.map((s) => [s.sessionId, s.state, s.message, s.detail]),
+    );
+    const wait = this.emittedAt + EMIT_INTERVAL_MS - this.now();
+    if (states === this.emittedStates && wait > 0) {
+      this.emitTimer ??= setTimeout(() => {
+        this.emitTimer = undefined;
+        this.publish();
+      }, wait).unref();
+      return;
+    }
+    clearTimeout(this.emitTimer);
+    this.emitTimer = undefined;
+    this.emittedAt = this.now();
+    this.emittedStates = states;
+    this.emit(value);
   }
 
   /** The `claude` state key's provider: hands the hub the current value, then every change. */
@@ -227,11 +619,117 @@ export class ClaudeStatus {
       matches: (key: StateKey) => key === 'claude',
       start: (_key, emit) => {
         this.emit = emit;
-        emit(this.value());
+        this.emittedStates = '';
+        this.publish();
+        // "No news" comes from time passing, not from an event.
+        this.tick = setInterval(() => this.publish(), 60_000).unref();
       },
       stop: () => {
         this.emit = null;
+        clearInterval(this.tick);
+        clearTimeout(this.emitTimer);
+        this.emitTimer = undefined;
       },
     };
   }
+}
+
+/** Whether a subagent's event waits for the user. Its `PreToolUse` is judged apart. */
+const stateIfAsking = (body: ClaudeHookBody) =>
+  body.hook_event_name === 'PermissionRequest' ||
+  (body.hook_event_name === 'Notification' && stateForEvent(body) === 'needs-input');
+
+/** What an event asks. A Notification about the same prompt (it follows a PermissionRequest by
+ * ~6 s) keeps the detail `prev` already has. */
+function askFrom(body: ClaudeHookBody, prev?: Ask, agent?: string): Ask {
+  const fresh = detailFor(body);
+  const detail = fresh ?? prev?.detail;
+  const message = (body.message ?? '').trim() || prev?.message || messageFor(fresh, agent);
+  return { message: clip(message, 500), ...(detail ? { detail } : {}) };
+}
+
+const openAsk = (s: Session): Ask | undefined =>
+  [...s.asks.values()].filter((a) => a.open).sort((a, b) => b.sent - a.sent)[0]?.open;
+
+function end(a: Subagent, at: number): void {
+  if (a.state === 'done') return;
+  a.state = 'done';
+  a.endedAt = at;
+}
+
+const isLost = (a: Subagent, now: number) =>
+  a.state === 'running' && now - a.heardAt >= SUBAGENT_DROP_MS;
+
+/** The subagents worth showing, oldest first. */
+function shownSubagents(s: Session, now: number): Subagent[] {
+  const all = [...s.subagents.values()];
+  const running = all.filter((a) => a.state === 'running' && !isLost(a, now));
+  const done = all
+    .filter((a) => a.state === 'done')
+    .sort((a, b) => (a.endedAt ?? 0) - (b.endedAt ?? 0));
+  const keep = new Set([...running.slice(-S.runningSubagents), ...done.slice(-S.doneSubagents)]);
+  return all.filter((a) => keep.has(a));
+}
+
+/** Forgets the rest, so a long session doesn't collect them. */
+function prune(s: Session, now: number): void {
+  const keep = new Set(shownSubagents(s, now));
+  for (const a of s.subagents.values()) if (!keep.has(a)) s.subagents.delete(a.id);
+  for (const [id, a] of s.asks) if (!a.open && !s.subagents.has(id)) s.asks.delete(id);
+}
+
+function toProtocol(s: Session, now: number): ClaudeSession {
+  const ask = s.main.state === 'needs-input' ? undefined : openAsk(s);
+  const { state, message, detail } = ask ? { state: 'needs-input' as const, ...ask } : s.main;
+  const subagents = shownSubagents(s, now).map(({ heardAt, ...a }) => ({
+    ...a,
+    ...(a.state === 'running' && now - heardAt >= SUBAGENT_QUIET_MS
+      ? { quiet: true as const }
+      : {}),
+  }));
+
+  const read = s.transcript?.info ?? {};
+  // An answer from before the compaction says nothing about the size after it.
+  const size = read.context && read.context.at > (s.compactedAt ?? 0) ? read.context : undefined;
+  const compaction = s.compacting
+    ? ('running' as const)
+    : !size && (read.compacted || s.compactedAt)
+      ? ('done' as const)
+      : undefined;
+  const context = {
+    ...(size ? { tokens: size.tokens } : {}),
+    ...(s.window ? { window: s.window } : {}),
+    ...(compaction ? { compaction } : {}),
+  };
+  const tokens = read.tokens && {
+    ...read.tokens,
+    ...(read.costUsd === undefined ? {} : { costUsd: read.costUsd }),
+  };
+
+  const wakeup = s.background?.nextWakeupAt;
+  const nextWakeupAt = wakeup && wakeup > now ? wakeup : undefined;
+  const tasks = (s.background?.tasks ?? [])
+    .slice(0, S.tasks)
+    .map(({ type, description }) => ({ type, ...(description ? { description } : {}) }));
+
+  return {
+    sessionId: s.id,
+    state,
+    project: s.project,
+    message,
+    at: s.at,
+    ...(detail ? { detail } : {}),
+    ...(subagents.length ? { subagents } : {}),
+    ...(Object.keys(context).length ? { context } : {}),
+    ...(s.activity ? { activity: s.activity } : {}),
+    ...(s.turnStartedAt ? { turnStartedAt: s.turnStartedAt } : {}),
+    ...(s.model ? { model: modelName(s.model) } : {}),
+    ...(s.effort ? { effort: s.effort } : {}),
+    ...(s.mode ? { mode: s.mode } : {}),
+    ...(tasks.length || nextWakeupAt
+      ? { background: { tasks, ...(nextWakeupAt ? { nextWakeupAt } : {}) } }
+      : {}),
+    ...(tokens ? { tokens } : {}),
+    ...(state === 'error' && s.error ? { error: s.error } : {}),
+  };
 }

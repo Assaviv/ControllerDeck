@@ -142,9 +142,74 @@ describe('POST /hooks/claude', () => {
     expect((await post('{nope')).statusCode).toBe(400);
   });
 
-  it('413 past 64 KiB', async () => {
-    const res = await post({ ...stop, filler: 'x'.repeat(HOOK_BODY_LIMIT) });
-    expect(res.statusCode).toBe(413);
+  it('accepts a large tool call; 413 past 1 MiB, and 401 before the size matters', async () => {
+    const write = (bytes: number) => ({
+      ...stop,
+      hook_event_name: 'PermissionRequest',
+      tool_name: 'Write',
+      tool_input: { file_path: '/a/big.txt', content: 'x'.repeat(bytes) },
+    });
+    expect((await post(write(500 * 1024))).statusCode).toBe(204);
+    expect(app.deck.claude.value().sessions[0]!.detail).toMatchObject({ summary: '/a/big.txt' });
+    expect((await post(write(HOOK_BODY_LIMIT))).statusCode).toBe(413);
+    const res = await post(write(HOOK_BODY_LIMIT), { 'x-controllerdeck-hook': 'nope' });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it('uses the time the hook started to ignore a late activity', async () => {
+    const at = (t: number) => ({ 'x-controllerdeck-sent': String(t) });
+    const read = (file_path: string) => ({
+      ...stop,
+      session_id: 'order',
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Read',
+      tool_input: { file_path },
+    });
+    const activity = () => app.deck.claude.value().sessions[0]!.activity?.text;
+    await post(read('/a/new'), at(2000));
+    await post(read('/a/old'), at(1000));
+    expect(activity()).toBe('Reading new');
+    // An older hook script sends no time: the arrival counts.
+    await post(read('/a/plain'), at(NaN));
+    expect(activity()).toBe('Reading plain');
+  });
+});
+
+describe('privacy', () => {
+  it('no text of a hook reaches the log', async () => {
+    const lines: string[] = [];
+    const configDir = await mkdtemp(join(tmpdir(), 'cd-cfg-'));
+    const app = await buildServer({
+      port: PORT,
+      deckDir,
+      configDir,
+      notify: async () => {},
+      statusProviders: [],
+      logger: { level: 'trace', stream: { write: (l: string) => void lines.push(l) } },
+    });
+    const token = (await readFile(join(configDir, 'hook-token'), 'utf8')).trim();
+    const post = (payload: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/hooks/claude',
+        headers: { host: HOST, 'content-type': 'application/json', 'x-controllerdeck-hook': token },
+        payload,
+      });
+    const body = {
+      session_id: 's',
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      tool_input: { command: 'SECRET' },
+      tool_response: 'SECRET',
+      transcript_path: '/tmp/SECRET.jsonl',
+      prompt: 'SECRET',
+    };
+    expect((await post(JSON.stringify(body))).statusCode).toBe(204);
+    expect((await post('SECRET not json')).statusCode).toBe(400);
+    expect((await post(JSON.stringify({ prompt: 'SECRET' }))).statusCode).toBe(400);
+    await app.close();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join('')).not.toContain('SECRET');
   });
 });
 
