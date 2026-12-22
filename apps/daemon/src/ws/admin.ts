@@ -1,0 +1,88 @@
+import { stat } from 'node:fs/promises';
+import type { WebSocket } from 'ws';
+import type {
+  AdbDeviceInfo,
+  DevicesRevoke,
+  DeviceEntry,
+  HistoryGet,
+} from '@controllerdeck/protocol';
+import type { AuthContext } from '../auth/session.js';
+import { revokeDevice } from '../auth/session.js';
+import type { ConfigStore } from '../config/store.js';
+import { ydotoolSocket } from '../connectors/keys/ydotool.js';
+import { send } from './send.js';
+
+export interface AdminOptions {
+  auth: AuthContext;
+  config: Pick<ConfigStore, 'listHistory' | 'readHistory'>;
+  /** The GNOME extension answers on D-Bus (ContextStore.available). */
+  shellAvailable: () => boolean;
+  /** What the adb watcher sees; undefined when the daemon isn't watching adb (tests). */
+  adbDevices?: () => AdbDeviceInfo[] | undefined;
+  /** Defaults to checking that the ydotoold socket exists. */
+  ydotoold?: () => Promise<boolean>;
+}
+
+async function ydotooldSocketExists(): Promise<boolean> {
+  try {
+    return (await stat(ydotoolSocket())).isSocket();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The management screens (03/07): paired devices (list, revoke), config history (list, read
+ * one version — restoring is an ordinary `config.put`) and the PC's health. Replies go to the
+ * socket that asked; only authenticated sockets get here.
+ */
+export function createAdmin(opts: AdminOptions) {
+  const { auth } = opts;
+
+  const devices = (deviceId: string | null): DeviceEntry[] =>
+    auth.devices.list().map((d) => ({
+      ...d,
+      connected: (auth.sockets.get(d.deviceId)?.size ?? 0) > 0,
+      current: d.deviceId === deviceId,
+    }));
+
+  return {
+    devicesList(socket: WebSocket, deviceId: string | null): void {
+      send(socket, { type: 'devices', devices: devices(deviceId) });
+    },
+
+    /** Revoking this socket's own device closes it too (4401), so it gets no reply. */
+    async devicesRevoke(msg: DevicesRevoke, socket: WebSocket, deviceId: string | null) {
+      const removed = await revokeDevice(auth, msg.deviceId);
+      if (!removed) {
+        send(socket, { type: 'error', code: 'unknown_device' });
+        return;
+      }
+      auth.log.info({ deviceId: msg.deviceId, by: deviceId }, 'device revoked');
+      send(socket, { type: 'devices', devices: devices(deviceId) });
+    },
+
+    async historyList(socket: WebSocket): Promise<void> {
+      send(socket, { type: 'history', entries: await opts.config.listHistory() });
+    },
+
+    async historyGet(msg: HistoryGet, socket: WebSocket): Promise<void> {
+      const r = await opts.config.readHistory(msg.rev);
+      if (!r) send(socket, { type: 'error', code: 'history_not_found' });
+      else if (!r.ok)
+        send(socket, { type: 'error', code: 'history_invalid', message: r.error.slice(0, 200) });
+      else send(socket, { type: 'history.version', rev: msg.rev, config: r.config });
+    },
+
+    async health(socket: WebSocket): Promise<void> {
+      send(socket, {
+        type: 'health',
+        adb: opts.adbDevices?.() ?? null,
+        ydotoold: await (opts.ydotoold ?? ydotooldSocketExists)(),
+        shellExtension: opts.shellAvailable(),
+      });
+    },
+  };
+}
+
+export type Admin = ReturnType<typeof createAdmin>;

@@ -60,7 +60,8 @@ describe('management messages (03/07)', () => {
   });
 
   it('server rejects a device entry without connected, and a history.version with a bad config', () => {
-    const { connected: _c, ...noConnected } = device;
+    const noConnected: Partial<typeof device> = { ...device };
+    delete noConnected.connected;
     expect(ServerMessage.safeParse({ type: 'devices', devices: [noConnected] }).success).toBe(
       false,
     );

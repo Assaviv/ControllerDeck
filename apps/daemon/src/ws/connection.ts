@@ -9,6 +9,7 @@ import {
   type StateUnsubscribe,
 } from '@controllerdeck/protocol';
 import type { ConfigSync } from './config-sync.js';
+import type { Admin } from './admin.js';
 import { CLOSE_POLICY, send } from './send.js';
 import { Session, type AuthContext } from '../auth/session.js';
 
@@ -55,6 +56,8 @@ export interface ConnectionContext extends AuthContext {
     unsubscribe(msg: StateUnsubscribe, socket: WebSocket): void;
     drop(socket: WebSocket): void;
   };
+  /** Devices, history and health for the management screens (03/07). */
+  admin?: Admin;
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -89,6 +92,12 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         else if (msg.type === 'prompt.response') ctx.promptResponse?.(msg, socket);
         else if (msg.type === 'state.subscribe') ctx.state?.subscribe(msg, socket);
         else if (msg.type === 'state.unsubscribe') ctx.state?.unsubscribe(msg, socket);
+        else if (msg.type === 'devices.list') ctx.admin?.devicesList(socket, session.deviceId);
+        else if (msg.type === 'devices.revoke')
+          await ctx.admin?.devicesRevoke(msg, socket, session.deviceId);
+        else if (msg.type === 'history.list') await ctx.admin?.historyList(socket);
+        else if (msg.type === 'history.get') await ctx.admin?.historyGet(msg, socket);
+        else if (msg.type === 'health.get') await ctx.admin?.health(socket);
       })
       .catch((err) => {
         ctx.log.error({ err }, 'message handling failed');

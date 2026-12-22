@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { mkdir, readdir, readFile, rename, unlink } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
 import { Config, type TileAction } from '@controllerdeck/protocol';
@@ -138,6 +138,41 @@ export class ConfigStore extends EventEmitter {
     return undefined;
   }
 
+  /** Saved versions (`history/<rev>.json`), newest first, with when each was replaced. */
+  async listHistory(): Promise<{ rev: number; savedAt: string }[]> {
+    const revs = await this.historyRevs();
+    const out: { rev: number; savedAt: string }[] = [];
+    for (const rev of revs) {
+      try {
+        const { mtime } = await stat(join(this.historyDir, `${rev}.json`));
+        out.push({ rev, savedAt: mtime.toISOString() });
+      } catch {
+        // Pruned meanwhile.
+      }
+    }
+    return out;
+  }
+
+  /**
+   * One saved version, checked against the schema only (restoring it is a normal `put`,
+   * which checks every action too). `null` when there is no such file.
+   */
+  async readHistory(
+    rev: number,
+  ): Promise<{ ok: true; config: Config } | { ok: false; error: string } | null> {
+    if (!Number.isSafeInteger(rev) || rev < 0) return null;
+    let text: string;
+    try {
+      text = await readFile(join(this.historyDir, `${rev}.json`), 'utf8');
+    } catch {
+      return null;
+    }
+    const parsed = Config.safeParse(parseJson(text));
+    return parsed.success
+      ? { ok: true, config: parsed.data }
+      : { ok: false, error: schemaError(parsed.error) };
+  }
+
   /** Starts reloading on external (hand) edits. Resolves once the watcher is ready. */
   async watch(): Promise<void> {
     if (this.watcher) return;
@@ -187,11 +222,7 @@ export class ConfigStore extends EventEmitter {
 
   private check(input: unknown): Check {
     const parsed = Config.safeParse(input);
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      const where = issue?.path.join('.') || 'config';
-      return { ok: false, error: `${where}: ${issue?.message ?? 'invalid'}` };
-    }
+    if (!parsed.success) return { ok: false, error: schemaError(parsed.error) };
     for (const profile of parsed.data.profiles) {
       for (const page of profile.pages) {
         for (const tile of page.tiles) {
@@ -210,16 +241,27 @@ export class ConfigStore extends EventEmitter {
     this.lastWritten = text;
   }
 
-  private async pruneHistory(): Promise<void> {
-    const revs = (await readdir(this.historyDir))
+  /** Revs in `history/`, newest first. */
+  private async historyRevs(): Promise<number[]> {
+    return (await readdir(this.historyDir))
       .map((f) => /^(\d+)\.json$/.exec(f)?.[1])
       .filter((r): r is string => r !== undefined)
       .map(Number)
       .sort((a, b) => b - a);
+  }
+
+  private async pruneHistory(): Promise<void> {
+    const revs = await this.historyRevs();
     for (const rev of revs.slice(this.historyLimit)) {
       await unlink(join(this.historyDir, `${rev}.json`)).catch(() => {});
     }
   }
+}
+
+/** `path: message` of the first schema problem. */
+function schemaError(error: { issues: { path: PropertyKey[]; message: string }[] }): string {
+  const issue = error.issues[0];
+  return `${issue?.path.join('.') || 'config'}: ${issue?.message ?? 'invalid'}`;
 }
 
 function serialize(config: Config): string {
