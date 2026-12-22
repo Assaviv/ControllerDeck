@@ -42,7 +42,12 @@ export function Trackpad({ tile, host, disabled }: TileRenderProps) {
   const [locked, setLocked] = useState(false);
   const [gestures] = useState(
     () =>
-      new TrackpadGestures({ send: (m) => socket.send(m), tick: haptics.tap, onLock: setLocked }),
+      new TrackpadGestures({
+        send: (m) => socket.send(m),
+        congested: () => socket.congested,
+        tick: haptics.tap,
+        onLock: setLocked,
+      }),
   );
   const [hint, setHint] = useState<string | null>(null);
 

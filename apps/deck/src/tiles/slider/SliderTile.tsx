@@ -227,7 +227,10 @@ export function SliderTile({ tile, host, disabled }: TileRenderProps) {
     if (!d) return;
     d.raf = 0;
     setLocal(d.value);
-    if (d.value !== d.sent) {
+    if (d.value === d.sent) return;
+    // Slow connection: look again next frame, and send only the value it has by then.
+    if (socket.congested) d.raf = requestAnimationFrame(frame);
+    else {
       d.sent = d.value;
       send(d.value);
     }

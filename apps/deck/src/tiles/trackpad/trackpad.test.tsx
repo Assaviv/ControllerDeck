@@ -113,6 +113,37 @@ describe('TrackpadGestures', () => {
     expect(r.out).toHaveLength(1);
   });
 
+  it('slow connection: motion adds up until it is free; a button goes out after it, at once', () => {
+    const r = rig();
+    let congested = true;
+    r.g['deps'].congested = () => congested;
+    r.g.down(1, 0, 0);
+    r.g.move(1, 10, 0);
+    r.paint();
+    r.g.move(1, 20, 0);
+    r.paint();
+    expect(r.out).toEqual([]);
+    congested = false;
+    r.paint();
+    expect(r.out).toEqual([{ type: 'input.pointer', dx: 30, dy: 0 }]);
+    congested = true;
+    r.g.move(1, 30, 0);
+    r.paint();
+    r.g.up(1);
+    r.g.down(1, 30, 0);
+    r.g.up(1);
+    expect(r.out.slice(1)).toEqual([
+      { type: 'input.pointer', dx: 15, dy: 0 },
+      { type: 'input.button', button: 'left', state: 'click' },
+    ]);
+    expect(r.hasFrame()).toBe(false);
+    // A long stall: never more than the PC accepts, or it would hang up.
+    r.g.down(1, 0, 0);
+    r.g.move(1, 9000, 0);
+    r.g.flush();
+    expect(r.out.at(-1)).toEqual({ type: 'input.pointer', dx: 10_000, dy: 0 });
+  });
+
   it('acceleration: a quick flick goes further than a slow drag of the same distance', () => {
     const p = { sensitivity: 1, acceleration: 1 };
     expect(gain(0.1, p)).toBe(1.5); // slow: linear, precise
