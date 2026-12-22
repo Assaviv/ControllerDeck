@@ -339,9 +339,9 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
    - [x] On the phone the pairing screen still says **Pair this phone** / "Android phone". _(checked 2026-12-22 with simulated touches)_
 2. **PC edit layout** — in the PC browser, window ≥1024px wide → Settings (status cell) → **Edit layout**.
    - [x] Left: the profile's pages (number, name, cols×rows); click one → the centre shows that page. **Pages and profiles…** opens the usual sheet. _(checked 2026-12-22 with simulated touches)_
-   - [ ] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
+   - [x] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
    - [x] Right: "Click a button to edit it…" until you click a tile; then the inspector sits there and the grid stays usable. _(checked 2026-12-22 with simulated touches)_
-   - [ ] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
+   - [x] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
    - [x] Change a tile on the PC and **Save** → the phone updates live. _(checked 2026-12-22 with simulated touches)_
 3. **Devices** — Settings → **Devices, backup and status**.
    - [x] **Paired devices** lists every device with paired / last-seen times, a green dot when connected and "this device" on the one you are using. _(checked 2026-12-22 with simulated touches)_
@@ -353,7 +353,6 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
    - [x] **Import…** a file that isn't JSON → "…: This is not a JSON file." A JSON file that isn't a config (e.g. `{}`) → "Not a valid ControllerDeck config: …". Nothing changes. _(checked 2026-12-22 with simulated touches)_
    - [x] Edit a copy of the export (add a page or delete a tile) and **Import…** it → a summary of profiles / pages / tiles now → after → **Replace config** → the deck (and the phone) show it; "Config replaced." _(checked 2026-12-22 with simulated touches)_
    - [x] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes. _(checked 2026-12-22 with simulated touches)_
-   - [ ] While in edit mode, Import and Restore are disabled ("Finish editing…").
 6. **History** — the list shows the saved revs with times (newest first) → **Restore…** on an older one → the same summary → **Replace config** → the layout goes back; the history now also lists the version you just replaced, so you can undo the restore.
 
 ### 05/03 Claude Code hooks

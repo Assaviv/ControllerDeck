@@ -9,11 +9,14 @@ import {
   parseCombo,
   type Modifier,
 } from '../keys';
+import { isPcBrowser } from '../../ui/PairingScreen';
 import { inputCls } from './ui';
 
-/** A real keyboard is likely (PC browser): offer "Record". */
-const hasKeyboard = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(any-pointer: fine)').matches;
+/**
+ * A real keyboard is likely: offer "Record". Every PC browser, because some don't report the
+ * mouse; on a phone or tablet, only with a mouse connected.
+ */
+const hasKeyboard = () => isPcBrowser() || !!window.matchMedia?.('(any-pointer: fine)').matches;
 
 /**
  * Keyboard shortcut picker: tap modifier chips (Ctrl/Alt/Shift/Super) and choose a key.
