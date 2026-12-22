@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ClaudeDetail, ClaudeSession, ClaudeValue } from '@controllerdeck/protocol';
 import { Sheet } from '../builder/Sheet';
 import { useClaudeAsk } from '../state/claudeAsk';
 import { useClaudePopup } from '../state/claudePopup';
 import { useStateKey } from '../state/status';
 import { ClaudeDetails, PlanUsage } from './ClaudeDetails';
+import { answersQuestion, ClaudeAnswer } from './ClaudeAnswer';
 import { ClaudeRequestView } from './ClaudeRequest';
 import { sessionTabs, setupLine } from './claudeText';
 
@@ -143,6 +144,11 @@ export function ClaudePopup() {
   useEffect(() => {
     if (answered) close();
   }, [answered, close]);
+  // The next request starts at its top, not where the last one's buttons were.
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ask?.askId && body.current?.parentElement) body.current.parentElement.scrollTop = 0;
+  }, [ask?.askId]);
   // Without a session: the newest at this moment. Kept from then on, so the sheet doesn't
   // change to another one while it is read.
   const newest = isOpen && id === null ? value?.sessions[0]?.sessionId : undefined;
@@ -169,7 +175,7 @@ export function ClaudePopup() {
         </button>
       }
     >
-      <div data-testid="claude-popup" className="flex flex-col gap-5">
+      <div ref={body} data-testid="claude-popup" className="flex flex-col gap-5">
         {setup && <p className="-mb-2 text-sm text-slate-400">{setup}</p>}
         {value && (value.sessions.length > 1 || (!session && value.sessions.length > 0)) && (
           <Tabs sessions={value.sessions} id={id ?? ''} onPick={(next) => open(next)} />
@@ -178,11 +184,17 @@ export function ClaudePopup() {
           <>
             {request?.ended && (
               <p role="status" className="rounded-xl bg-slate-800 px-3 py-2">
-                Answered on the PC
+                {request.ended === 'pc' ? 'Answered on the PC' : 'Answered from a phone'}
               </p>
             )}
             {ask ? (
-              <ClaudeRequestView key={ask.askId} m={{ ...request, ask }} />
+              <div>
+                <ClaudeRequestView
+                  m={{ ...request, ask }}
+                  asButtons={answersQuestion({ ...request, ask })}
+                />
+                <ClaudeAnswer m={{ ...request, ask }} />
+              </div>
             ) : (
               !request?.ended && <Asking s={session} />
             )}

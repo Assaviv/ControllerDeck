@@ -9,6 +9,8 @@ const DeviceRecord = z.object({
   tokenHash: z.string().regex(/^[0-9a-f]{64}$/),
   createdAt: z.string(),
   lastSeen: z.string(),
+  /** May answer Claude's requests (09/05). Anything but `true` in the file counts as no. */
+  claudeAnswers: z.literal(true).optional().catch(undefined),
 });
 type DeviceRecord = z.infer<typeof DeviceRecord>;
 const DevicesFile = z.object({ devices: z.array(DeviceRecord) });
@@ -78,6 +80,20 @@ export class DeviceStore {
     const before = this.devices.length;
     this.devices = this.devices.filter((d) => d.deviceId !== deviceId);
     if (this.devices.length === before) return false;
+    await this.save();
+    return true;
+  }
+
+  mayAnswerClaude(deviceId: string): boolean {
+    return this.devices.some((d) => d.deviceId === deviceId && d.claudeAnswers === true);
+  }
+
+  /** False when the device isn't paired (any more). */
+  async setClaudeAnswers(deviceId: string, on: boolean): Promise<boolean> {
+    const d = this.devices.find((x) => x.deviceId === deviceId);
+    if (!d) return false;
+    if (on) d.claudeAnswers = true;
+    else delete d.claudeAnswers;
     await this.save();
     return true;
   }

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
-# Adds ControllerDeck's Claude Code hook (claude-hook.sh) to a Claude Code settings file, for
-# the events listed below (05/03, 09/01). PreToolUse gets two entries: AskUserQuestion, and one
+# Adds ControllerDeck's Claude Code hooks to a Claude Code settings file: claude-hook.sh for the
+# events listed below (05/03, 09/01), and claude-ask.sh for permission requests (09/05), which
+# does nothing until a phone was given the right to answer, with a code shown on this PC. PreToolUse gets two entries: AskUserQuestion, and one
 # for all tools that runs in the background (async), so it never delays a tool call.
-# Idempotent: an existing ControllerDeck entry (any command ending in /claude-hook.sh) is
+# Idempotent: an existing ControllerDeck entry (any command ending in /claude-hook.sh or /claude-ask.sh) is
 # updated in place (command and matcher), never duplicated; everything else in the file is
 # kept. The file is backed up before it is changed, and left alone when nothing changes.
 #
-#   install-claude-hooks.sh [settings.json] [hook command]
-# Defaults: ~/.claude/settings.json and this folder's claude-hook.sh. Needs jq.
+#   install-claude-hooks.sh [settings.json] [hook command] [ask command]
+# Defaults: ~/.claude/settings.json and this folder's two scripts. Needs jq.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SETTINGS="${1:-$HOME/.claude/settings.json}"
 HOOK_CMD="${2:-${HERE}/claude-hook.sh}"
+ASK_CMD="${3:-${HERE}/claude-ask.sh}"
 # Claude Code runs the command through a shell.
 if [[ ${HOOK_CMD} == *" "* ]]; then HOOK_CMD="\"${HOOK_CMD}\""; fi
+if [[ ${ASK_CMD} == *" "* ]]; then ASK_CMD="\"${ASK_CMD}\""; fi
 
 if ! command -v jq >/dev/null; then
   echo "jq is required (sudo dnf install jq)" >&2
@@ -32,11 +35,11 @@ else
   current='{}'
 fi
 
-# shellcheck disable=SC2016 # $cmd is a jq variable
-merged="$(jq --arg cmd "${HOOK_CMD}" '
-  # An event can have two entries of ours: async tells them apart.
-  def ours($async): ((.command? // "") | test("/claude-hook\\.sh\"?$")) and (.async? == true) == $async;
-  def has_ours($async): (.hooks | type) == "array" and any(.hooks[]; ours($async));
+# shellcheck disable=SC2016 # $hook and $ask are jq variables
+merged="$(jq --arg hook "${HOOK_CMD}" --arg ask "${ASK_CMD}" '
+  # An event can have two entries of ours: the script or async tells them apart.
+  def ours($s): ((.command? // "") | test("/claude-" + $s.script + "\\.sh\"?$")) and (.async? == true) == ($s.async == true);
+  def has_ours($s): (.hooks | type) == "array" and any(.hooks[]; ours($s));
   .hooks = (.hooks // {})
   | reduce (
       ("Notification", "Stop", "StopFailure", "UserPromptSubmit", "Interrupt", "SessionStart",
@@ -44,18 +47,20 @@ merged="$(jq --arg cmd "${HOOK_CMD}" '
        "SubagentStop", "PreCompact", "PostCompact", "PostModelSwitch" | { event: . }),
       # Claude waits for this one, so the question is on the phone as it opens on the PC.
       { event: "PreToolUse", matcher: "AskUserQuestion" },
-      { event: "PreToolUse", async: true }
-    ) as $spec (.;
-      $spec.event as $event
-      | ($spec.async == true) as $async
+      { event: "PreToolUse", async: true },
+      # Waits for a phone, next to the prompt on the PC.
+      { event: "PermissionRequest", script: "ask", cmd: $ask }
+    ) as $entry (.;
+      ({ script: "hook", cmd: $hook } + $entry) as $spec
+      | $spec.event as $event
       | (if $spec.matcher then { matcher: $spec.matcher } else {} end) as $m
-      | (if $async then { async: true } else {} end) as $a
+      | (if $spec.async then { async: true } else {} end) as $a
       | (.hooks[$event] // []) as $entries
       | .hooks[$event] =
-          if any($entries[]; has_ours($async))
+          if any($entries[]; has_ours($spec))
           # Already there: point it at this checkout, in place (the repo may have moved).
-          then $entries | map(if has_ours($async) then (.hooks |= map(if ours($async) then .command = $cmd else . end)) + $m else . end)
-          else $entries + [ $m + { hooks: [ { type: "command", command: $cmd } + $a ] } ]
+          then $entries | map(if has_ours($spec) then (.hooks |= map(if ours($spec) then .command = $spec.cmd else . end)) + $m else . end)
+          else $entries + [ $m + { hooks: [ { type: "command", command: $spec.cmd } + $a ] } ]
           end)
 ' <<<"${current}")"
 
@@ -74,3 +79,5 @@ printf '%s\n' "${merged}" >"${tmp}"
 if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
 echo "Claude Code hooks added to ${SETTINGS}. Restart running Claude Code sessions to use them."
+echo "claude-ask.sh lets a phone answer permission requests and questions, once \"Answer from this phone\""
+echo "is turned on there and confirmed with the code this PC shows. Until then it does nothing."

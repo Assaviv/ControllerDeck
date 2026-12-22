@@ -25,9 +25,9 @@ const command = (m: ClaudeAskMessage) =>
 
 function setup() {
   let now = 1_000_000;
-  const asks = new ClaudeAsks(() => now);
+  const asks = new ClaudeAsks({ now: () => now });
   const deck = fakeDeck();
-  asks.watch({ type: 'claude.watch', sessionId: 's1' }, deck.socket);
+  asks.watch({ type: 'claude.watch', sessionId: 's1' }, deck.socket, 'dev');
   return { asks, deck, tick: (ms: number) => (now += ms) };
 }
 
@@ -36,9 +36,9 @@ describe('Claude’s open requests (09/05)', () => {
     const { asks, deck } = setup();
     const other = fakeDeck();
     const closed = fakeDeck();
-    asks.watch({ type: 'claude.watch', sessionId: 's2' }, other.socket);
-    asks.watch({ type: 'claude.watch', sessionId: 's1' }, closed.socket);
-    asks.watch({ type: 'claude.watch', sessionId: null }, closed.socket);
+    asks.watch({ type: 'claude.watch', sessionId: 's2' }, other.socket, 'dev');
+    asks.watch({ type: 'claude.watch', sessionId: 's1' }, closed.socket, 'dev');
+    asks.watch({ type: 'claude.watch', sessionId: null }, closed.socket, 'dev');
     const long = `echo ${'x'.repeat(3000)}`;
     asks.handle(bash(long, { tool_input: { command: long, run_in_background: true } }));
     expect(deck.last()).toMatchObject({

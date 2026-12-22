@@ -78,9 +78,51 @@ export const ClaudeAskMessage = z.strictObject({
       /** The type of the subagent that asks; missing = the main conversation. */
       agent: z.string().max(L.name).optional(),
       request: ClaudeRequest,
+      /** What this phone may answer now: anything, or only "Deny". Missing = nothing. */
+      answer: z.enum(['all', 'deny']).optional(),
     })
     .optional(),
-  /** The request shown until now has ended, answered on the PC. */
-  ended: z.enum(['pc']).optional(),
+  /** This phone has the right to answer. */
+  right: z.literal(true).optional(),
+  /** The request shown until now has ended: answered there. */
+  ended: z.enum(['pc', 'phone']).optional(),
 });
 export type ClaudeAskMessage = z.infer<typeof ClaudeAskMessage>;
+
+/**
+ * C→S: the answer to the request that this connection was sent last. A decision, or for a
+ * question the labels picked, one list per question. Never a command, an input or a text: the
+ * daemon builds what Claude Code gets.
+ */
+export const ClaudeAnswer = z
+  .strictObject({
+    type: z.literal('claude.answer'),
+    askId,
+    decision: z.enum(['allow', 'deny']).optional(),
+    labels: z
+      .array(z.array(z.string().max(L.text)).max(L.options))
+      .max(L.questions)
+      .optional(),
+  })
+  .refine((m) => (m.decision === undefined) !== (m.labels === undefined), {
+    message: 'Exactly one of decision or labels',
+  });
+export type ClaudeAnswer = z.infer<typeof ClaudeAnswer>;
+
+// The right to answer belongs to a paired device, and only a code shown on the PC gives it. It
+// is not a setting in the config, because a phone can change that. The reply is `devices`.
+
+/** C→S: show a code on the PC. */
+export const ClaudeAnswersRequest = z.strictObject({ type: z.literal('claude.answers.request') });
+/** C→S: the code; gives the right to the device that sends it. */
+export const ClaudeAnswersConfirm = z.strictObject({
+  type: z.literal('claude.answers.confirm'),
+  code: z.string().regex(/^\d{6}$/),
+});
+export type ClaudeAnswersConfirm = z.infer<typeof ClaudeAnswersConfirm>;
+/** C→S: takes the right away from any device. Needs no code. */
+export const ClaudeAnswersOff = z.strictObject({
+  type: z.literal('claude.answers.off'),
+  deviceId: z.string().min(1).max(64),
+});
+export type ClaudeAnswersOff = z.infer<typeof ClaudeAnswersOff>;

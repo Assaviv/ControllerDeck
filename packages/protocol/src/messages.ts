@@ -16,7 +16,14 @@ import {
   HistoryList,
   HistoryVersion,
 } from './admin.js';
-import { ClaudeAskMessage, ClaudeWatch } from './claude-ask.js';
+import {
+  ClaudeAnswer,
+  ClaudeAnswersConfirm,
+  ClaudeAnswersOff,
+  ClaudeAnswersRequest,
+  ClaudeAskMessage,
+  ClaudeWatch,
+} from './claude-ask.js';
 import { InputButton, InputPointer, InputScroll, InputText } from './input.js';
 
 export { ConnectorId };
@@ -96,6 +103,10 @@ export const ClientMessage = z.discriminatedUnion('type', [
   InputScroll,
   InputText,
   ClaudeWatch,
+  ClaudeAnswer,
+  ClaudeAnswersRequest,
+  ClaudeAnswersConfirm,
+  ClaudeAnswersOff,
 ]);
 
 // ---------- Server → Client ----------

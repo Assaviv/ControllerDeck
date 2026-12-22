@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
@@ -8,7 +8,7 @@ import { configDir as defaultConfigDir, defaultDeckDir, ensureConfigDir } from '
 import { handleConnection, type ConnectionContext } from './ws/connection.js';
 import { DeviceStore } from './auth/devices.js';
 import { PairingManager } from './auth/pairing.js';
-import { notifyPairingCode } from './auth/notify.js';
+import { notifyAnswersCode, notifyPairingCode } from './auth/notify.js';
 import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
@@ -24,6 +24,8 @@ import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
 import { ClaudeAsks } from './claude/asks.js';
+import { createAnswerRight } from './claude/right.js';
+import { claudeProjectsDir } from './status/claudeTranscript.js';
 import { ClaudeUsage } from './status/claudeUsage.js';
 import { findClaude } from './connectors/claude/open.connector.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
@@ -60,6 +62,8 @@ export interface ServerOptions {
   configDir?: string;
   /** Defaults to a `notify-send` notification. */
   notify?: (code: string) => Promise<void>;
+  /** Shows the code that lets a phone answer Claude (09/05). Defaults to `notify-send`. */
+  notifyAnswers?: (code: string, deviceName: string) => Promise<void>;
   logger?: FastifyServerOptions['logger'];
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
   registry?: ConnectorRegistry;
@@ -133,7 +137,19 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('onClose', async () => configSync.close());
   const statusLog = app.log.child({ module: 'status' });
   const claude = new ClaudeStatus();
-  const claudeAsks = new ClaudeAsks();
+  const devices = await DeviceStore.open(join(cfgDir, 'devices.json'));
+  const claudeAsks = new ClaudeAsks({
+    mayAnswer: (deviceId) => devices.mayAnswerClaude(deviceId),
+    canAnyoneAnswer: () =>
+      [...sockets].some(([id, open]) => open.size > 0 && devices.mayAnswerClaude(id)),
+    onAnswered: ({ deviceId, tool, decision, session, agent, last }) => {
+      app.log.info({ deviceId, tool, decision }, 'Claude request answered from a phone');
+      if (last) claude.answered(session, agent);
+    },
+    protectedDirs: [cfgDir, dirname(claudeProjectsDir())],
+  });
+  // Before the server waits for its open connections.
+  app.addHook('preClose', async () => claudeAsks.close());
   registerClaudeHook(app, await loadHookToken(cfgDir), claude, claudeAsks);
   const claudeUsage = new ClaudeUsage({
     findClaude: opts.findClaude ?? findClaude,
@@ -177,7 +193,7 @@ export async function buildServer(opts: ServerOptions) {
   });
   app.addHook('onClose', async () => input.close());
   const ctx: ConnectionContext = {
-    devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
+    devices,
     pairing: new PairingManager({
       notify: opts.notify ?? notifyPairingCode,
       limited: (owner) => owner instanceof BluetoothSocket,
@@ -195,6 +211,7 @@ export async function buildServer(opts: ServerOptions) {
     promptResponse: prompts.respond,
     state: status,
     claudeAsks,
+    answersChanged: () => claudeAsks.rightChanged(),
     sliders,
     input,
   };
@@ -221,6 +238,13 @@ export async function buildServer(opts: ServerOptions) {
     adbDevices: opts.adbDevices,
     ydotoold: opts.ydotoold,
     bluetooth: () => bluetooth.state,
+  });
+
+  const admin = ctx.admin;
+  ctx.answerRight = createAnswerRight({
+    auth: ctx,
+    notify: opts.notifyAnswers ?? notifyAnswersCode,
+    reply: (socket, deviceId) => admin.devicesList(socket, deviceId),
   });
 
   // `context` is also broadcast to authenticated sockets on change.

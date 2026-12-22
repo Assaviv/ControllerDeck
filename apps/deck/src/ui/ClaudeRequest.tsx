@@ -138,8 +138,10 @@ export function OptionText({ o }: { o: Question['options'][number] }) {
   );
 }
 
-/** What Claude waits for, and who asks. */
-export function ClaudeRequestView({ m }: { m: ClaudeAskMessage & { ask: object } }) {
+export type OpenRequest = ClaudeAskMessage & { ask: object };
+
+/** What Claude waits for, and who asks. `asButtons`: the question itself follows, as a form. */
+export function ClaudeRequestView({ m, asButtons }: { m: OpenRequest; asButtons: boolean }) {
   const { agent, request } = m.ask;
   return (
     <section data-testid="claude-request">
@@ -155,13 +157,16 @@ export function ClaudeRequestView({ m }: { m: ClaudeAskMessage & { ask: object }
         </span>
         {m.total > 1 && <span className="shrink-0 tabular-nums">1 of {m.total}</span>}
       </p>
-      {request.kind === 'question' ? <Questions r={request} /> : <Fields r={request} />}
+      {request.kind === 'permission' ? (
+        <Fields r={request} />
+      ) : (
+        !asButtons && <Questions r={request} />
+      )}
       {request.cut && (
         <p className="mt-2 font-semibold text-amber-300">
           Cut: this is only the start. See the rest on the PC.
         </p>
       )}
-      <p className="mt-4 text-sm text-slate-400">Answer on the PC.</p>
     </section>
   );
 }
