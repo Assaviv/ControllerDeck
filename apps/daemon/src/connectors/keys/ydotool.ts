@@ -34,7 +34,7 @@ export async function assertYdotoold(socket = ydotoolSocket()): Promise<void> {
  * (e.g. the trackpad: `['mousemove', '-x', '10', '-y', '0']`, `['click', '0xC0']`).
  */
 export async function runYdotool(
-  ctx: ConnectorContext,
+  ctx: Pick<ConnectorContext, 'exec'>,
   args: readonly string[],
   opts: { input?: string; timeoutMs?: number } = {},
 ): Promise<void> {

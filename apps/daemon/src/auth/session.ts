@@ -36,6 +36,7 @@ export class Session {
         msg.type === 'prompt.response' ||
         msg.type === 'state.subscribe' ||
         msg.type === 'state.unsubscribe' ||
+        msg.type === 'slider.set' ||
         msg.type === 'devices.list' ||
         msg.type === 'devices.revoke' ||
         msg.type === 'history.list' ||

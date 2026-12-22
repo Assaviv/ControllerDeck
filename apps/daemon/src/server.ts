@@ -24,6 +24,7 @@ import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
+import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -66,6 +67,8 @@ export interface ServerOptions {
   adbDevices?: () => AdbDeviceInfo[] | undefined;
   /** ydotoold health for the status panel; defaults to checking its socket exists. */
   ydotoold?: () => Promise<boolean>;
+  /** Slider commands (05/04): tests swap in fakes so nothing touches the real desktop. */
+  sliders?: Pick<SliderServiceOptions, 'run' | 'wheel' | 'scroll'>;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -128,6 +131,14 @@ export async function buildServer(opts: ServerOptions) {
     config.off('change', revalidateStatus);
     status.close();
   });
+  const sliders = createSliderService({
+    findTile: (tileId) => config.findTile(tileId),
+    settings: () => config.get().settings,
+    refresh: (key) => status.refresh(key),
+    log: app.log.child({ module: 'sliders' }),
+    ...opts.sliders,
+  });
+  app.addHook('onClose', async () => sliders.close());
   const ctx: ConnectionContext = {
     devices: await DeviceStore.open(join(cfgDir, 'devices.json')),
     pairing: new PairingManager({ notify: opts.notify ?? notifyPairingCode }),
@@ -143,6 +154,7 @@ export async function buildServer(opts: ServerOptions) {
     config: configSync,
     promptResponse: prompts.respond,
     state: status,
+    sliders,
   };
   ctx.admin = createAdmin({
     auth: ctx,

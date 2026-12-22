@@ -18,6 +18,8 @@ export interface StatusProvider {
   matches(key: StateKey): boolean;
   start(key: StateKey, emit: (value: unknown) => void): void;
   stop(key: StateKey): void;
+  /** Read now instead of waiting for the next poll (e.g. right after a slider set it). */
+  refresh?(key: StateKey): void;
 }
 
 export interface StatusLog {
@@ -109,6 +111,16 @@ export class StatusHub {
       const dir = gitDir(key);
       if (dir === null || allowed.has(dir)) continue;
       for (const s of [...entry.sockets]) this.leave(s, key);
+    }
+  }
+
+  /** Asks a running provider for a fresh value now (no-op when nobody is subscribed). */
+  refresh(key: StateKey): void {
+    const entry = this.active.get(key);
+    try {
+      entry?.provider.refresh?.(key);
+    } catch (err) {
+      this.opts.log.warn({ key, err }, 'status provider failed to refresh');
     }
   }
 

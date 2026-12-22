@@ -5,6 +5,7 @@ import {
   type CatalogOptions,
   type Invoke,
   type PromptResponse,
+  type SliderSet,
   type StateSubscribe,
   type StateUnsubscribe,
 } from '@controllerdeck/protocol';
@@ -58,6 +59,11 @@ export interface ConnectionContext extends AuthContext {
   };
   /** Devices, history and health for the management screens (03/07). */
   admin?: Admin;
+  /** `slider.set` from authenticated sockets (05/04); `drop` stops a socket's scrolling. */
+  sliders?: {
+    set(msg: SliderSet, socket: WebSocket): void;
+    drop(socket: WebSocket): void;
+  };
 }
 
 export function handleConnection(socket: WebSocket, ctx: ConnectionContext): void {
@@ -92,6 +98,8 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
         else if (msg.type === 'prompt.response') ctx.promptResponse?.(msg, socket);
         else if (msg.type === 'state.subscribe') ctx.state?.subscribe(msg, socket);
         else if (msg.type === 'state.unsubscribe') ctx.state?.unsubscribe(msg, socket);
+        // Not awaited: the set runs in the tile's lane, and the next frame may replace it.
+        else if (msg.type === 'slider.set') ctx.sliders?.set(msg, socket);
         else if (msg.type === 'devices.list') ctx.admin?.devicesList(socket, session.deviceId);
         else if (msg.type === 'devices.revoke')
           await ctx.admin?.devicesRevoke(msg, socket, session.deviceId);
@@ -108,5 +116,6 @@ export function handleConnection(socket: WebSocket, ctx: ConnectionContext): voi
     session.close();
     // Stops any provider only this socket was keeping alive (and kills its child process).
     ctx.state?.drop(socket);
+    ctx.sliders?.drop(socket);
   });
 }
