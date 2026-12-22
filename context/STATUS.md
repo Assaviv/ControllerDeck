@@ -10,6 +10,9 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 | 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules built on `main` (tests green, phone check pending) |
 | 05 | [Add-ons](feature-specs/05-addons/STATUS.md) | Status tiles, Claude Code hooks, sliders, trackpad, keyboard, folders, sound, voice | 03 | 🟨 01 add-on registry (#1), 02 status tiles (#3) and 04 sliders (#9) built, phone check pending; 03 Claude Code hooks done and confirmed on the phone (#5–#7); 05 trackpad + keyboard (#11, voice typing in #12) built, trackpad and voice typing confirmed on the phone, other checks pending; 07 sound effects (#13) built, phone check pending; 08 voice announcements (#14) built, Claude question announcement confirmed on the phone, other checks pending; 06 folders + page links (#20) built, phone check pending |
 | 06 | [Bluetooth connection](feature-specs/06-bluetooth/STATUS.md) | Connect by Bluetooth as well as by cable | 01 | 🟨 01 feasibility check done on the phone: it works; 02 PC link and 03 phone transport built (#17), working on the phone, other checks pending; 04 settings and setup guide built (#19), phone check pending |
+| 07 | [Other Linux distributions and desktops](feature-specs/07-linux/STATUS.md) | Ubuntu, Debian and Arch, KDE Plasma, Sway and Hyprland | 01–06 tested | ⬜ Specs written, not started |
+| 08 | [Windows](feature-specs/08-windows/STATUS.md) | The same deck for a Windows 11 PC | 07/01 | ⬜ Specs written, not started |
+| 09 | [More about Claude Code](feature-specs/09-claude/STATUS.md) | Subagents, context, plan usage, activity, alerts, answering from the phone | 05/03 | ⬜ Specs written, not started |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
@@ -49,7 +52,7 @@ Not yet confirmed: the tile inspector and action picker (03/04–05) and the col
 - **Android only.** The phone connects over a USB cable through `adb reverse`, and the daemon binds to `127.0.0.1:7420` only. Bluetooth is a second, optional connection, off by default ([06](feature-specs/06-bluetooth/STATUS.md)).
 - **PWA**, opened at `http://localhost:7420`, which Chrome treats as a secure page. It uses Wake Lock, `navigator.vibrate` and full-screen display.
 - **TypeScript everywhere.** The daemon is Node 22 + Fastify. The deck is React + Vite. Shared zod schemas live in `packages/protocol`.
-- **One machine:** Fedora, GNOME, Wayland. A GNOME Shell extension is part of v1.
+- **One machine:** Fedora, GNOME, Wayland. A GNOME Shell extension is part of v1. Other systems are planned in [07](feature-specs/07-linux/STATUS.md) and [08](feature-specs/08-windows/STATUS.md).
 - **Catalog-only execution.** The phone sends `{connector, params}`, the daemon validates them with zod, and processes are spawned from argv with `shell: false`. Nothing runs from free-hand shell text.
 - **Every tile type is an add-on** placed on the grid by the user.
 - The builder runs on both the phone and the PC browser. The config lives on the PC.
