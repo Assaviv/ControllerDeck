@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ClientMessage, Config, ServerMessage } from '@controllerdeck/protocol';
+import type { ClientMessage, Config, ServerMessage, TerminalName } from '@controllerdeck/protocol';
 
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
 
@@ -146,6 +146,53 @@ describe('ManageSheet (03/07)', () => {
     const windows = { part: 'windows', reason: 'Not available on this desktop' };
     f.deliver({ ...base, platform: { id: 'linux', desktop: 'kde', missing: [windows] } });
     expect(lines().slice(2)).toEqual(['Windows: Not available on this desktop']);
+  });
+
+  it('says that ydotool is too old, and what a phone without permission needs', () => {
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const reason = 'ydotool is too old (needs 1.x)';
+    const missing = ['keys', 'pointer'].map((part) => ({ part, reason }));
+    const adb = [{ serial: 'R5C', state: 'no permissions', reverse: false }];
+    const health = { type: 'health' as const, adb, ydotoold: false, shellExtension: true };
+    const lines = () => [...screen.getByTestId('health').children].map((li) => li.textContent);
+    f.deliver({ ...health, platform: { id: 'linux', missing, usbRules: 'android-udev' } });
+    expect(lines()).toEqual([
+      'adb: no permission to use the phone. Install android-udev on the PC, then plug the phone in again.',
+      reason,
+      'GNOME extension present',
+    ]);
+    f.deliver({ ...health, platform: { id: 'linux', missing } });
+    expect(lines()[0]).toContain('The PC needs a udev rule for it');
+  });
+
+  it('chooses the terminal from those installed', () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const base = { type: 'health' as const, adb: [], ydotoold: true, shellExtension: true };
+    const health = (terminals: TerminalName[]) =>
+      f.deliver({ ...base, platform: { id: 'linux', missing: [], terminals } });
+    health(['kgx']);
+    expect(screen.queryByLabelText('Terminal to open')).toBeNull(); // nothing to choose
+    health(['ptyxis', 'kgx']);
+    const select = screen.getByLabelText<HTMLSelectElement>('Terminal to open');
+    expect([...select.options].map((o) => o.text)).toEqual([
+      'Automatic (Ptyxis)',
+      'Ptyxis',
+      'GNOME Console',
+    ]);
+    fireEvent.change(select, { target: { value: 'kgx' } });
+    expect(putSent.at(-1)).toMatchObject({ config: { settings: { terminal: 'kgx' } } });
+    act(() => deliverConfig({ type: 'config.ok', rev: config.rev + 1 }));
+    // Uninstalled since.
+    health(['ptyxis']);
+    expect(screen.getByText(/GNOME Console is not installed. Ptyxis opens instead/)).toBeTruthy();
+    fireEvent.change(select, { target: { value: '' } });
+    const last = putSent.at(-1) as { config: Config };
+    expect(last.config.settings.terminal).toBeUndefined();
+    act(() => deliverConfig({ type: 'config.ok', rev: config.rev + 2 }));
+    act(() => deliverConfig({ type: 'config.updated', config }));
   });
 
   it('lists devices and revokes one after a confirm; revoking itself warns it must pair again', () => {

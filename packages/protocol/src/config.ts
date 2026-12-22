@@ -240,6 +240,23 @@ export const ContextRule = z.strictObject({
   pageId: Id,
 });
 
+/**
+ * The terminals ControllerDeck can open, in the order they are looked for. A setting is one of
+ * these names, never a path: a phone can change it.
+ */
+export const TERMINALS = [
+  'ptyxis',
+  'gnome-terminal',
+  'kgx',
+  'konsole',
+  'alacritty',
+  'kitty',
+  'foot',
+  'ghostty',
+  'xterm',
+] as const;
+export const TerminalName = z.enum(TERMINALS);
+
 /** Config-wide settings (synced to every device; per-device ones live on the phone). */
 export const ConfigSettings = z.strictObject({
   /**
@@ -249,6 +266,8 @@ export const ConfigSettings = z.strictObject({
   enabledAddons: z.array(z.enum(TILE_TYPE_IDS)).max(64).optional(),
   /** The PC accepts connections over Bluetooth (06/02). Absent = off. */
   bluetooth: z.boolean().optional(),
+  /** The terminal to open (07/02). Absent, or not installed: the first one found. */
+  terminal: TerminalName.optional(),
 });
 
 export const Config = z
@@ -326,5 +345,6 @@ export type Page = z.infer<typeof Page>;
 export type Profile = z.infer<typeof Profile>;
 export type ContextRule = z.infer<typeof ContextRule>;
 export type ContextFallback = z.infer<typeof ContextFallback>;
+export type TerminalName = z.infer<typeof TerminalName>;
 export type ConfigSettings = z.infer<typeof ConfigSettings>;
 export type Config = z.infer<typeof Config>;

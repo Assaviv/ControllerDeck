@@ -327,6 +327,36 @@ describe('claude in ~/.local/bin but not on PATH (systemd unit)', async () => {
   });
 });
 
+describe('the terminal chosen in the settings (07/02)', () => {
+  it('opens after a restart, and at once when it is changed', async () => {
+    const two = join(root, 'two');
+    await fakeBin(two, 'gnome-terminal');
+    await fakeBin(two, 'kitty');
+    await load(two);
+    const { buildServer } = await import('../server.js');
+    const { need } = await import('../platform/platform.js');
+    const configDir = join(root, 'config');
+    const serve = () =>
+      buildServer({ port: 7545, configDir, notify: async () => {}, statusProviders: [] });
+    const opened = async (app: Awaited<ReturnType<typeof serve>>) => {
+      await need(app.platform.terminal).open(project);
+      return lastCall().slice(detached.length);
+    };
+    const app = await serve();
+    expect(await opened(app)).toEqual([
+      join(two, 'gnome-terminal'),
+      `--working-directory=${project}`,
+    ]);
+    const kitty = [join(two, 'kitty'), '--directory', project];
+    await app.config.put({ ...app.config.get(), settings: { terminal: 'kitty' } }, 0);
+    expect(await opened(app)).toEqual(kitty);
+    await app.close();
+    const again = await serve();
+    expect(await opened(again)).toEqual(kitty);
+    await again.close();
+  });
+});
+
 describe('with no terminal', async () => {
   const l = await load('/nonexistent');
   it('terminal.new reports it', async () => {

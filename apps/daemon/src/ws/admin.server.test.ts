@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Config } from '@controllerdeck/protocol';
+import { TERMINALS, type Config } from '@controllerdeck/protocol';
 import { buildServer } from '../server.js';
 import { testPlatform, withParts } from '../test/platform.js';
 import { connect, freePort, type TestClient } from '../test/helpers.js';
@@ -173,6 +173,8 @@ describe('management screens over the socket (03/07)', () => {
         id: 'linux',
         desktop: 'gnome',
         missing: [{ part: 'windows', reason: 'GNOME extension not active' }],
+        terminals: [...TERMINALS],
+        ...(app.platform.usbRules ? { usbRules: app.platform.usbRules } : {}),
       },
     });
     adb = [{ serial: 'R5C', state: 'device', model: 'Pixel_8', reverse: true }];

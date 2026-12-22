@@ -10,6 +10,7 @@ const TOOLS = [
   ...['wpctl', 'pactl', 'playerctl', 'brightnessctl', 'ydotool', 'wtype', 'gio', 'xdg-open'],
   ...['gtk-launch', 'gdbus', 'busctl', 'qdbus', 'kdotool', 'notify-send', 'wl-copy', 'wl-paste'],
   ...['loginctl', 'systemctl', 'systemd-run', 'python3?', 'ptyxis', 'gnome-terminal', 'konsole'],
+  ...['kgx', 'alacritty', 'kitty', 'ghostty', 'xterm', 'systemd'],
 ];
 const NAMES = new RegExp(
   `(?<![\\w-])(?:${TOOLS.join('|')})(?![\\w-])|\\borg\\.(?:gnome|kde|freedesktop|bluez)\\b|/org/|/proc/|dbus`,

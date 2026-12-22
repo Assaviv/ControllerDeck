@@ -16,7 +16,7 @@ import { ConfigStore } from './config/store.js';
 import { starterConfig } from './config/starter.js';
 import { authenticatedSockets, createConfigSync } from './ws/config-sync.js';
 import { createAdmin } from './ws/admin.js';
-import type { AdbDeviceInfo } from '@controllerdeck/protocol';
+import type { AdbDeviceInfo, Config, ConfigSettings } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
@@ -99,10 +99,16 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
+  // The config's, once it is loaded: loading it already asks the platform what is there.
+  let settings: ConfigSettings = {};
   const connectorLog = app.log.child({ module: 'connectors' });
   const platform =
     opts.platform ??
-    createPlatform({ log: connectorLog, shellLog: app.log.child({ module: 'shell' }) });
+    createPlatform({
+      log: connectorLog,
+      shellLog: app.log.child({ module: 'shell' }),
+      preferredTerminal: () => settings.terminal,
+    });
   // Fastify runs these hooks last to first, so everything that uses the platform closes before it.
   app.addHook('onClose', async () => platform.close());
   const context = new ContextStore((w) => (platform.apps.ok ? platform.apps.api.nameFor(w) : null));
@@ -124,7 +130,8 @@ export async function buildServer(opts: ServerOptions) {
       ),
     log: app.log.child({ module: 'config' }),
   });
-  await config.load();
+  settings = (await config.load()).settings;
+  config.on('change', (c: Config) => (settings = c.settings));
   await config.watch();
   app.decorate('config', config);
   app.addHook('onClose', () => config.close());

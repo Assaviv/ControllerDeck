@@ -2,15 +2,17 @@ import { EventEmitter } from 'node:events';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   follow as defaultFollow,
+  launch as defaultLaunch,
   logged,
   pipe as defaultPipe,
   run as defaultRun,
   type Exec,
   type Follower,
+  type Launch,
   type Piper,
   type Runner,
 } from '../../exec.js';
-import type { WindowInfo } from '@controllerdeck/protocol';
+import type { TerminalName, WindowInfo } from '@controllerdeck/protocol';
 import type { Part, Platform, PlatformEvents, Pointer, Terminal, Windows } from '../platform.js';
 import { createApps } from './apps.js';
 import { createAudio } from './audio.js';
@@ -25,20 +27,24 @@ import { configDir, makePrivateDir } from './paths.js';
 import { createPointer } from './pointer.js';
 import { createSession } from './session.js';
 import { cpuProvider, memProvider } from './stats.js';
-import { createTerminal, resolveTerminal } from './terminal.js';
+import { createTerminal } from './terminal.js';
+import { thisUsbRulesPackage } from './usb-rules.js';
 import { findOnPath, userBinDirs } from './which.js';
 import { YdotooldSink } from './ydotoold.js';
-import { keysPart, NOT_RUNNING, ydotooldRunning } from './ydotool.js';
+import { keysPart, ydotoolProblem } from './ydotool.js';
 
 export interface LinuxOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
   /** For the connection to the desktop; defaults to `log`. */
   shellLog?: LinuxOptions['log'];
   desktop?: string;
+  /** `settings.terminal`, read on every use. */
+  preferredTerminal?: () => TerminalName | undefined;
   // The rest is for tests, so that nothing touches the real desktop.
   run?: Runner;
   follow?: Follower;
   pipe?: Piper;
+  launch?: Launch;
   /** In place of the GNOME extension's client. */
   shell?: ShellApi;
   /** Finds a program on `PATH`, then in `extraDirs`. */
@@ -52,6 +58,8 @@ export interface LinuxDeps {
   /** The same without a log line: for codes, and for what runs many times a second. */
   run: Runner;
   follow: Follower;
+  /** Starts a program that stays in the foreground, without waiting for its end. */
+  launch: Launch;
   log: LinuxOptions['log'];
 }
 
@@ -63,6 +71,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     exec: logged(run, log),
     run,
     follow: opts.follow ?? defaultFollow,
+    launch: opts.launch ?? defaultLaunch,
     log,
   };
 
@@ -101,6 +110,9 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
   return {
     id: 'linux',
     desktop: opts.desktop,
+    get usbRules() {
+      return thisUsbRulesPackage();
+    },
     paths: {
       configDir: () => configDir(),
       makePrivateDir,
@@ -111,16 +123,17 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     },
     launcher: { ok: true, api: launcher },
     get terminal(): Part<Terminal> {
-      const term = resolveTerminal((name) => find(name));
-      return term
-        ? { ok: true, api: createTerminal(launcher, term) }
+      const api = createTerminal(launcher, (name) => find(name), opts.preferredTerminal?.());
+      return api
+        ? { ok: true, api }
         : { ok: false, reason: 'No terminal found (install ptyxis or gnome-terminal)' };
     },
     get keys() {
-      return keysPart(deps, find('ydotool') !== undefined);
+      return keysPart(deps, find('ydotool'));
     },
     get pointer(): Part<Pointer> {
-      return ydotooldRunning() ? { ok: true, api: pointer } : { ok: false, reason: NOT_RUNNING };
+      const problem = ydotoolProblem(find('ydotool'));
+      return problem ? { ok: false, reason: problem } : { ok: true, api: pointer };
     },
     get windows() {
       return windows();
@@ -140,6 +153,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     },
     events,
     start: async () => {
+      await launcher.prepare();
       if (isGnome) await client.start();
     },
     close: () => {

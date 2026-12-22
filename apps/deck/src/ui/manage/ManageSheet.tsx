@@ -7,6 +7,7 @@ import type {
   Health,
   HistoryEntry,
   ServerMessage,
+  TerminalName,
 } from '@controllerdeck/protocol';
 import { Switch } from '../../builder/form/ui';
 import { Sheet } from '../../builder/Sheet';
@@ -78,6 +79,14 @@ const PART_NAMES: Record<string, string> = {
   bluetooth: 'Bluetooth',
 };
 
+/** Why adb sees a phone but can't use it, and what to do. `rules`: the package that is missing. */
+function phoneNotReady(state: string, rules?: string): string {
+  if (state !== 'no permissions') return `adb: phone ${state} (accept USB debugging on the phone)`;
+  return `adb: no permission to use the phone. ${
+    rules ? `Install ${rules} on the PC` : 'The PC needs a udev rule for it'
+  }, then plug the phone in again.`;
+}
+
 function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
   const h = props.health;
   const phones = h?.adb?.filter((d) => d.state === 'device') ?? [];
@@ -105,11 +114,16 @@ function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
               ? 'adb: not watched by the daemon'
               : phones.length === 0
                 ? h.adb.length > 0
-                  ? `adb: phone ${h.adb[0]!.state} (accept USB debugging on the phone)`
+                  ? phoneNotReady(h.adb[0]!.state, h.platform?.usbRules)
                   : 'adb: no phone connected'
                 : `adb: ${phones.map((p) => `${p.model ?? p.serial}${p.reverse ? '' : ' (no tunnel yet)'}`).join(', ')}`}
           </Ok>
-          <Ok ok={h.ydotoold}>ydotoold {h.ydotoold ? 'running' : 'not running'}</Ok>
+          <Ok ok={h.ydotoold}>
+            {h.ydotoold
+              ? 'ydotoold running'
+              : (h.platform?.missing.find((m) => m.part === 'pointer')?.reason ??
+                'ydotoold not running')}
+          </Ok>
           {gnome && (
             <Ok ok={h.shellExtension}>
               GNOME extension {h.shellExtension ? 'present' : 'not available'}
@@ -121,6 +135,56 @@ function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
             </Ok>
           ))}
         </ul>
+      )}
+    </Section>
+  );
+}
+
+const TERMINAL_LABELS: Record<TerminalName, string> = {
+  ptyxis: 'Ptyxis',
+  'gnome-terminal': 'GNOME Terminal',
+  kgx: 'GNOME Console',
+  konsole: 'Konsole',
+  alacritty: 'Alacritty',
+  kitty: 'kitty',
+  foot: 'foot',
+  ghostty: 'Ghostty',
+  xterm: 'xterm',
+};
+
+/** Which terminal the PC opens (07/02). Not shown when there is nothing to choose. */
+function TerminalPanel(props: {
+  installed: TerminalName[];
+  chosen?: TerminalName;
+  /** `undefined` = automatic. Absent while the config can't be changed. */
+  onChange?: (terminal: TerminalName | undefined) => void;
+}) {
+  const { installed, chosen, onChange } = props;
+  const first = installed[0];
+  if (!first || (installed.length === 1 && !chosen)) return null;
+  return (
+    <Section title="Terminal">
+      <select
+        aria-label="Terminal to open"
+        className="w-full rounded-lg bg-slate-800 px-3 py-2 disabled:opacity-40"
+        disabled={!onChange}
+        value={chosen ?? ''}
+        onChange={(e) => onChange?.((e.target.value || undefined) as TerminalName | undefined)}
+      >
+        <option value="">Automatic ({TERMINAL_LABELS[first]})</option>
+        {installed.map((t) => (
+          <option key={t} value={t}>
+            {TERMINAL_LABELS[t]}
+          </option>
+        ))}
+        {chosen && !installed.includes(chosen) && (
+          <option value={chosen}>{TERMINAL_LABELS[chosen]} (not installed)</option>
+        )}
+      </select>
+      {chosen && !installed.includes(chosen) && (
+        <p className="text-sm text-amber-300">
+          {TERMINAL_LABELS[chosen]} is not installed. {TERMINAL_LABELS[first]} opens instead.
+        </p>
       )}
     </Section>
   );
@@ -438,6 +502,12 @@ export function ManageSheet(props: {
     if (ok && !on) props.onBluetoothOff?.();
   };
 
+  const setTerminal = (terminal: TerminalName | undefined) => {
+    if (!config) return;
+    const ok = quickSave({ ...config, settings: { ...config.settings, terminal } });
+    setError(ok ? null : 'Not sent: not connected to the PC, or another save is in progress.');
+  };
+
   return (
     <Sheet title="Devices, backup and status" onClose={props.onClose} wide>
       <div className="flex flex-col gap-5">
@@ -447,6 +517,11 @@ export function ManageSheet(props: {
           health={health}
           inUse={onBluetooth ? 'this' : devices?.some((d) => d.bluetooth) ? 'other' : null}
           onChange={canReplace && !saving ? setBluetooth : undefined}
+        />
+        <TerminalPanel
+          installed={health?.platform?.terminals ?? []}
+          chosen={config?.settings.terminal}
+          onChange={canReplace && !saving ? setTerminal : undefined}
         />
         <DevicesPanel
           devices={devices}

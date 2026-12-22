@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Config } from './config.js';
+import { Config, TerminalName } from './config.js';
 
 // Management screens (03/07): paired devices, config history and the PC's health.
 // Every reply goes only to the socket that asked.
@@ -96,6 +96,10 @@ export const PlatformInfo = z.strictObject({
   missing: z
     .array(z.strictObject({ part: z.string().max(32), reason: z.string().max(200) }))
     .max(32),
+  /** Installed terminals `settings.terminal` can name, the default first. */
+  terminals: z.array(TerminalName).max(32).optional(),
+  /** The package that lets this user open a phone over USB, when we know its name. */
+  usbRules: z.string().max(64).optional(),
 });
 
 /** Reply to `health.get`: what the PC side needs, read from state the daemon already has. */

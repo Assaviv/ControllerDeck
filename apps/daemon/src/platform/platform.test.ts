@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,15 +61,34 @@ describe('parts', () => {
   it('keys and pointer follow ydotoold', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cd-plat-'));
     vi.stubEnv('YDOTOOL_SOCKET', join(dir, 'sock'));
-    const p = testPlatform({ find: (n) => (n === 'ydotool' ? undefined : n) });
+    let ydotool: string | undefined = '/usr/bin/ydotool';
+    const p = testPlatform({ find: (n) => (n === 'ydotool' ? ydotool : n) });
     const off = { ok: false, reason: 'ydotoold not running' };
     expect([p.keys, p.pointer]).toEqual([off, off]);
+    ydotool = undefined;
+    const none = { ok: false, reason: 'ydotool not installed' };
+    expect([p.keys, p.pointer]).toEqual([none, none]);
     const server = createServer();
     await new Promise<void>((r) => server.listen(join(dir, 'sock'), r));
     expect(p.pointer.ok).toBe(true);
-    expect(p.keys).toEqual({ ok: false, reason: 'ydotool not installed' });
+    expect(p.keys).toEqual(none);
     await new Promise((r) => server.close(r));
-    expect(p.pointer).toEqual(off);
+    expect(p.pointer).toEqual(none);
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('an old ydotool is too old for keys and pointer, whatever else is wrong', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cd-plat-'));
+    const path = join(dir, 'ydotool');
+    const p = testPlatform({ find: (n) => (n === 'ydotool' ? path : n) });
+    vi.stubEnv('YDOTOOL_SOCKET', join(dir, 'sock'));
+    await writeFile(path, '\x7fELF /tmp/.ydotool_socket');
+    const old = { ok: false, reason: 'ydotool is too old (needs 1.x)' };
+    expect([p.keys, p.pointer]).toEqual([old, old]);
+    // Replaced by a new one, without a restart.
+    await writeFile(path, '\x7fELF YDOTOOL_SOCKET %s/.ydotool_socket');
+    expect(p.keys).toEqual({ ok: false, reason: 'ydotoold not running' });
     vi.unstubAllEnvs();
     await rm(dir, { recursive: true, force: true });
   });

@@ -100,6 +100,22 @@ describe('load', () => {
     expect(again).toEqual(c);
   });
 
+  it('keeps a config from before the terminal setting, and one that has it (07/02)', async () => {
+    const old = defaults();
+    old.settings = { bluetooth: true };
+    await writeFile(join(dir, 'config.json'), JSON.stringify(old));
+    expect(await make().load()).toEqual(old);
+    // The deck of before sends settings without it; the new one sets it or leaves it out.
+    const put = (settings: unknown) => store.put({ ...store.get(), settings }, store.get().rev);
+    expect((await put({ terminal: 'kgx' })).ok).toBe(true);
+    expect((await make().load()).settings).toEqual({ terminal: 'kgx' });
+    expect((await put({})).ok).toBe(true);
+    for (const terminal of ['/usr/bin/kgx', 'kgx --command=x', 'sh', '', 1]) {
+      expect(await put({ terminal })).toMatchObject({ ok: false, code: 'invalid' });
+    }
+    expect((await readdir(dir)).filter((f) => f.startsWith('config.invalid-'))).toEqual([]);
+  });
+
   it('moves an invalid file aside and starts from the default', async () => {
     await writeFile(join(dir, 'config.json'), '{"version":1');
     const c = await make().load();

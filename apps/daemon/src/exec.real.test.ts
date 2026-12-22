@@ -1,5 +1,8 @@
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { capture, follow, run } from './exec.js';
+import { capture, follow, launch, run } from './exec.js';
 
 // Real processes (no execa mock). Regression for clipboard.paste hanging: `wl-copy` forks a
 // background child that keeps the output pipes open, so waiting on captured output never ends.
@@ -18,6 +21,42 @@ describe('exec with a command that leaves a background child', () => {
 
   it('still returns stdout normally when output is captured', async () => {
     await expect(run('sh', ['-c', 'printf hi'])).resolves.toEqual({ stdout: 'hi', exitCode: 0 });
+  });
+});
+
+describe('launch (programs that go on after the daemon)', () => {
+  it('does not wait for a program that stays open', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cd-launch-'));
+    const t = Date.now();
+    await launch('sh', ['-c', 'pwd > where; sleep 1.2; echo late > done'], { cwd: dir });
+    expect(Date.now() - t).toBeLessThan(1100);
+    expect((await readFile(join(dir, 'where'), 'utf8')).trim()).toBe(dir);
+    // It wasn't stopped either.
+    await vi.waitFor(() => readFile(join(dir, 'done')), 3000);
+  });
+
+  it('settles at once when it hands over and exits', async () => {
+    const t = Date.now();
+    await launch('true', []);
+    expect(Date.now() - t).toBeLessThan(400);
+  });
+
+  it('reports a start that fails', async () => {
+    await expect(launch('sh', ['-c', 'exit 1'])).rejects.toMatchObject({ exitCode: 1 });
+    await expect(launch('controllerdeck-no-such-program', [])).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('goes on when the process that started it is gone', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cd-launch-'));
+    const script = [
+      `const { launch } = await import(${JSON.stringify(join(import.meta.dirname, 'exec.ts'))});`,
+      "await launch('sh', ['-c', 'sleep 1; echo yes > alive']);",
+      'process.exit(0);',
+    ].join('\n');
+    await run(process.execPath, ['--input-type=module', '-e', script], { cwd: dir });
+    await vi.waitFor(() => readFile(join(dir, 'alive')), 3000);
   });
 });
 

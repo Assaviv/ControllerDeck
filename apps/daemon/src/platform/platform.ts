@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'node:events';
-import type { MouseButton, PlatformInfo, WindowInfo } from '@controllerdeck/protocol';
+import type { MouseButton, PlatformInfo, TerminalName, WindowInfo } from '@controllerdeck/protocol';
 import type { PipeProcess } from '../exec.js';
 import { ConnectorError } from '../connectors/define.js';
 import type { StatusProvider } from '../status/hub.js';
@@ -44,12 +44,14 @@ export interface Launcher {
   /** Opens a link, file or folder with its default app. */
   open(target: string): Promise<void>;
   /** Starts a program that outlives the daemon. `file` must be absolute. */
-  start(file: string, args: readonly string[]): Promise<void>;
+  start(file: string, args: readonly string[], opts?: { cwd?: string }): Promise<void>;
 }
 
 export interface Terminal {
   /** A new window in `cwd`, running `command` (absolute path and fixed arguments) if given. */
   open(cwd: string, command?: readonly string[]): Promise<void>;
+  /** Those installed that `settings.terminal` can name, the default first. */
+  readonly installed: readonly TerminalName[];
 }
 
 /** The longest text `keys.type` takes. */
@@ -195,7 +197,13 @@ export function platformInfo(platform: Platform): PlatformInfo {
     const p = platform[part];
     return p.ok ? [] : [{ part, reason: p.reason }];
   });
-  return { id: platform.id, desktop: platform.desktop, missing };
+  return {
+    id: platform.id,
+    desktop: platform.desktop,
+    missing,
+    terminals: platform.terminal.ok ? [...platform.terminal.api.installed] : undefined,
+    usbRules: platform.usbRules,
+  };
 }
 
 /**
@@ -207,6 +215,8 @@ export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   readonly id: string;
   /** `gnome`, or the name of a desktop we have nothing special for. */
   readonly desktop?: string;
+  /** The package with the rules that let this user open a phone over USB, if we know it. */
+  readonly usbRules?: string;
   /** Unlike the parts, always there. */
   readonly paths: Paths;
   readonly events: EventEmitter<PlatformEvents>;

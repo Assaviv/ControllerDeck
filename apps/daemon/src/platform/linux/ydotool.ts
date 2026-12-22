@@ -4,6 +4,7 @@ import { ConnectorError } from '../../connectors/define.js';
 import { MAX_TYPE_LENGTH, type Keys, type Part } from '../platform.js';
 import type { Exec } from '../../exec.js';
 import { comboArgs, parseCombo } from './keymap.js';
+import { ydotoolTooOld } from './ydotool-version.js';
 
 /**
  * Key presses, typing and the scroll slider's wheel through `ydotool`, with `YDOTOOL_SOCKET`
@@ -12,6 +13,7 @@ import { comboArgs, parseCombo } from './keymap.js';
 
 export const NOT_RUNNING = 'ydotoold not running';
 export const NOT_INSTALLED = 'ydotool not installed';
+export const TOO_OLD = 'ydotool is too old (needs 1.x)';
 
 /** `$YDOTOOL_SOCKET`, else `$XDG_RUNTIME_DIR/.ydotool_socket` (what our ydotoold unit uses). */
 export function ydotoolSocket(env: NodeJS.ProcessEnv = process.env): string {
@@ -69,10 +71,18 @@ export async function typeText(deps: { exec: Exec }, text: string) {
   await runYdotool(deps, ['type', '--file', '-'], { input: text, timeoutMs });
 }
 
-/** The `keys` part: there while ydotoold runs and `ydotool` is installed. */
-export function keysPart(deps: { exec: Exec }, installed: boolean): Part<Keys> {
-  if (!ydotooldRunning()) return { ok: false, reason: NOT_RUNNING };
-  if (!installed) return { ok: false, reason: NOT_INSTALLED };
+/** Why `path` (`undefined`: not installed) can't be used, for the pointer as well as the keys. */
+export function ydotoolProblem(path: string | undefined): string | undefined {
+  // First, because its ydotoold listens somewhere else and would only look stopped.
+  if (path && ydotoolTooOld(path)) return TOO_OLD;
+  if (ydotooldRunning()) return undefined;
+  return path ? NOT_RUNNING : NOT_INSTALLED;
+}
+
+/** The `keys` part: there while ydotoold runs and `ydotool` is installed (at `path`). */
+export function keysPart(deps: { exec: Exec }, path: string | undefined): Part<Keys> {
+  const problem = ydotoolProblem(path) ?? (path ? undefined : NOT_INSTALLED);
+  if (problem) return { ok: false, reason: problem };
   return {
     ok: true,
     api: { combo: (c) => sendCombo(deps, c), type: (text) => typeText(deps, text) },
