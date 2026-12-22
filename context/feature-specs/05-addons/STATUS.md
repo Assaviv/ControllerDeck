@@ -9,7 +9,7 @@ Every tile type is an add-on: the user enables it and places it on the grid at a
 | 03 | [Claude Code hooks](03-claude-code-hooks.md) | Daemon + install | 02 | ✅ Done (confirmed on the phone: states, vibration, needs-input popup for questions) | [#5](https://github.com/Assaviv/ControllerDeck/pull/5), [#6](https://github.com/Assaviv/ControllerDeck/pull/6), [#7](https://github.com/Assaviv/ControllerDeck/pull/7) |
 | 04 | [Sliders / dials](04-sliders-dials.md) | Protocol + Daemon + Deck | 01 | 🟨 Implemented, tests green; phone check pending | [#9](https://github.com/Assaviv/ControllerDeck/pull/9), [#10](https://github.com/Assaviv/ControllerDeck/pull/10) |
 | 05 | [Trackpad + keyboard](05-trackpad-keyboard.md) | Protocol + Daemon + Deck | 01, 02-core-connectors/02 | 🟨 Built (tests green; trackpad and voice typing confirmed on the phone, other checks pending) | [#11](https://github.com/Assaviv/ControllerDeck/pull/11), [#12](https://github.com/Assaviv/ControllerDeck/pull/12) |
-| 06 | [Folders + page-switch tiles](06-folders-pages.md) | Protocol + Daemon + Deck | 01 | 🟨 Built on `feat/folders` (tests green, phone check pending) | |
+| 06 | [Folders + page-switch tiles](06-folders-pages.md) | Protocol + Daemon + Deck | 01 | 🟨 Built (tests green, phone check pending) | [#20](https://github.com/Assaviv/ControllerDeck/pull/20) |
 | 07 | [Sound effects](07-sound-effects.md) | Deck | 03 (Claude sounds) | 🟨 Built (tests green, phone check pending) | [#13](https://github.com/Assaviv/ControllerDeck/pull/13) |
 | 08 | [Voice announcements](08-voice-announcements.md) | Deck | 07 | 🟨 Built (tests green; Claude question announcement confirmed on the phone, other checks pending) | [#14](https://github.com/Assaviv/ControllerDeck/pull/14) |
 
