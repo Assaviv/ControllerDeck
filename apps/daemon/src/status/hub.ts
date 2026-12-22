@@ -46,6 +46,10 @@ interface Active {
 const gitDir = (key: StateKey) =>
   key.startsWith(GIT_PREFIX) ? key.slice(GIT_PREFIX.length) : null;
 
+/** With the PC's time, so the phone can count from the times in a value. */
+const sendPatch = (socket: DeckSocket, key: StateKey, value: unknown) =>
+  send(socket, { type: 'state.patch', key, value, at: Date.now() });
+
 export class StatusHub {
   private readonly active = new Map<StateKey, Active>();
   private readonly bySocket = new Map<DeckSocket, Set<StateKey>>();
@@ -87,7 +91,7 @@ export class StatusHub {
         this.startProvider(key, entry);
       } else {
         entry.sockets.add(socket);
-        if (entry.value) send(socket, { type: 'state.patch', key, value: entry.value.v });
+        if (entry.value) sendPatch(socket, key, entry.value.v);
       }
       if (!mine) this.bySocket.set(socket, (mine = new Set()));
       mine.add(key);
@@ -148,7 +152,7 @@ export class StatusHub {
       }
       if (entry.value && isDeepStrictEqual(entry.value.v, parsed.data)) return;
       entry.value = { v: parsed.data };
-      for (const s of entry.sockets) send(s, { type: 'state.patch', key, value: parsed.data });
+      for (const s of entry.sockets) sendPatch(s, key, parsed.data);
     };
     try {
       entry.provider.start(key, emit);

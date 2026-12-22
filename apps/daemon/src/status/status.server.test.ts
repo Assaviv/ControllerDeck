@@ -88,6 +88,7 @@ describe('state.* over a real WebSocket', () => {
       type: 'state.patch',
       key: 'sys.cpu',
       value: { percent: 33 },
+      at: expect.any(Number),
     });
     c.ws.close();
     await until(() => !emits.has('sys.cpu'));

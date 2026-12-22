@@ -314,6 +314,8 @@ export const StatePatch = z.strictObject({
   type: z.literal('state.patch'),
   key: StateKey,
   value: z.unknown(),
+  /** The PC's clock when this was sent (epoch ms): running times count from it (09/03). */
+  at: Time.optional(),
 });
 
 export type StateSubscribe = z.infer<typeof StateSubscribe>;
@@ -331,11 +333,27 @@ export const STATUS_SOURCES = [
   'git',
   'window.active',
   'claude',
+  'claude.context',
+  'claude.agents',
+  'claude.activity',
+  'claude.tokens',
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
 
 export const STATUS_FORMATS = ['text', 'big-number', 'bar'] as const;
 export type StatusFormat = (typeof STATUS_FORMATS)[number];
+
+/** Sources about one Claude Code session (09/03). They read the `claude` key. */
+export const CLAUDE_SESSION_SOURCES = [
+  'claude.context',
+  'claude.agents',
+  'claude.activity',
+  'claude.tokens',
+] as const satisfies readonly StatusSource[];
+export const isClaudeSessionSource = (
+  s: StatusSource,
+): s is (typeof CLAUDE_SESSION_SOURCES)[number] =>
+  (CLAUDE_SESSION_SOURCES as readonly string[]).includes(s);
 
 /** `Tile.props` of a `status` tile. Label, icon, colour and the optional tap action are the
  * tile's shared fields. `repo` is required for (and only allowed with) source `git`. */
@@ -344,10 +362,16 @@ export const StatusProps = z
     source: z.enum(STATUS_SOURCES),
     format: z.enum(STATUS_FORMATS).default('text'),
     repo: AbsDir.optional(),
+    /** The project whose session a Claude session source shows; absent = the newest one. */
+    project: z.string().min(1).max(256).optional(),
   })
   .refine((p) => (p.source === 'git') === (p.repo !== undefined), {
     message: 'A git tile needs a repo folder (and only a git tile has one)',
     path: ['repo'],
+  })
+  .refine((p) => p.project === undefined || isClaudeSessionSource(p.source), {
+    message: 'Only a tile about one Claude session has a project',
+    path: ['project'],
   });
 export type StatusProps = z.infer<typeof StatusProps>;
 
@@ -355,6 +379,7 @@ export type StatusProps = z.infer<typeof StatusProps>;
 export function stateKeyOf(p: StatusProps): StateKey | null {
   if (p.source === 'clock' || p.source === 'window.active') return null;
   if (p.source === 'git') return p.repo ? gitKey(p.repo) : null;
+  if (isClaudeSessionSource(p.source)) return 'claude';
   return p.source;
 }
 

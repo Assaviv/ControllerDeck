@@ -1,12 +1,15 @@
 import {
   STATUS_SOURCES,
   StatusProps,
+  isClaudeSessionSource,
+  type ClaudeValue,
   type StatusFormat,
   type StatusSource,
   type TileAction,
 } from '@controllerdeck/protocol';
 import { FieldShell, inputCls } from '../../builder/form/ui';
 import type { TileEditorProps } from '../define';
+import { useStateKey } from '../../state/status';
 import { FORMATS_FOR } from './StatusTile';
 
 export const SOURCE_NAMES: Record<StatusSource, string> = {
@@ -18,6 +21,10 @@ export const SOURCE_NAMES: Record<StatusSource, string> = {
   git: 'Git repo',
   'window.active': 'Focused app',
   claude: 'Claude Code',
+  'claude.context': 'Claude context',
+  'claude.agents': 'Claude agents',
+  'claude.activity': 'Claude activity',
+  'claude.tokens': 'Claude tokens',
 };
 
 /**
@@ -38,12 +45,15 @@ const FORMAT_NAMES: Record<StatusFormat, string> = {
 /**
  * Props after picking `source`: the format is kept when the new source supports it, and
  * `repo` exists only on git tiles (kept from before, or empty for the user to fill in).
+ * `project` is kept between the sources about one Claude session.
  */
 export function withSource(
   prev: Record<string, unknown>,
   source: StatusSource,
 ): Record<string, unknown> {
   const format = FORMATS_FOR[source].find((f) => f === prev.format) ?? 'text';
+  if (isClaudeSessionSource(source) && typeof prev.project === 'string')
+    return { source, format, project: prev.project };
   if (source !== 'git') return { source, format };
   return { source, format, repo: typeof prev.repo === 'string' ? prev.repo : '' };
 }
@@ -77,13 +87,39 @@ export function Choices<T extends string>(props: {
               props.value === o ? 'bg-sky-900/60 ring-2 ring-sky-400' : 'bg-slate-800'
             }`}
           >
-            {props.names[o]}
+            <bdi>{props.names[o]}</bdi>
           </button>
         ))}
       </div>
     </fieldset>
   );
 }
+
+/** Which session: the newest, or one of the projects Claude runs in now. */
+function SessionChoice(props: {
+  project: string | undefined;
+  onPick: (project: string | undefined) => void;
+}) {
+  const value = useStateKey('claude') as ClaudeValue | undefined;
+  // The chosen one stays in the list while it isn't running.
+  const projects = [props.project, ...(value?.sessions ?? []).map((s) => s.project)].filter(
+    (p) => !!p,
+  ) as string[];
+  const options = ['', ...[...new Set(projects)].sort((a, b) => a.localeCompare(b))];
+  return (
+    <Choices
+      legend="Session"
+      options={options}
+      names={{ ...Object.fromEntries(options.map((p) => [p, p])), '': 'Newest' }}
+      value={props.project ?? ''}
+      onPick={(p) => props.onPick(p || undefined)}
+    />
+  );
+}
+
+/** A tile that had only the prefilled "focus the terminal" gets its tap back for the details. */
+const isPrefilled = (a: TileAction | undefined) =>
+  a?.connector === FOCUS_TERMINAL.connector && a.params.app === FOCUS_TERMINAL.params.app;
 
 /** Inspector fields: what to show (source), how (format) and, for git, which folder. */
 export function StatusEditor({ tile, onChange }: TileEditorProps) {
@@ -106,6 +142,7 @@ export function StatusEditor({ tile, onChange }: TileEditorProps) {
           onChange({
             props: withSource(raw, s),
             ...(s === 'claude' && !tile.action ? { action: FOCUS_TERMINAL } : {}),
+            ...(isClaudeSessionSource(s) && isPrefilled(tile.action) ? { action: undefined } : {}),
           })
         }
       />
@@ -117,6 +154,19 @@ export function StatusEditor({ tile, onChange }: TileEditorProps) {
           value={format}
           onPick={(f) => set({ ...raw, format: f })}
         />
+      )}
+      {isClaudeSessionSource(source) && (
+        <SessionChoice
+          project={typeof raw.project === 'string' ? raw.project : undefined}
+          onPick={(project) => set({ source, format, ...(project ? { project } : {}) })}
+        />
+      )}
+      {isClaudeSessionSource(source) && (
+        <p className="text-sm text-slate-400">
+          {tile.action
+            ? 'A tap runs the action above. Remove it to open the details of the session instead.'
+            : 'A tap opens the details of the session.'}
+        </p>
       )}
       {source === 'git' && (
         <FieldShell
