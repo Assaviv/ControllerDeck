@@ -36,7 +36,7 @@ vi.mock('../../state/config', async (orig) => ({
 }));
 
 const { initStatusSync } = await import('../../state/status');
-const { Grid } = await import('../../ui/Grid');
+const { Grid, isTileDragging } = await import('../../ui/Grid');
 const { PageDeck } = await import('../../ui/PageDeck');
 const { tileDef } = await import('../registry');
 const { newTile } = await import('../../builder/AddTileSheet');
@@ -292,6 +292,46 @@ describe('slider tile: dragging', () => {
     expect(document.querySelector('[data-tile="v"]')!.getAttribute('data-flash')).toBe('err');
     expect(document.querySelector('[data-tile="w"]')!.getAttribute('data-flash')).toBe('idle');
     expect(vibrate).toHaveBeenCalledWith([40, 60, 40]);
+  });
+});
+
+describe('slider tile: long-press', () => {
+  const start = async (moveTo?: number) => {
+    render(<Grid page={page('main', [sl('a')])} onReorder={() => {}} />);
+    await act(tick);
+    act(() => status.patch('volume', { percent: 50, muted: false }));
+    boxTracks();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const el = track();
+    down(el, 20, 100);
+    fireEvent.mouseDown(el, { button: 0, clientX: 20, clientY: 100 });
+    if (moveTo !== undefined) {
+      move(el, 20, moveTo);
+      fireEvent.mouseMove(document, { clientX: 20, clientY: moveTo });
+      act(() => frames.splice(0).forEach((f) => f(0)));
+    }
+    act(() => vi.advanceTimersByTime(500));
+  };
+
+  it('held still, picks the tile up and leaves the value alone', async () => {
+    await start();
+    expect(isTileDragging()).toBe(true);
+    move(track(), 20, 20);
+    up(track(), 20, 20);
+    expect(sets()).toEqual([]);
+  });
+
+  it('puts back what a slight movement before the pick-up changed', async () => {
+    await start(97);
+    expect(isTileDragging()).toBe(true);
+    expect(sets()).toHaveLength(2);
+    expect(sets()[1]).toMatchObject({ value: 0.5 });
+  });
+
+  it('moved right away, slides and does not pick the tile up', async () => {
+    await start(60);
+    expect(isTileDragging()).toBe(false);
+    expect(sets()).toHaveLength(1);
   });
 });
 

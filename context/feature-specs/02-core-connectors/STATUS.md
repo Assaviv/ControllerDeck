@@ -5,12 +5,12 @@ The built-in catalog the builder chooses from: keys, apps, terminal and Claude C
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Connector framework + catalog](01-connector-framework.md) | Protocol + Daemon | 01-skeleton | ✅ Done | `integration` |
-| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | 🟨 Code + tests done; manual test with real ydotoold pending | `integration` |
-| 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | 🟨 Code + tests done; desktop check pending | `integration` |
-| 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | 🟨 Code + tests done; phone check pending | `integration` |
-| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | 🟨 Code + tests done; manual check pending (needs playerctl) | `integration` |
-| 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | 🟨 Code + tests done (busy lock keyed by tile id); phone check pending | `integration` |
-| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | 🟨 Code + tests done (output sheet on the phone); manual check pending | `integration` |
+| 02 | [Keys via ydotool](02-keys-ydotool.md) | Daemon + install | 01 | ✅ Done (confirmed on the PC and phone) | `integration` |
+| 03 | [Apps, terminal, Claude Code](03-apps-terminal-claude.md) | Daemon | 01 | ✅ Done (confirmed on the PC and phone) | `integration` |
+| 04 | [Web search + prompt-on-phone](04-web-search.md) | Protocol + Daemon + Deck | 01 | ✅ Done (confirmed on the PC and phone) | `integration` |
+| 05 | [Media + volume](05-media-volume.md) | Daemon | 01 | ✅ Done (confirmed on the PC and phone) | `integration` |
+| 06 | [Sequence](06-sequence.md) | Daemon | 01 (testing needs 02) | ✅ Done (confirmed on the PC and phone) | `integration` |
+| 07 | [System, clipboard, scripts](07-system-clipboard-scripts.md) | Daemon | 01 | ✅ Done (confirmed on the PC and phone) | `integration` |
 
 02–07 each add separate files under `apps/daemon/src/connectors/`, so they can run in parallel after 01.
 

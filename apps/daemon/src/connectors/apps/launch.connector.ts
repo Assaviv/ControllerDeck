@@ -32,6 +32,7 @@ export const appsLaunch = defineConnector({
     // Re-check at run time: the app may have been uninstalled since the tile was saved.
     if (!desktopEntries().has(app)) throw new ConnectorError(`App not installed: ${app}`);
     // gtk-launch (GIO) starts the app in its own systemd scope and returns right away.
-    await ctx.exec('gtk-launch', [app]);
+    // Captured output would keep this waiting until the app is closed (it inherits the pipes).
+    await ctx.exec('gtk-launch', [app], { ignoreOutput: true });
   },
 });

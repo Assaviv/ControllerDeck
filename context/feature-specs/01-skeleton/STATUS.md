@@ -6,10 +6,10 @@ The smallest end-to-end path. The phone is plugged in over USB, the tunnel comes
 |---|---|---|---|---|---|
 | 01 | [Monorepo + protocol package](01-monorepo-and-protocol.md) | Protocol | – | ✅ Done | |
 | 02 | [Daemon server + loopback security](02-daemon-server-security.md) | Daemon | 01 | ✅ Done | |
-| 03 | [adb auto-reverse](03-adb-auto-reverse.md) | Daemon | 02 | 🟨 Code + tests done; phone check pending | |
-| 04 | [Pairing + token auth](04-pairing-and-token-auth.md) | Protocol + Daemon + Deck | 02, 05 | 🟨 Code + tests done; phone check pending | |
-| 05 | [PWA shell](05-pwa-shell.md) | Deck | 01 | 🟨 Code done; phone checks pending | |
-| 06 | [First connector: `web.open`](06-first-connector-web-open.md) | Daemon + Deck | 04 | 🟨 Code + tests done; phone check pending | |
+| 03 | [adb auto-reverse](03-adb-auto-reverse.md) | Daemon | 02 | ✅ Done (confirmed on the phone) | |
+| 04 | [Pairing + token auth](04-pairing-and-token-auth.md) | Protocol + Daemon + Deck | 02, 05 | ✅ Done (confirmed on the phone) | |
+| 05 | [PWA shell](05-pwa-shell.md) | Deck | 01 | ✅ Done (confirmed on the phone) | |
+| 06 | [First connector: `web.open`](06-first-connector-web-open.md) | Daemon + Deck | 04 | ✅ Done (confirmed on the phone) | |
 
 02 and 05 can run in parallel after 01 because they touch separate folders (`apps/daemon/`, `apps/deck/`). 03 can run in parallel with 05.
 

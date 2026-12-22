@@ -180,58 +180,58 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 ## 5. Checklists
 
 ### 01 Skeleton — cable, pairing, PWA
-- [ ] Plug in → `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s. Unplug/replug → it comes back. `adb kill-server` → the watcher recovers.
-- [ ] A fresh phone pairs with the notification code. After reloading the page it connects without asking again.
-- [ ] Chrome offers "Install app"; the installed app opens full-screen.
-- [ ] With "keep awake" on, the screen stays on past the phone's screen timeout.
-- [ ] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
-- [ ] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
+- [x] Plug in → `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s. Unplug/replug → it comes back. `adb kill-server` → the watcher recovers.
+- [x] A fresh phone pairs with the notification code. After reloading the page it connects without asking again.
+- [x] Chrome offers "Install app"; the installed app opens full-screen.
+- [x] With "keep awake" on, the screen stays on past the phone's screen timeout.
+- [x] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
+- [x] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
 
 ### 02/02 Keys (ydotool)
-- [ ] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
+- [x] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
 - [ ] (Optional, via the builder later or a hand edit) a `keys.combo` tile with `Ctrl+Shift+T` reopens a closed tab; `keys.type` "hello world" types into a text editor.
-- [ ] `scripts/install.sh` run a second time only prints "already …" lines.
+- [x] `scripts/install.sh` run a second time only prints "already …" lines.
 
 ### 02/03 Apps, terminal, Claude Code, VS Code
-- [ ] **Terminal** → a new Ptyxis window in your home folder.
-- [ ] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
-- [ ] **VS Code** → VS Code opens the ControllerDeck folder.
-- [ ] **Repos** → Files opens `~/Repositories`.
-- [ ] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
+- [x] **Terminal** → a new Ptyxis window in your home folder.
+- [x] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
+- [x] **VS Code** → VS Code opens the ControllerDeck folder, and its window comes to the front. Also when VS Code is already open with another folder.
+- [x] **Repos** → Files opens `~/Repositories`.
+- [x] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
 
 ### 02/04 Web search + prompt on the phone
-- [ ] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
-- [ ] **GitHub** → same, opens a GitHub search.
-- [ ] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
+- [x] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
+- [x] **GitHub** → same, opens a GitHub search.
+- [x] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
 
 ### 02/05 Media + volume (needs `playerctl`)
-- [ ] Play something (Spotify or a YouTube tab). **Play/Pause** toggles it; **Next**/**Prev** skip.
-- [ ] **Vol +** / **Vol −** show the GNOME volume OSD and change by 5% (never above 100%). **Mute** toggles mute.
-- [ ] **Mic** toggles the microphone mute (GNOME shows the mic indicator change).
+- [x] Play something (Spotify or a YouTube tab). **Play/Pause** toggles it; **Next**/**Prev** skip.
+- [x] **Vol +** / **Vol −** show the GNOME volume OSD and change by 5% (never above 100%). **Mute** toggles mute.
+- [x] **Mic** toggles the microphone mute (GNOME shows the mic indicator change).
 
 ### 02/06 Sequence (needs ydotoold)
-- [ ] **Sequence** tile → a terminal opens in the repo, after ~1s `corepack pnpm -v` is typed and Enter runs it.
-- [ ] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
+- [x] **Sequence** tile → a terminal opens in the repo, after ~1s `corepack pnpm -v` is typed and Enter runs it.
+- [x] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
 
 ### 02/07 System, clipboard, scripts
-- [ ] **Lock** → the screen locks.
-- [ ] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish).
-- [ ] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
-- [ ] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
-- [ ] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
+- [x] **Lock** → the screen locks.
+- [x] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish). The shutter and "Screenshot saved" come after you took it, not before. Close the tool with Esc → no sound, no error.
+- [x] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
+- [x] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
+- [x] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
 
 ### 03/02 Config sync
 - [ ] Edit a tile label in `~/.config/controllerdeck/config.json` and save → the phone updates within ~1s.
-- [ ] Open `http://localhost:7420` in a PC browser too (pair it as a second device). Change the layout on one → the other updates.
+- [x] Open `http://localhost:7420` in a PC browser too (pair it as a second device). Change the layout on one → the other updates.
 
 ### 03/03 Grid editor
-- [ ] Phone: long-press the empty deck background (600ms) or Settings → **Edit layout** → edit mode. PC browser: the **Edit** button in the header.
-- [ ] Drag a tile to an empty cell (touch: hold ~200ms then drag) → it snaps to the grid. Dropping on an occupied cell is refused (the tile shakes, error vibration).
-- [ ] Resize from the bottom-right handle → green outline = fits, red = refused.
-- [ ] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → the tile inspector (03/04) opens; **Delete** is at its bottom.
+- [x] Phone: long-press the empty deck background (600ms) or Settings → **Edit layout** → edit mode. PC browser: the **Edit** button in the header.
+- [x] Drag a tile to an empty cell (touch: hold ~200ms then drag) → it snaps to the grid. Dropping on another tile → the tile takes its place and the others shift; refused (shake, error vibration) only when they don't fit.
+- [x] Resize from the bottom-right handle → green outline = fits, red = refused. With no free space next to it, it can't grow.
+- [x] Drag a tile to the trash zone at the bottom → deleted. Tap a tile → the tile inspector (03/04) opens; **Delete** is at its bottom.
 - [ ] Tap an empty "+" cell → add a Button tile (no action yet, greyed out on the deck until you pick one in the inspector).
-- [ ] Page settings: change columns/rows; shrinking below existing tiles is refused and lists them.
-- [ ] **Discard** restores the layout; **Save** writes it (the other client updates). Tiles don't fire while editing.
+- [x] Page settings: change columns/rows; shrinking below existing tiles is refused and lists them.
+- [x] **Discard** restores the layout; **Save** writes it (the other client updates). Tiles don't fire while editing.
 
 ### Colourful deck (no setup needed)
 - [ ] Open the deck: every button has its own vivid colour from what it does (no config change): Web/search blue (GitHub search graphite, YouTube red, Stack Overflow orange), keys violet, apps green, terminal teal, Claude Code coral, VS Code blue, media pink, volume/mic cyan, lock rose, screenshot purple, brightness amber, clipboard lime, scripts gold (dark text), windows indigo, sequences rainbow. Tiles without an action stay grey and dim.
@@ -242,11 +242,11 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 Start: phone in the deck, paired. Long-press empty background (or Settings → **Edit layout**; PC browser: **Edit**).
 
 1. **Inspector basics** — tap any tile → the "Edit button" sheet slides up (PC browser ≥1024px wide: a panel on the right, the grid stays usable).
-   - [ ] Change **Label** → the preview at the top and the tile behind update while you type.
-   - [ ] **Icon** → Choose an icon → search `terminal`, `search`, `play` (each is found) → tap one. **Emoji** tab → tap 🚀. "No icon" clears it.
-   - [ ] **Colour** → tap pink: the tile turns pink. **Automatic (by action)** brings the action colour back. "Other" opens a colour picker.
+   - [x] Change **Label** → the preview at the top and the tile behind update while you type.
+   - [x] **Icon** → Choose an icon → search `terminal`, `search`, `play` (each is found) → tap one. **Emoji** tab → tap 🚀. "No icon" clears it.
+   - [x] **Colour** → tap pink: the tile turns pink. **Automatic (by action)** brings the action colour back. "Other" opens a colour picker.
    - [ ] **Size** → Bigger width/height: grows unless another tile or the grid edge is in the way (then the + is disabled and "Another button is in the way" shows).
-   - [ ] **Done** closes the sheet; **Save** in the bottom bar stores everything; **Discard** undoes all of it.
+   - [x] **Done** closes the sheet; **Save** in the bottom bar stores everything; **Discard** undoes all of it.
 2. **Key combo** — "+" on an empty cell → Button → tap the new tile → **Choose an action** → **Keys** → **Key combo** → tap **Ctrl** and **Shift** → Key: **T** → the preview shows `Ctrl+Shift+T` → **Test on the PC** (with a browser focused on the PC a tab reopens; the button says "It worked!" or shows the error) → **Done** → **Save** → back in the deck, tap the tile.
    - [ ] PC browser only: **Record from my keyboard** → press e.g. Alt+Left → the combo is filled in. (Chrome keeps a few shortcuts like Ctrl+T/Ctrl+W for itself; pick those with the chips.)
 3. **App picker** — Choose an action → **Apps** → **Launch app** → the list of installed apps loads (search box when long; apps show a letter badge, see notes) → tap Firefox → Test → Save.
@@ -377,7 +377,7 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
 - [ ] A tap on the bar doesn't jump the volume (drags are relative). Dragging never goes past 100%.
 - [ ] Change the volume on the PC (keyboard keys / GNOME) → the slider follows within ~2s; mute → the readout says "Muted".
 - [ ] On a page with several pages: drag a **horizontal** slider sideways → the page does **not** turn; swiping on empty space still turns it.
-- [ ] Hold still on the slider for a second, then drag → the slider moves (the tile isn't picked up). Long-press the caption above the track → the tile lifts and can be reordered.
+- [ ] Long-press anywhere on the slider without moving → the tile lifts and can be reordered; the volume stays the same. Moving right away slides instead.
 - [ ] Inspector: switch to **Dial** → turning a finger around the dial clockwise raises the volume; the Direction choice is hidden for a dial.
 - [ ] Brightness (laptop): drag → the screen dims/brightens, never fully black at the bottom. On a desktop monitor → "No backlight", dragging gives an error vibration and red flash.
 - [ ] Seek: with a song playing, the thumb advances each second and the readout shows `m:ss / m:ss`; drag → the song jumps there on release (and while dragging).
