@@ -279,6 +279,7 @@ const CLAUDE_LOOK: Record<ClaudeState, { text: string; dot: string }> = {
   working: { text: 'Working…', dot: 'bg-sky-400' },
   'needs-input': { text: 'Needs input', dot: 'bg-amber-400 animate-pulse' },
   done: { text: 'Done', dot: 'bg-emerald-400' },
+  idle: { text: 'Stopped', dot: 'bg-slate-400' },
 };
 
 function ClaudeBody({ label, v }: { label?: string; v: unknown }) {

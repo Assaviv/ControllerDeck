@@ -31,15 +31,35 @@ export type ClaudeHookBody = z.infer<typeof ClaudeHookBody>;
 
 const EVENT_STATE: Record<string, ClaudeState> = {
   UserPromptSubmit: 'working',
-  Notification: 'needs-input',
   Stop: 'done',
+  // Esc (or a denied permission) ends the turn without a Stop.
+  Interrupt: 'idle',
 };
 
-/** The state a hook event means, or null for events (and notifications) we don't track. */
-export function stateForEvent(body: ClaudeHookBody): ClaudeState | null {
-  // Sent after a login: not a question for the user.
-  if (body.hook_event_name === 'Notification' && body.notification_type === 'auth_success')
+/** Notifications that are a question for the user. Missing type = older Claude Code. */
+const ASKS = new Set([
+  'permission_prompt',
+  'elicitation_dialog',
+  'elicitation_url_dialog',
+  'agent_needs_input',
+]);
+
+/**
+ * The state a hook event means, or null for events (and notifications) we don't track.
+ * `prev` is the session's current state, if any.
+ */
+export function stateForEvent(body: ClaudeHookBody, prev?: ClaudeState): ClaudeState | null {
+  if (body.hook_event_name === 'Notification') {
+    const type = body.notification_type;
+    if (type === undefined || ASKS.has(type)) return 'needs-input';
+    // ~60 s with no prompt typed: waiting for the user. Keep a "Done", fix anything else.
+    if (type === 'idle_prompt') return prev && prev !== 'done' && prev !== 'idle' ? 'idle' : null;
     return null;
+  }
+  // A tool finished: if it was waiting on the user (a permission prompt, a question), the
+  // user has answered and Claude is back at work. Otherwise nothing changes.
+  if (body.hook_event_name === 'PostToolUse' || body.hook_event_name === 'PostToolUseFailure')
+    return prev === 'needs-input' ? 'working' : null;
   return EVENT_STATE[body.hook_event_name] ?? null;
 }
 
@@ -57,13 +77,21 @@ export class ClaudeStatus {
 
   /** Applies one hook event. Returns false when the event isn't one we track. */
   handle(body: ClaudeHookBody): boolean {
-    const state = stateForEvent(body);
+    if (body.hook_event_name === 'SessionEnd') {
+      const before = this.sessions.length;
+      this.sessions = this.sessions.filter((s) => s.sessionId !== body.session_id);
+      if (this.sessions.length === before) return false;
+      this.emit?.(this.value());
+      return true;
+    }
+    const prev = this.sessions.find((s) => s.sessionId === body.session_id);
+    const state = stateForEvent(body, prev?.state);
     if (!state) return false;
     const at = this.now();
     const session: ClaudeSession = {
       sessionId: body.session_id,
       state,
-      project: body.cwd ? clip(basename(body.cwd), 256) : '',
+      project: body.cwd ? clip(basename(body.cwd), 256) : (prev?.project ?? ''),
       message: state === 'needs-input' ? clip((body.message ?? '').trim(), 500) : '',
       at,
     };
