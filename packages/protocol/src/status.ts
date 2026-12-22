@@ -14,6 +14,8 @@ export const FIXED_STATE_KEYS = [
   'media.nowPlaying',
   'volume',
   'claude',
+  'system.brightness',
+  'media.position',
 ] as const;
 export type FixedStateKey = (typeof FIXED_STATE_KEYS)[number];
 
@@ -59,6 +61,17 @@ export const VolumeValue = z.strictObject({
   percent: z.number().int().min(0).max(150),
   muted: z.boolean(),
 });
+/** Screen backlight (05/04). null = no backlight (a desktop monitor) or brightnessctl missing. */
+export const BrightnessValue = z
+  .strictObject({ percent: z.number().int().min(0).max(100) })
+  .nullable();
+/** Playback position (05/04). null = no player; `lengthSec` 0 = unknown length (a stream). */
+export const MediaPositionValue = z
+  .strictObject({
+    positionSec: z.number().min(0),
+    lengthSec: z.number().min(0),
+  })
+  .nullable();
 /** `error` instead of status when the folder isn't a git repo or git failed. */
 export const GitValue = z.union([
   z.strictObject({
@@ -97,6 +110,8 @@ export type CpuValue = z.infer<typeof CpuValue>;
 export type MemValue = z.infer<typeof MemValue>;
 export type NowPlayingValue = z.infer<typeof NowPlayingValue>;
 export type VolumeValue = z.infer<typeof VolumeValue>;
+export type BrightnessValue = z.infer<typeof BrightnessValue>;
+export type MediaPositionValue = z.infer<typeof MediaPositionValue>;
 export type GitValue = z.infer<typeof GitValue>;
 export type ClaudeSession = z.infer<typeof ClaudeSession>;
 export type ClaudeValue = z.infer<typeof ClaudeValue>;
@@ -114,6 +129,10 @@ export function stateValueSchema(key: StateKey): z.ZodType {
       return VolumeValue;
     case 'claude':
       return ClaudeValue;
+    case 'system.brightness':
+      return BrightnessValue;
+    case 'media.position':
+      return MediaPositionValue;
     default:
       return GitValue;
   }

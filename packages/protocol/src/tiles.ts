@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { StatusProps } from './status.js';
+import { SliderProps } from './slider.js';
 
 // Tile add-on types (05/01). Each type's props schema lives here, in the shared package, so
 // the daemon validates a tile's `props` on `config.put` with the same rules the deck uses.
@@ -29,6 +30,15 @@ export const TILE_TYPES = {
     description:
       'Shows live PC state: CPU, memory, now playing, volume, a git branch, the clock or the focused app. Can also run an action when tapped.',
     propsSchema: StatusProps,
+    defaultEnabled: true,
+  },
+  slider: {
+    title: 'Slider',
+    description:
+      'Drag to set the PC volume, screen brightness or media position, or to scroll. A bar or a dial.',
+    propsSchema: SliderProps,
+    // On by default like Status: it needs nothing installed beyond what the Volume button
+    // already uses, and it does nothing until the user places one.
     defaultEnabled: true,
   },
 } as const satisfies Record<string, TileTypeSpec>;
