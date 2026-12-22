@@ -5,8 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 // No real key presses either.
 vi.mock('../keys/ydotool.js', () => ({ sendCombo: vi.fn().mockResolvedValue(undefined) }));
+// The portal would open the screenshot tool on the screen.
+vi.mock('../../dbus/portal.js', () => ({ interactiveScreenshot: vi.fn() }));
 
 const { execa } = await import('execa');
+const { interactiveScreenshot } = await import('../../dbus/portal.js');
 const { createContext } = await import('../context.js');
 const { systemLock, systemBrightness, systemNotify } = await import('./system.connector.js');
 const { systemScreenshot } = await import('./screenshot.connector.js');
@@ -90,7 +93,7 @@ describe('system.screenshot', () => {
       '--object-path',
       '/org/gnome/Shell/Screenshot',
       '--timeout',
-      '120',
+      '10',
     ]);
     expect(call?.slice(9, 13)).toEqual([
       '--method',
@@ -101,19 +104,36 @@ describe('system.screenshot', () => {
     expect(call?.[13]).toMatch(/^ControllerDeck-\d+\.png$/);
   });
 
-  it('opens the interactive tool over D-Bus', async () => {
-    vi.mocked(execa).mockResolvedValueOnce({ exitCode: 0, stdout: "(true, 'file:///x')" } as never);
-    await systemScreenshot.run(systemScreenshot.params.parse({}), ctx);
-    expect(argv()[0]?.at(-1)).toBe('org.gnome.Shell.Screenshot.InteractiveScreenshot');
-  });
-
-  it('falls back to the Print key when GNOME denies the call', async () => {
+  it('falls back to Shift+Print when GNOME denies the call', async () => {
     exitWith(1);
     await systemScreenshot.run({ mode: 'screen' }, ctx);
     expect(sendCombo).toHaveBeenCalledWith(ctx, 'Shift+Print');
-    exitWith(1);
-    await systemScreenshot.run({ mode: 'interactive' }, ctx);
+  });
+
+  it('with the tool: succeeds only when a screenshot was taken', async () => {
+    const shot = vi.mocked(interactiveScreenshot);
+    shot.mockResolvedValueOnce('taken');
+    await systemScreenshot.run(systemScreenshot.params.parse({}), ctx);
+    shot.mockResolvedValueOnce('cancelled');
+    await expect(systemScreenshot.run({ mode: 'interactive' }, ctx)).rejects.toThrow('cancelled');
+    expect(sendCombo).not.toHaveBeenCalled();
+  });
+
+  it('without the portal: presses Print, and does not claim a screenshot', async () => {
+    vi.mocked(interactiveScreenshot).mockResolvedValueOnce('failed');
+    await expect(systemScreenshot.run({ mode: 'interactive' }, ctx)).rejects.toThrow('cancelled');
     expect(sendCombo).toHaveBeenLastCalledWith(ctx, 'Print');
+  });
+
+  it('a second press while the tool is open opens nothing', async () => {
+    let finish!: (r: 'taken') => void;
+    vi.mocked(interactiveScreenshot).mockClear();
+    vi.mocked(interactiveScreenshot).mockReturnValueOnce(new Promise((r) => (finish = r)));
+    const first = systemScreenshot.run({ mode: 'interactive' }, ctx);
+    await expect(systemScreenshot.run({ mode: 'interactive' }, ctx)).rejects.toThrow('cancelled');
+    finish('taken');
+    await first;
+    expect(interactiveScreenshot).toHaveBeenCalledTimes(1);
   });
 
   it('does not press keys when D-Bus worked', async () => {

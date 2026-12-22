@@ -30,7 +30,8 @@ export function createContext(deps: ContextDeps): ConnectorContext {
     shell: deps.shell,
     open: async (target) => {
       if (target.startsWith('-')) throw new Error('open: target must not start with "-"');
-      await exec('gio', ['open', target]);
+      // The app may inherit our output pipes: captured, this would last until the app is closed.
+      await exec('gio', ['open', target], { ignoreOutput: true });
     },
     notify: async (text) => {
       await exec('notify-send', ['-a', 'ControllerDeck', 'ControllerDeck', text]);

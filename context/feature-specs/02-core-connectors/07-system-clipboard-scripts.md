@@ -25,3 +25,6 @@ Everyday system actions, clipboard snippets, and the one controlled escape hatch
 - [ ] (manual) Lock, screenshot and notify work.
 - [ ] (manual) A paste-snippet tile pastes into the focused editor.
 - [x] `scripts.run` with `../../bin/sh`, a symlink pointing out, or a non-executable file is rejected (tests).
+
+## Changed after testing on the PC
+- **Screenshot tool:** goes through the desktop portal (`dbus/portal.ts`) instead of GNOME Shell's own API, which refuses the daemon. The portal says whether a screenshot was taken, so the phone no longer says "saved" while the tool is still open. Closing the tool counts as cancelled. Without a portal the Print key still opens it, and the phone stays silent.

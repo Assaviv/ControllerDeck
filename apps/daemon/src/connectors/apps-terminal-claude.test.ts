@@ -73,7 +73,14 @@ function lastCall() {
   return [call[0], ...call[1]];
 }
 
-const detached = ['systemd-run', '--user', '--collect', '--quiet', '--'];
+const detached = [
+  'systemd-run',
+  '--user',
+  '--collect',
+  '--quiet',
+  '--property=ExitType=cgroup',
+  '--',
+];
 
 beforeEach(() => vi.mocked(execa).mockClear());
 afterEach(() => vi.mocked(execa).mockClear());
@@ -219,6 +226,24 @@ describe('with ptyxis, claude and code on PATH', async () => {
   it('dev.open-in-vscode runs code -- <folder>, detached', async () => {
     await invoke(l, 'dev.open-in-vscode', { folder: project });
     expect(lastCall()).toEqual([...detached, join(bin, 'code'), '--', project]);
+  });
+
+  it('dev.open-in-vscode brings the window of that folder to the front', async () => {
+    const win = (id: string, appId: string, title: string) => ({ id, appId, title, workspace: 0 });
+    const code = 'com.microsoft.VSCode.desktop';
+    const other = win('1', code, 'a.ts - Controller - Visual Studio Code');
+    const browser = win('2', 'zen.desktop', 'x - ControllerDeck - Zen');
+    const opened = win('3', code, 'b.ts - ControllerDeck - Visual Studio Code');
+    const listWindows = vi
+      .fn()
+      .mockResolvedValueOnce([other, browser]) // before
+      .mockResolvedValueOnce([other, browser]) // not there yet
+      .mockResolvedValue([other, browser, opened]);
+    const focusWindow = vi.fn().mockResolvedValue(true);
+    const shell = { available: true, listWindows, focusWindow } as never;
+    const params = l.registry.get('dev.open-in-vscode')!.params.parse({ folder: project });
+    await l.registry.get('dev.open-in-vscode')!.run(params, { ...l.ctx, shell });
+    expect(focusWindow.mock.calls).toEqual([['3']]);
   });
 });
 

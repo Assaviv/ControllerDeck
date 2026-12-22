@@ -80,7 +80,9 @@ describe('invoke', () => {
     const { invoke, run } = setup();
     const { socket, sent } = fakeSocket();
     await invoke(inv({ url: 'https://www.google.com' }), socket);
-    expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {});
+    expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {
+      ignoreOutput: true,
+    });
     expect(sent).toEqual([{ type: 'result', reqId: 'r', ok: true }]);
   });
 
@@ -145,7 +147,9 @@ describe('invoke', () => {
       const { invoke, run } = setup({ resolveTile });
       const { socket, sent } = fakeSocket();
       await invoke({ type: 'invoke', reqId: 'r', tileId: 'google' }, socket);
-      expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {});
+      expect(run).toHaveBeenCalledWith('gio', ['open', 'https://www.google.com'], {
+        ignoreOutput: true,
+      });
       expect(sent).toEqual([{ type: 'result', reqId: 'r', ok: true }]);
     });
 

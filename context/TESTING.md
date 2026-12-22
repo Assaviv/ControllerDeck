@@ -180,45 +180,45 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 ## 5. Checklists
 
 ### 01 Skeleton — cable, pairing, PWA
-- [ ] Plug in → `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s. Unplug/replug → it comes back. `adb kill-server` → the watcher recovers.
-- [ ] A fresh phone pairs with the notification code. After reloading the page it connects without asking again.
-- [ ] Chrome offers "Install app"; the installed app opens full-screen.
-- [ ] With "keep awake" on, the screen stays on past the phone's screen timeout.
-- [ ] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
-- [ ] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
+- [x] Plug in → `adb reverse --list` shows `tcp:7420 tcp:7420` within 2s. Unplug/replug → it comes back. `adb kill-server` → the watcher recovers.
+- [x] A fresh phone pairs with the notification code. After reloading the page it connects without asking again.
+- [x] Chrome offers "Install app"; the installed app opens full-screen.
+- [x] With "keep awake" on, the screen stays on past the phone's screen timeout.
+- [x] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
+- [x] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
 
 ### 02/02 Keys (ydotool)
-- [ ] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
+- [x] In Firefox/Chrome, open a link, then **Back** → goes back; **Forward** → goes forward.
 - [ ] (Optional, via the builder later or a hand edit) a `keys.combo` tile with `Ctrl+Shift+T` reopens a closed tab; `keys.type` "hello world" types into a text editor.
 - [ ] `scripts/install.sh` run a second time only prints "already …" lines.
 
 ### 02/03 Apps, terminal, Claude Code, VS Code
-- [ ] **Terminal** → a new Ptyxis window in your home folder.
-- [ ] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
-- [ ] **VS Code** → VS Code opens the ControllerDeck folder.
-- [ ] **Repos** → Files opens `~/Repositories`.
+- [x] **Terminal** → a new Ptyxis window in your home folder.
+- [x] **Claude** → a terminal opens in `~/Repositories/Controller/ControllerDeck` running `claude`.
+- [ ] **VS Code** → VS Code opens the ControllerDeck folder, and its window comes to the front. Also when VS Code is already open with another folder.
+- [x] **Repos** → Files opens `~/Repositories`.
 - [ ] Stopping the daemon doesn't close the windows it opened (they run in their own systemd scope).
 
 ### 02/04 Web search + prompt on the phone
 - [ ] **Search** → a text sheet opens on the phone. Type `fastify websocket`, Send → Google results open on the PC, the tile flashes green.
 - [ ] **GitHub** → same, opens a GitHub search.
-- [ ] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
+- [x] Press Search and tap **Cancel** (or outside the sheet) → nothing opens on the PC, the tile goes back to idle **without** a red flash or error vibration.
 
 ### 02/05 Media + volume (needs `playerctl`)
-- [ ] Play something (Spotify or a YouTube tab). **Play/Pause** toggles it; **Next**/**Prev** skip.
-- [ ] **Vol +** / **Vol −** show the GNOME volume OSD and change by 5% (never above 100%). **Mute** toggles mute.
-- [ ] **Mic** toggles the microphone mute (GNOME shows the mic indicator change).
+- [x] Play something (Spotify or a YouTube tab). **Play/Pause** toggles it; **Next**/**Prev** skip.
+- [x] **Vol +** / **Vol −** show the GNOME volume OSD and change by 5% (never above 100%). **Mute** toggles mute.
+- [x] **Mic** toggles the microphone mute (GNOME shows the mic indicator change).
 
 ### 02/06 Sequence (needs ydotoold)
-- [ ] **Sequence** tile → a terminal opens in the repo, after ~1s `corepack pnpm -v` is typed and Enter runs it.
-- [ ] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
+- [x] **Sequence** tile → a terminal opens in the repo, after ~1s `corepack pnpm -v` is typed and Enter runs it.
+- [x] Press it twice quickly → the second press is refused (`busy`, red flash) while the first still runs.
 
 ### 02/07 System, clipboard, scripts
 - [ ] **Lock** → the screen locks.
-- [ ] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish).
-- [ ] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
-- [ ] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
-- [ ] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
+- [ ] **Screenshot** → GNOME's screenshot tool opens (interactive mode; the deck waits up to 130s for you to finish). The shutter and "Screenshot saved" come after you took it, not before. Close the tool with Esc → no sound, no error.
+- [x] Copy some text on the PC, then **PC clipboard** → a sheet on the phone shows the text in a scrollable box. **Copy on phone** → paste it in any phone app. **Close** dismisses it.
+- [x] Click into a text editor on the PC, then **Paste sig** → "Thanks,\nControllerDeck" is pasted.
+- [x] **hello.sh** → a sheet shows the script's output (hostname, time, kernel). A script that runs longer than 60s is killed and the tile flashes red (the deck waits 65s for scripts).
 
 ### 03/02 Config sync
 - [ ] Edit a tile label in `~/.config/controllerdeck/config.json` and save → the phone updates within ~1s.
