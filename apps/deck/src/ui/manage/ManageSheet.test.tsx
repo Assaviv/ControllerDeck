@@ -1,0 +1,271 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ClientMessage, Config, ServerMessage } from '@controllerdeck/protocol';
+
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
+
+const { initConfigSync } = await import('../../state/config');
+const { initCatalogSync } = await import('../../state/catalog');
+const { ManageSheet } = await import('./ManageSheet');
+const { configCounts, parseImport } = await import('./backup');
+const { isPcBrowser } = await import('../PairingScreen');
+
+const config: Config = {
+  version: 1,
+  rev: 7,
+  activeProfileId: 'p',
+  profiles: [
+    {
+      id: 'p',
+      name: 'P',
+      pages: [
+        {
+          id: 'main',
+          name: 'Main',
+          grid: { cols: 2, rows: 2 },
+          tiles: [
+            { id: 't', type: 'button', pos: { x: 0, y: 0, w: 1, h: 1 }, label: 'Go', props: {} },
+          ],
+        },
+      ],
+    },
+  ],
+  contextRules: [],
+  settings: {},
+};
+
+/** Two profiles, three pages, two tiles. */
+const bigger = (): Config => {
+  const c = structuredClone(config);
+  c.rev = 2;
+  c.profiles[0]!.pages.push({ id: 'two', name: 'Two', grid: { cols: 2, rows: 2 }, tiles: [] });
+  c.profiles.push({
+    id: 'q',
+    name: 'Q',
+    pages: [
+      {
+        id: 'q1',
+        name: 'Q1',
+        grid: { cols: 2, rows: 2 },
+        tiles: [
+          { id: 'u', type: 'button', pos: { x: 1, y: 1, w: 1, h: 1 }, label: 'U', props: {} },
+        ],
+      },
+    ],
+  });
+  return c;
+};
+
+// The app's config store, fed by a fake socket.
+const putSent: ClientMessage[] = [];
+let deliverConfig: (m: ServerMessage) => void = () => {};
+const store = initConfigSync({
+  send: (m) => {
+    putSent.push(m);
+    return true;
+  },
+  onMessage: (fn) => {
+    deliverConfig = fn;
+    return () => {};
+  },
+  onState: () => () => {},
+});
+initCatalogSync({ send: () => true, onMessage: () => () => {} });
+
+/** The sheet's own link to the PC. */
+function fakeLink() {
+  const sent: ClientMessage[] = [];
+  let listener: (m: ServerMessage) => void = () => {};
+  return {
+    sent,
+    deliver: (m: ServerMessage) => act(() => listener(m)),
+    link: {
+      send: (m: ClientMessage) => {
+        sent.push(m);
+        return true;
+      },
+      onMessage: (fn: (m: ServerMessage) => void) => {
+        listener = fn;
+        return () => {};
+      },
+    },
+  };
+}
+
+async function pickFile(text: string, name = 'config.json') {
+  const input = screen.getByLabelText('Config file to import') as HTMLInputElement;
+  const file = new File([text], name, { type: 'application/json' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  await act(async () => {
+    fireEvent.change(input);
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
+afterEach(cleanup);
+
+describe('ManageSheet (03/07)', () => {
+  it('asks for health, devices and history, and shows the PC status', () => {
+    act(() => deliverConfig({ type: 'config', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    expect(f.sent.map((m) => m.type)).toEqual(['health.get', 'devices.list', 'history.list']);
+    f.deliver({
+      type: 'health',
+      adb: [{ serial: 'R5C', state: 'device', model: 'Pixel_8', reverse: true }],
+      ydotoold: false,
+      shellExtension: true,
+    });
+    const health = screen.getByTestId('health').textContent!;
+    expect(health).toMatch(/adb: Pixel_8/);
+    expect(health).toMatch(/ydotoold not running/);
+    expect(health).toMatch(/GNOME extension present/);
+  });
+
+  it('lists devices and revokes one after a confirm; revoking itself warns it must pair again', () => {
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    f.deliver({
+      type: 'devices',
+      devices: [
+        {
+          deviceId: 'pc',
+          name: 'PC browser',
+          createdAt: '2026-12-01T10:00:00.000Z',
+          lastSeen: '2026-12-22T10:00:00.000Z',
+          connected: true,
+          current: true,
+        },
+        {
+          deviceId: 'ph',
+          name: 'Android phone',
+          createdAt: '2026-12-01T10:00:00.000Z',
+          lastSeen: '2026-12-20T10:00:00.000Z',
+          connected: false,
+          current: false,
+        },
+      ],
+    });
+    expect(screen.getAllByTestId('device')).toHaveLength(2);
+    expect(screen.getByText('this device')).toBeTruthy();
+    expect(screen.getByLabelText('not connected')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke Android phone' }));
+    expect(f.sent.some((m) => m.type === 'devices.revoke')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    expect(f.sent.at(-1)).toEqual({ type: 'devices.revoke', deviceId: 'ph' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revoke PC browser' }));
+    expect(screen.getByText(/This device will have to pair again/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(f.sent.filter((m) => m.type === 'devices.revoke')).toHaveLength(1);
+  });
+
+  it('rejects an invalid import with the reason, and sends nothing', async () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const before = putSent.length;
+    await pickFile('{"version": 1, "profiles": []}', 'broken.json');
+    expect(screen.getByRole('alert').textContent).toMatch(/^broken\.json: Not a valid/);
+    await pickFile('not json');
+    expect(screen.getByRole('alert').textContent).toMatch(/not a JSON file/);
+    expect(screen.queryByTestId('replace-preview')).toBeNull();
+    expect(putSent.length).toBe(before);
+  });
+
+  it('imports a valid file: a before/after summary, then a put with the PC’s rev', async () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    await pickFile(JSON.stringify(bigger()));
+    const preview = screen.getByTestId('replace-preview');
+    const cells = [...preview.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent),
+    );
+    expect(cells).toEqual([
+      ['Profiles', '1', '2'],
+      ['Pages', '1', '3'],
+      ['Tiles', '1', '2'],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Replace config' }));
+    expect(putSent.at(-1)).toEqual({ type: 'config.put', config: bigger(), expectedRev: 7 });
+    // The PC refuses it (e.g. a folder that doesn't exist there): the reason is shown.
+    act(() => deliverConfig({ type: 'config.invalid', error: 'tile u: folder not found' }));
+    expect(screen.getByText(/Not saved: tile u: folder not found/)).toBeTruthy();
+  });
+
+  it('restores a history version through the same summary and put', () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    f.deliver({
+      type: 'history',
+      entries: [
+        { rev: 6, savedAt: '2026-12-22T10:00:00.000Z' },
+        { rev: 5, savedAt: '2026-12-21T10:00:00.000Z' },
+      ],
+    });
+    expect(screen.getAllByTestId('history-entry')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Restore rev 5' }));
+    expect(f.sent.at(-1)).toEqual({ type: 'history.get', rev: 5 });
+    const old = { ...bigger(), rev: 5 };
+    f.deliver({ type: 'history.version', rev: 5, config: old });
+    expect(screen.getByText('Restore the version saved as rev 5?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace config' }));
+    expect(putSent.at(-1)).toEqual({ type: 'config.put', config: old, expectedRev: 7 });
+    act(() => {
+      deliverConfig({ type: 'config.updated', config: { ...old, rev: 8 } });
+      deliverConfig({ type: 'config.ok', rev: 8 });
+    });
+    expect(screen.getByText('Config replaced.')).toBeTruthy();
+    expect(screen.queryByTestId('replace-preview')).toBeNull();
+    // The history is asked again (it gained the replaced version).
+    expect(f.sent.at(-1)).toEqual({ type: 'history.list' });
+    expect(store.getState().config?.rev).toBe(8);
+  });
+
+  it('exports the PC config as config.json', () => {
+    const create = vi.fn(() => 'blob:x');
+    const revoke = vi.fn();
+    const saved = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL };
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Export config\.json/ }));
+    expect(create).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('config.json');
+    expect(revoke).toHaveBeenCalledWith('blob:x');
+    click.mockRestore();
+    Object.assign(URL, saved);
+  });
+});
+
+describe('backup helpers', () => {
+  it('counts profiles, pages and tiles', () => {
+    expect(configCounts(bigger())).toEqual({ profiles: 2, pages: 3, tiles: 2 });
+  });
+
+  it('names the tile whose action settings do not fit its connector', () => {
+    const c = structuredClone(config);
+    c.profiles[0]!.pages[0]!.tiles[0]!.action = { connector: 'web.nope', params: {} };
+    expect(parseImport(JSON.stringify(c), () => undefined)).toEqual({
+      ok: false,
+      error: '“Go” has invalid settings: This action is not available on the PC',
+    });
+    // Without a catalog the PC checks actions on put.
+    expect(parseImport(JSON.stringify(c), null)).toMatchObject({ ok: true });
+  });
+});
+
+describe('pairing label', () => {
+  it('a desktop browser pairs as "PC browser", a phone does not', () => {
+    expect(isPcBrowser('Mozilla/5.0 (X11; Linux x86_64) Chrome/131 Safari/537.36')).toBe(true);
+    expect(isPcBrowser('Mozilla/5.0 (Linux; Android 15; Pixel 8) Mobile Safari/537.36')).toBe(
+      false,
+    );
+  });
+});

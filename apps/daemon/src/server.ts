@@ -14,6 +14,8 @@ import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { ConfigStore } from './config/store.js';
 import { createConfigSync } from './ws/config-sync.js';
+import { createAdmin } from './ws/admin.js';
+import type { AdbDeviceInfo } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
@@ -60,6 +62,10 @@ export interface ServerOptions {
   /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. The
    * `claude` provider (fed by the hook route) is always added in front. */
   statusProviders?: StatusProvider[];
+  /** Phones the adb watcher sees, for the status panel (03/07). main.ts wires the watcher. */
+  adbDevices?: () => AdbDeviceInfo[] | undefined;
+  /** ydotoold health for the status panel; defaults to checking its socket exists. */
+  ydotoold?: () => Promise<boolean>;
 }
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
@@ -138,6 +144,13 @@ export async function buildServer(opts: ServerOptions) {
     promptResponse: prompts.respond,
     state: status,
   };
+  ctx.admin = createAdmin({
+    auth: ctx,
+    config,
+    shellAvailable: () => context.available,
+    adbDevices: opts.adbDevices,
+    ydotoold: opts.ydotoold,
+  });
 
   // `context` is also broadcast to authenticated sockets on change.
   const broadcastContext = (msg: ReturnType<ContextStore['message']>) => {

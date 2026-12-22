@@ -4,6 +4,17 @@ import { Config } from './config.js';
 import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 import { PromptRequest, PromptResponse } from './prompt.js';
 import { StatePatch, StateSubscribe, StateUnsubscribe } from './status.js';
+import {
+  Devices,
+  DevicesList,
+  DevicesRevoke,
+  Health,
+  HealthGet,
+  History,
+  HistoryGet,
+  HistoryList,
+  HistoryVersion,
+} from './admin.js';
 
 export { ConnectorId };
 
@@ -73,6 +84,11 @@ export const ClientMessage = z.discriminatedUnion('type', [
   PromptResponse,
   StateSubscribe,
   StateUnsubscribe,
+  DevicesList,
+  DevicesRevoke,
+  HistoryList,
+  HistoryGet,
+  HealthGet,
 ]);
 
 // ---------- Server → Client ----------
@@ -175,6 +191,10 @@ export const ServerMessage = z.discriminatedUnion('type', [
   PromptRequest,
   Context,
   StatePatch,
+  Devices,
+  History,
+  HistoryVersion,
+  Health,
 ]);
 
 export type Hello = z.infer<typeof Hello>;

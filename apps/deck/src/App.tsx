@@ -25,6 +25,7 @@ import { initPromptSync } from './state/prompt';
 import { initCatalogSync, useCatalog } from './state/catalog';
 import { initStatusSync } from './state/status';
 import { AddonsSheet } from './ui/AddonsSheet';
+import { ManageSheet } from './ui/manage/ManageSheet';
 import { enabledTypes, setAddonEnabled } from './tiles/registry';
 import { PromptSheet } from './ui/PromptSheet';
 import { OutputSheet } from './ui/OutputSheet';
@@ -60,6 +61,7 @@ export function App() {
   const [settings, update] = useSettings();
   const [showSettings, setShowSettings] = useState(false);
   const [showAddons, setShowAddons] = useState(false);
+  const [showManage, setShowManage] = useState(false);
   const auth = useAuth();
   const config = useConfig((s) => s.config);
   const stale = useConfig((s) => s.stale);
@@ -194,7 +196,19 @@ export function App() {
           }
           onAddRule={canEdit && focused && appKeyOf(focused) ? addRuleForWindow : undefined}
           onAddons={() => setShowAddons(true)}
+          onManage={
+            auth.phase === 'ready'
+              ? () => {
+                  setShowManage(true);
+                  setShowSettings(false);
+                }
+              : undefined
+          }
         />
+      )}
+      {/* Gone once this device is revoked (it shows the pairing screen then). */}
+      {showManage && auth.phase === 'ready' && (
+        <ManageSheet link={socket} onClose={() => setShowManage(false)} />
       )}
       {showAddons && (
         <AddonsSheet

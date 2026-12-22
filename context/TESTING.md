@@ -1,6 +1,6 @@
 # ControllerDeck — manual test guide
 
-One guide for everything that is built so far (features 01, 02, 03/01–05, 04/01–03, plus the colourful deck).
+One guide for everything that is built so far (features 01, 02, 03/01–07, 04/01–04, 05/01–03, plus the colourful deck).
 Automated tests already cover the logic with mocks (`corepack pnpm test`); this guide is for the checks that need the real phone, the real desktop and real tools.
 
 Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch `main`).
@@ -329,6 +329,29 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
 - [ ] Tap action: give a status tile an action → tapping runs it like a button; without one, tapping does nothing. Long-press drag still moves it.
 - [ ] Processes: with a Now playing tile on the page shown, `pgrep -af playerctl` shows one `playerctl metadata --follow`. Swipe to a page without status tiles, lock the phone, or enter edit mode → it's gone within a moment. Back on the page → it returns.
 - [ ] Offline (unplug) → values turn to "—"; replug → they come back.
+
+### 03/07 PC builder (PC layout, devices, import/export, history, status)
+After `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone.
+1. **PC browser pairing** — open `http://localhost:7420` in a desktop browser (or clear its site data) → the screen says **Pair this browser** and the name is pre-filled as **PC browser** → Show code on PC → type the code from the notification.
+   - [ ] On the phone the pairing screen still says **Pair this phone** / "Android phone".
+2. **PC edit layout** — in the PC browser, window ≥1024px wide → Settings (status cell) → **Edit layout**.
+   - [ ] Left: the profile's pages (number, name, cols×rows); click one → the centre shows that page. **Pages and profiles…** opens the usual sheet.
+   - [ ] Centre: the grid in a phone-shaped frame with exactly the page's cols×rows (a page with more columns than rows gets a landscape frame).
+   - [ ] Right: "Click a button to edit it…" until you click a tile; then the inspector sits there and the grid stays usable.
+   - [ ] Make the window narrower than 1024px → the phone layout (bottom sheets, no page list, no frame) comes back. The phone itself looks exactly as before in portrait and landscape.
+   - [ ] Change a tile on the PC and **Save** → the phone updates live.
+3. **Devices** — Settings → **Devices, backup and status**.
+   - [ ] **Paired devices** lists every device with paired / last-seen times, a green dot when connected and "this device" on the one you are using.
+   - [ ] On the PC: **Revoke…** next to the phone → **Revoke** → the phone drops to the pairing screen at once; pair it again and it works.
+   - [ ] **Revoke…** on "this device" warns it will have to pair again; **Revoke** → this browser shows the pairing screen.
+4. **Status panel** — **PC status** shows adb (the phone's model; unplug → "no phone connected" after ↻), ydotoold (stop it with `systemctl --user stop ydotoold` → "not running" after ↻; start it again), GNOME extension (present / not available when disabled).
+5. **Export / import**
+   - [ ] **Export config.json** downloads the current config.
+   - [ ] **Import…** a file that isn't JSON → "…: This is not a JSON file." A JSON file that isn't a config (e.g. `{}`) → "Not a valid ControllerDeck config: …". Nothing changes.
+   - [ ] Edit a copy of the export (add a page or delete a tile) and **Import…** it → a summary of profiles / pages / tiles now → after → **Replace config** → the deck (and the phone) show it; "Config replaced."
+   - [ ] Import a file with a tile whose folder doesn't exist on the PC → "Not saved: tile …: …", nothing changes.
+   - [ ] While in edit mode, Import and Restore are disabled ("Finish editing…").
+6. **History** — the list shows the saved revs with times (newest first) → **Restore…** on an older one → the same summary → **Replace config** → the layout goes back; the history now also lists the version you just replaced, so you can undo the restore.
 
 ### 05/03 Claude Code hooks
 Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/controllerdeck/hook-token`, mode 0600, on first start), then **rerun `scripts/install.sh`** (it backs up `~/.claude/settings.json` to `settings.json.controllerdeck-bak.<date>.<pid>` and adds the hook for Notification, Stop and UserPromptSubmit; needs `jq`). Restart any open Claude Code sessions so they load the hooks. Reload the app on the phone.

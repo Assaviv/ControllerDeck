@@ -45,4 +45,20 @@ describe('SettingsSheet', () => {
     fireEvent.click(box);
     expect(update).toHaveBeenCalledWith({ focusPopup: false });
   });
+
+  it('offers "Devices, backup and status" only when paired and online', () => {
+    const onManage = vi.fn();
+    const props = {
+      conn: 'open' as const,
+      profiles: [],
+      settings,
+      update: () => {},
+      onClose: () => {},
+    };
+    const { rerender } = render(<SettingsSheet {...props} onManage={onManage} />);
+    fireEvent.click(screen.getByRole('button', { name: /Devices, backup and status/ }));
+    expect(onManage).toHaveBeenCalledOnce();
+    rerender(<SettingsSheet {...props} />);
+    expect(screen.queryByRole('button', { name: /Devices, backup and status/ })).toBeNull();
+  });
 });
