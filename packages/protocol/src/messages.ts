@@ -4,6 +4,7 @@ import { Config } from './config.js';
 import { Catalog, CatalogOptions, CatalogOptionsResult } from './catalog.js';
 import { PromptRequest, PromptResponse } from './prompt.js';
 import { StatePatch, StateSubscribe, StateUnsubscribe } from './status.js';
+import { SliderError, SliderSet } from './slider.js';
 import {
   Devices,
   DevicesList,
@@ -71,7 +72,7 @@ export const ConfigPut = z.strictObject({
   expectedRev: z.number().int().min(0),
 });
 
-// TODO feature 05: input.pointer, input.scroll, input.text, slider.set
+// TODO feature 05: input.pointer, input.scroll, input.text
 
 export const ClientMessage = z.discriminatedUnion('type', [
   Hello,
@@ -84,6 +85,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   PromptResponse,
   StateSubscribe,
   StateUnsubscribe,
+  SliderSet,
   DevicesList,
   DevicesRevoke,
   HistoryList,
@@ -191,6 +193,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   PromptRequest,
   Context,
   StatePatch,
+  SliderError,
   Devices,
   History,
   HistoryVersion,

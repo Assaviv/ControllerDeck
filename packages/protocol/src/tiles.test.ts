@@ -50,9 +50,9 @@ describe('tile props by type', () => {
 });
 
 describe('settings.enabledAddons', () => {
-  it('is optional; absent means each type its default (Button and Status on)', () => {
+  it('is optional; absent means each type its default (Button, Status and Slider on)', () => {
     expect(issues(withTile({}, {}))).toEqual([]);
-    expect([...enabledTileTypes({})]).toEqual(['button', 'status']);
+    expect([...enabledTileTypes({})]).toEqual(['button', 'status', 'slider']);
     expect(TILE_TYPES.button.defaultEnabled).toBe(true);
   });
 
@@ -81,6 +81,12 @@ describe('tileTypeInfos (catalog.tileTypes)', () => {
         type: 'status',
         title: 'Status',
         description: TILE_TYPES.status.description,
+        defaultEnabled: true,
+      },
+      {
+        type: 'slider',
+        title: 'Slider',
+        description: TILE_TYPES.slider.description,
         defaultEnabled: true,
       },
     ]);

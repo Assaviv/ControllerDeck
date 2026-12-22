@@ -94,18 +94,22 @@ describe('registry', () => {
 
   it('setAddonEnabled writes the full list; on again restores it', () => {
     const off = setAddonEnabled(configWith([]), 'button', false);
-    expect(off.settings).toEqual({ enabledAddons: ['status'] });
+    expect(off.settings).toEqual({ enabledAddons: ['status', 'slider'] });
     expect(enabledTypes(off).has('button')).toBe(false);
     expect(setAddonEnabled(off, 'button', true).settings).toEqual({
-      enabledAddons: ['button', 'status'],
+      enabledAddons: ['button', 'status', 'slider'],
     });
   });
 
   it('addableTypes: only types that are on and that the PC accepts', () => {
     const on = enabledTypes(null);
-    expect(addableTypes(on, null).map((d) => d.type)).toEqual(['button', 'status']);
+    expect(addableTypes(on, null).map((d) => d.type)).toEqual(['button', 'status', 'slider']);
     expect(addableTypes(new Set(), null)).toEqual([]);
-    expect(addableTypes(on, tileTypeInfos()).map((d) => d.type)).toEqual(['button', 'status']);
+    expect(addableTypes(on, tileTypeInfos()).map((d) => d.type)).toEqual([
+      'button',
+      'status',
+      'slider',
+    ]);
     // An older daemon that only knows Button.
     expect(
       addableTypes(

@@ -55,7 +55,8 @@ function repoError(props: Record<string, unknown>): string | undefined {
   return r.error?.issues.find((i) => i.path[0] === 'repo')?.message;
 }
 
-function Choices<T extends string>(props: {
+/** A row of toggle buttons for one enum prop (the slider editor uses it too). */
+export function Choices<T extends string>(props: {
   legend: string;
   options: readonly T[];
   names: Record<T, string>;
