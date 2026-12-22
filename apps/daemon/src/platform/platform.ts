@@ -49,10 +49,40 @@ export interface Terminal {
   open(cwd: string, command?: readonly string[]): Promise<void>;
 }
 
+/** The longest text `keys.type` takes. */
+export const MAX_TYPE_LENGTH = 2000;
+
+export interface Keys {
+  /** Presses a combination such as `Ctrl+Shift+T` in the focused window. */
+  combo(combo: string): Promise<void>;
+  /** Types into the focused window (US layout). The text is never logged. */
+  type(text: string): Promise<void>;
+}
+
+export interface Clipboard {
+  read(): Promise<string>;
+  write(text: string): Promise<void>;
+}
+
+export interface Session {
+  lock(): Promise<void>;
+  notify(title: string, body: string): Promise<void>;
+  /** A notification that stays until it is read, for a one-time code. Never logged. */
+  showCode(title: string, body: string): Promise<void>;
+  /**
+   * `interactive` opens the desktop's own tool. Throws `cancelled` when that was closed without
+   * a screenshot, or is already open.
+   */
+  screenshot(mode: 'interactive' | 'screen'): Promise<void>;
+}
+
 export interface Parts {
   apps: Apps;
   launcher: Launcher;
   terminal: Terminal;
+  keys: Keys;
+  clipboard: Clipboard;
+  session: Session;
 }
 
 export type PartName = keyof Parts;

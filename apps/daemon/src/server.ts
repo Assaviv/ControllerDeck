@@ -31,11 +31,10 @@ import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 import { InputService } from './input/service.js';
 import { YdotooldSink, type InputSink } from './input/ydotoold.js';
-import { typeText } from './connectors/keys/ydotool.js';
 import { BluetoothService } from './bluetooth/service.js';
 import { BluetoothSocket } from './bluetooth/socket.js';
 import type { Piper } from './exec.js';
-import { createPlatform, type Platform } from './platform/index.js';
+import { createPlatform, need, type Platform } from './platform/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -62,9 +61,9 @@ export interface ServerOptions {
   platform?: Platform;
   /** Defaults to `~/.config/controllerdeck`. */
   configDir?: string;
-  /** Defaults to a `notify-send` notification. */
+  /** Defaults to a desktop notification. */
   notify?: (code: string) => Promise<void>;
-  /** Shows the code that lets a phone answer Claude (09/05). Defaults to `notify-send`. */
+  /** Shows the code that lets a phone answer Claude (09/05). Defaults to a desktop notification. */
   notifyAnswers?: (code: string, deviceName: string) => Promise<void>;
   logger?: FastifyServerOptions['logger'];
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
@@ -192,14 +191,14 @@ export async function buildServer(opts: ServerOptions) {
     sink:
       opts.inputSink ??
       new YdotooldSink({ log: inputLog, onError: (reason) => input.reportUnavailable(reason) }),
-    typeText: (text) => typeText(createContext({ log: inputLog, platform }), text),
+    typeText: async (text) => need(platform.keys).type(text),
     log: inputLog,
   });
   app.addHook('onClose', async () => input.close());
   const ctx: ConnectionContext = {
     devices,
     pairing: new PairingManager({
-      notify: opts.notify ?? notifyPairingCode,
+      notify: opts.notify ?? ((code) => notifyPairingCode(platform, code)),
       limited: (owner) => owner instanceof BluetoothSocket,
     }),
     sockets,
@@ -247,7 +246,7 @@ export async function buildServer(opts: ServerOptions) {
   const admin = ctx.admin;
   ctx.answerRight = createAnswerRight({
     auth: ctx,
-    notify: opts.notifyAnswers ?? notifyAnswersCode,
+    notify: opts.notifyAnswers ?? ((code, name) => notifyAnswersCode(platform, code, name)),
     reply: (socket, deviceId) => admin.devicesList(socket, deviceId),
   });
 

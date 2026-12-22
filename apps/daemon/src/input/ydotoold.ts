@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises';
 import type { FastifyBaseLogger } from 'fastify';
 import { pipe as defaultPipe, type PipeProcess, type Piper } from '../exec.js';
-import { ydotoolSocket } from '../connectors/keys/ydotool.js';
+import { ydotoolSocket } from '../platform/linux/ydotool.js';
 import { EVENT_SIZE, encodeEvents, type InputEvent } from './events.js';
 
 /** Where the input service writes its events. */

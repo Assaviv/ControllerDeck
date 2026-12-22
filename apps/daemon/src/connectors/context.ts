@@ -27,9 +27,7 @@ export function createContext(deps: ContextDeps): ConnectorContext {
     platform,
     shell: deps.shell,
     open: async (target) => need(platform.launcher).open(target),
-    notify: async (text) => {
-      await exec('notify-send', ['-a', 'ControllerDeck', 'ControllerDeck', text]);
-    },
+    notify: async (text) => need(platform.session).notify('ControllerDeck', text),
     promptOnPhone:
       deps.promptOnPhone ??
       (async () => {

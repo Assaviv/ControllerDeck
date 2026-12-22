@@ -4,17 +4,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // screenshots, changes brightness or reads the clipboard.
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 // No real key presses either.
-vi.mock('../keys/ydotool.js', () => ({ sendCombo: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('../../platform/linux/ydotool.js', () => {
+  const sendCombo = vi.fn().mockResolvedValue(undefined);
+  const api = { combo: (c: string) => sendCombo({}, c), type: vi.fn() };
+  return { sendCombo, keysPart: () => ({ ok: true, api }) };
+});
 // The portal would open the screenshot tool on the screen.
-vi.mock('../../dbus/portal.js', () => ({ interactiveScreenshot: vi.fn() }));
+vi.mock('../../platform/linux/portal.js', () => ({ interactiveScreenshot: vi.fn() }));
 
 const { execa } = await import('execa');
-const { interactiveScreenshot } = await import('../../dbus/portal.js');
+const { interactiveScreenshot } = await import('../../platform/linux/portal.js');
 const { testContext: createContext } = await import('../../test/platform.js');
 const { systemLock, systemBrightness, systemNotify } = await import('./system.connector.js');
 const { systemScreenshot } = await import('./screenshot.connector.js');
 const { clipboardPaste } = await import('../clipboard/paste.connector.js');
-const { sendCombo } = await import('../keys/ydotool.js');
+const { sendCombo } = await import('../../platform/linux/ydotool.js');
 const { clipboardToPhone, MAX_CLIPBOARD } = await import('../clipboard/to-phone.connector.js');
 
 const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never });
@@ -107,7 +111,7 @@ describe('system.screenshot', () => {
   it('falls back to Shift+Print when GNOME denies the call', async () => {
     exitWith(1);
     await systemScreenshot.run({ mode: 'screen' }, ctx);
-    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Shift+Print');
+    expect(sendCombo).toHaveBeenCalledWith(expect.anything(), 'Shift+Print');
   });
 
   it('with the tool: succeeds only when a screenshot was taken', async () => {
@@ -122,7 +126,7 @@ describe('system.screenshot', () => {
   it('without the portal: presses Print, and does not claim a screenshot', async () => {
     vi.mocked(interactiveScreenshot).mockResolvedValueOnce('failed');
     await expect(systemScreenshot.run({ mode: 'interactive' }, ctx)).rejects.toThrow('cancelled');
-    expect(sendCombo).toHaveBeenLastCalledWith(ctx, 'Print');
+    expect(sendCombo).toHaveBeenLastCalledWith(expect.anything(), 'Print');
   });
 
   it('a second press while the tool is open opens nothing', async () => {
@@ -175,18 +179,18 @@ describe('clipboard.paste', () => {
     expect(opts.shell).toBe(false);
     // wl-copy forks a background child: its output must not be captured, or the call hangs.
     expect([opts.stdout, opts.stderr]).toEqual(['ignore', 'ignore']);
-    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+V');
+    expect(sendCombo).toHaveBeenCalledWith(expect.anything(), 'Ctrl+V');
   });
 
   it('can paste with Ctrl+Shift+V for terminals', async () => {
     await clipboardPaste.run({ text: 'ls', pasteWith: 'Ctrl+Shift+V' }, ctx);
-    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+Shift+V');
+    expect(sendCombo).toHaveBeenCalledWith(expect.anything(), 'Ctrl+Shift+V');
   });
 
   it('with no text, only presses the paste keys (pastes the current clipboard)', async () => {
     await clipboardPaste.run(clipboardPaste.params.parse({ pasteWith: 'Ctrl+Shift+V' }), ctx);
     expect(execa).not.toHaveBeenCalled();
-    expect(sendCombo).toHaveBeenCalledWith(ctx, 'Ctrl+Shift+V');
+    expect(sendCombo).toHaveBeenCalledWith(expect.anything(), 'Ctrl+Shift+V');
   });
 
   it('does not press keys if wl-copy fails', async () => {

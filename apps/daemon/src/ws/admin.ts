@@ -9,7 +9,7 @@ import type {
 import type { AuthContext } from '../auth/session.js';
 import { revokeDevice } from '../auth/session.js';
 import type { ConfigStore } from '../config/store.js';
-import { ydotoolSocket } from '../connectors/keys/ydotool.js';
+import { ydotoolSocket } from '../platform/linux/ydotool.js';
 import { BluetoothSocket } from '../bluetooth/socket.js';
 import { send } from './send.js';
 import type { DeckSocket } from '../ws/socket.js';

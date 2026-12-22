@@ -7,7 +7,7 @@ import {
   type Tile,
 } from '@controllerdeck/protocol';
 import { ConnectorError } from '../connectors/define.js';
-import { runYdotool } from '../connectors/keys/ydotool.js';
+import { runYdotool } from '../platform/linux/ydotool.js';
 import { run as defaultRun, type Runner } from '../exec.js';
 import { send } from '../ws/send.js';
 import { ScrollDriver, wheelArgs, type Axis } from './scroll.js';

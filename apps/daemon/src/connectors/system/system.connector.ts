@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { ConnectorError, defineConnector } from '../define.js';
 import { execTool } from '../../platform/linux/tools.js';
 
@@ -10,7 +11,7 @@ export const systemLock = defineConnector({
   description: 'Lock the desktop session.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {
-    await execTool(ctx, 'loginctl', ['lock-session']);
+    await need(ctx.platform.session).lock();
   },
 });
 
@@ -53,7 +54,6 @@ export const systemNotify = defineConnector({
     body: z.string().max(1000).default('').describe('Body'),
   }),
   run: async ({ title, body }, ctx) => {
-    // `--` so a title starting with "-" is never read as an option.
-    await execTool(ctx, 'notify-send', ['-a', 'ControllerDeck', '--', title, body]);
+    await need(ctx.platform.session).notify(title, body);
   },
 });

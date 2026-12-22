@@ -1,13 +1,13 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { defineConnector } from '../define.js';
-import { parseCombo } from './keymap.js';
-import { sendCombo } from './ydotool.js';
+import { parseKeys } from './names.js';
 
 const combo = z
   .string()
   .max(100)
   .superRefine((value, ctx) => {
-    const r = parseCombo(value);
+    const r = parseKeys(value);
     if (!r.ok) ctx.addIssue({ code: 'custom', message: r.error });
   })
   .describe('Keys')
@@ -21,6 +21,6 @@ export const keysCombo = defineConnector({
   description: 'Press a keyboard shortcut in the focused window, e.g. Alt+Left for Back.',
   params: z.strictObject({ combo }),
   run: async (p, ctx) => {
-    await sendCombo(ctx, p.combo);
+    await need(ctx.platform.keys).combo(p.combo);
   },
 });

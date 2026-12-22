@@ -2,9 +2,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import { logged, run as defaultRun, type Exec, type Runner } from '../../exec.js';
 import type { Part, Platform, Terminal } from '../platform.js';
 import { createApps } from './apps.js';
+import { createClipboard } from './clipboard.js';
 import { createLauncher } from './launcher.js';
+import { createSession } from './session.js';
 import { createTerminal, resolveTerminal } from './terminal.js';
 import { findOnPath, userBinDirs } from './which.js';
+import { keysPart } from './ydotool.js';
 
 export interface LinuxOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
@@ -19,6 +22,8 @@ export interface LinuxOptions {
 export interface LinuxDeps {
   /** Starts a tool and logs it. */
   exec: Exec;
+  /** The same without a log line: for codes, and for what runs many times a second. */
+  run: Runner;
   log: LinuxOptions['log'];
 }
 
@@ -26,7 +31,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
   const { log } = opts;
   const run = opts.run ?? defaultRun;
   const find = opts.find ?? ((name, dirs) => findOnPath(name, process.env.PATH, dirs));
-  const deps: LinuxDeps = { exec: logged(run, log), log };
+  const deps: LinuxDeps = { exec: logged(run, log), run, log };
 
   /** There while `tool` is on `PATH`, which is looked up on every use. */
   const withTool = <T>(tool: string, api: T): Part<T> =>
@@ -34,6 +39,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
 
   const apps = createApps(deps);
   const launcher = createLauncher(deps);
+  const clipboard = createClipboard(deps);
 
   return {
     id: 'linux',
@@ -51,5 +57,12 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
         ? { ok: true, api: createTerminal(launcher, term) }
         : { ok: false, reason: 'No terminal found (install ptyxis or gnome-terminal)' };
     },
+    get keys() {
+      return keysPart(deps, find('ydotool') !== undefined);
+    },
+    get clipboard() {
+      return find('wl-copy') ? withTool('wl-paste', clipboard) : withTool('wl-copy', clipboard);
+    },
+    session: { ok: true, api: createSession(deps) },
   };
 }

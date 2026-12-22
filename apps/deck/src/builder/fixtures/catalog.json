@@ -452,7 +452,7 @@
     "title": "Screenshot",
     "category": "System",
     "icon": "camera",
-    "description": "Take a screenshot of the whole screen, or open the GNOME screenshot tool.",
+    "description": "Take a screenshot of the whole screen, or open the screenshot tool.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
