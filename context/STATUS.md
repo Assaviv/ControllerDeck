@@ -12,7 +12,7 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 | 06 | [Bluetooth connection](feature-specs/06-bluetooth/STATUS.md) | Connect by Bluetooth as well as by cable | 01 | 🟨 01 feasibility check done on the phone: it works; 02 PC link and 03 phone transport built (#17), working on the phone, other checks pending; 04 settings and setup guide built (#19), phone check pending |
 | 07 | [Other Linux distributions and desktops](feature-specs/07-linux/STATUS.md) | Ubuntu, Debian and Arch, KDE Plasma, Sway and Hyprland | 01–06 tested | ⬜ Specs written, not started |
 | 08 | [Windows](feature-specs/08-windows/STATUS.md) | The same deck for a Windows 11 PC | 07/01 | ⬜ Specs written, not started |
-| 09 | [More about Claude Code](feature-specs/09-claude/STATUS.md) | All sessions in one list, subagents, context, plan usage, activity, alerts, answering from the phone | 05/03 | 🟨 01 session details built on `feat/claude-session-details` (tests green, PC/phone check pending); 02 plan usage built on `feat/claude-plan-usage` (tests green, not on the phone until 03); 03–06 not started |
+| 09 | [More about Claude Code](feature-specs/09-claude/STATUS.md) | All sessions in one list, subagents, context, plan usage, activity, alerts, answering from the phone | 05/03 | 🟨 01 session details built on `feat/claude-session-details` (tests green, PC/phone check pending); 02 plan usage built on `feat/claude-plan-usage` (tests green, checks by hand pending); 03 tiles and detail sheet built on `feat/claude-tiles` (tests green, phone check pending); 04–06 not started |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 

@@ -49,14 +49,27 @@ A large overview tile was planned here and dropped on 2026-12-22: the list of al
 
 ## Dependencies
 - [01](01-session-details.md), [02](02-plan-usage.md).
-- The daemon has to be restarted, because it checks the settings of the new tiles.
+- The daemon has to be restarted **before** the new deck is loaded: it checks the settings of the new tiles, and an old one closes the connection when the phone asks for `claude.usage`. An old deck refuses the time in the new messages, so its status tiles stand still until it is reloaded.
 
 ## Check When Done
-- [ ] Every source in every format at 1×1, 2×1 and 2×2, portrait and landscape: nothing is cut off in the middle of a number.
-- [ ] A field that is missing leaves no gap, no "undefined" and no "0%".
-- [ ] The sheet with 1, 3 and 8 sessions, and with 16 subagents.
-- [ ] Long names and Hebrew project names look right.
-- [ ] The Claude tile the user has now looks and works as before.
-- [ ] With the sheet closed and no usage tile on the page, the PC doesn't ask for the usage.
-- [ ] A screen reader reads a bar as "Context, 62 percent".
+- [x] Every source in every format at 1×1, 2×1 and 2×2, portrait and landscape: nothing is cut off in the middle of a number. (Headless Chrome at 800×360 and 360×800, on a 6×3 page and turned.)
+- [x] A field that is missing leaves no gap, no "undefined" and no "0%". (Tests.)
+- [x] The sheet with 1, 3 and 8 sessions, and with 16 subagents. (Headless Chrome and tests.)
+- [x] Long names and Hebrew project names look right. (Headless Chrome.)
+- [x] The Claude tile the user has now works as before. (Its tests pass unchanged.) Still to be seen on the phone.
+- [x] With the sheet closed and no usage tile on the page, the PC doesn't ask for the usage. (Tests: the phone doesn't subscribe.)
+- [ ] A screen reader reads a bar as "Context, 62 percent". (Tests check the text; not tried with TalkBack.)
 - [ ] On the phone, with this project: start two subagents and follow them until they are done.
+
+## Notes (as built)
+- **Files:** `tiles/status/ClaudeFace.tsx` (the tiles), `claudeSample.ts` (values for the previews), `ui/ClaudePopup.tsx` (the sheet), `ui/ClaudeDetails.tsx` (its parts), `ui/claudeText.ts` (all words and numbers), `ui/LevelBar.tsx`.
+- **Settings of a tile:** `source` is `claude.context`, `claude.usage`, `claude.agents`, `claude.activity` or `claude.tokens`. `project` (not for the usage) names the project; without it, the newest session. `limit` (only for the usage) is `5h`, `week` or `tightest`; without it, the week.
+- **Opening the sheet:** `claudePopupStore.getState().open(sessionId)`. With `null` it takes the newest session and stays with it. A second argument `true` means "opened for this question", so it closes when that is answered.
+- **The PC's time:** each `state.patch` message has `at`, the PC's clock when it was sent. The phone keeps `at` minus its own clock. A late message gives a value that is too low, so the highest one of a connection counts. A new connection measures again.
+- **Lines instead of "·":** a tile puts its facts under each other, so a number is never cut.
+- **Tokens** are all four kinds added up, those read from the cache included. The sheet shows them apart.
+- **Buttons for the sessions** in the sheet: those that need input first, the others by name, so they don't move with every event. Two of one project are "Deck" and "Deck 2". On a low landscape screen they are one line that scrolls.
+- **A limit whose reset time has passed** shows "Was reset" instead of its old percentage. "The tightest" skips it.
+- **A limit that isn't in the plan** shows "Not in your plan".
+- **"Agents" without any** shows "None". The daemon sends nothing when there are none, so this also shows when the hooks for subagents aren't installed.
+- **Editor:** choosing one of the new sources removes the "focus the terminal" action that "Claude Code" fills in, so that the tap opens the sheet. Any other action stays.

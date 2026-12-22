@@ -520,11 +520,25 @@ Setup: `corepack pnpm -r build`, **restart the daemon**, then reload the app on 
 - [ ] A task with about 200 tool calls feels as fast as before the new hook. Compare the same task with and without the `"async": true` entry.
 
 ### 09/02 Plan usage (Claude Code)
-Setup: `corepack pnpm -r build` and **restart the daemon**. Nothing shows on the phone until 09/03 adds the tiles, so do these checks then.
+Setup: `corepack pnpm -r build` and **restart the daemon**. The tiles come with 09/03, so do these checks together with those.
 - [ ] The two percentages and reset times match `/usage` in VS Code at the same moment.
 - [ ] After a day of use: no extra session on the phone, in Claude Code's session list (`claude --resume`) or in VS Code.
 - [ ] Leave the tile open for several hours without using Claude: the percentages don't rise.
 - [ ] With the app closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes, so the daemon started no `claude`.
+
+### 09/03 Claude tiles and detail sheet
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone over the cable. A daemon from before 09/02 closes the connection as soon as the phone asks for the plan usage, and the phone would connect and be closed again and again. An app that isn't reloaded shows status tiles that stand still.
+
+Add Status tiles in edit mode and choose "Claude context", "Claude usage", "Claude agents", "Claude activity" and "Claude tokens".
+- [ ] The Claude Code tile you had looks as before, and its tap, vibration, sound, voice and popup work as before. With new Claude tiles on the same page it still vibrates only once.
+- [ ] The new tiles are easy to read at 1×1, with the phone sideways and upright.
+- [ ] Ask Claude for two subagents → "2 working", then "1 working, 1 done", then "2 done". The times in the sheet count up.
+- [ ] Tap a new tile without an action → the sheet. With an action → only the action.
+- [ ] Open the sheet with a new tile while Claude asks something, and answer on the PC → it stays open. Open it with the Claude Code tile → it closes.
+- [ ] Two projects at once: one button for each, a dot on the one that needs input. Close one session while its sheet is open → "This session has ended."
+- [ ] Set a tile's Session to a project, then work in another one → the tile stays with its project.
+- [ ] Usage: the same numbers as `/usage` in VS Code (see 09/02).
+- [ ] With TalkBack, a tile with a bar reads "Context, 62 percent".
 
 ## 6. Troubleshooting
 
