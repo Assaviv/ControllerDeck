@@ -109,10 +109,12 @@ describe('POST /hooks/claude', () => {
     });
     expect((await post(stop)).statusCode).toBe(204);
     expect(app.deck.claude.value().sessions[0]!.state).toBe('done');
-    // Unknown events are accepted and ignored.
+    // Events that say nothing about the state are accepted; only the last one's time moves.
     const before = app.deck.claude.value();
     expect((await post({ ...stop, hook_event_name: 'PreToolUse' })).statusCode).toBe(204);
-    expect(app.deck.claude.value()).toEqual(before);
+    expect(app.deck.claude.value()).toEqual({
+      sessions: [{ ...before.sessions[0], at: expect.any(Number) }],
+    });
   });
 
   it('a PermissionRequest with any tool_input shape is accepted and attaches a detail', async () => {

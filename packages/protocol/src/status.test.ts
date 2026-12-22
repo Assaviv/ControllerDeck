@@ -49,6 +49,17 @@ describe('state keys', () => {
     expect(git.safeParse({ error: 'not a git repository' }).success).toBe(true);
   });
 
+  it('a session with its name and times (09/06); each may be missing', () => {
+    const schema = stateValueSchema('claude');
+    const s = { sessionId: 's', state: 'working', project: 'p', message: '', at: 5 };
+    const ok = (extra: object) => schema.safeParse({ sessions: [{ ...s, ...extra }] }).success;
+    expect(ok({})).toBe(true);
+    expect(ok({ title: 'x'.repeat(120), startedAt: 1, since: 2, quiet: true })).toBe(true);
+    expect(ok({ title: 'x'.repeat(121) })).toBe(false);
+    expect(ok({ title: '' })).toBe(false);
+    expect(ok({ quiet: false })).toBe(false);
+  });
+
   it('claude is a key with a capped, typed session list', () => {
     expect(StateKey.safeParse('claude').success).toBe(true);
     const schema = stateValueSchema('claude');

@@ -347,7 +347,16 @@ describe('activity, model and errors', () => {
   it('odd shapes drop their field, not the event', () => {
     const odd = { effort: 'high', context_window: [], background_tasks: 'x', session_crons: 7 };
     send('Stop', { ...odd, error: {}, tool_response: 4 });
-    expect(s()).toEqual({ sessionId: 's1', state: 'done', project: 'Deck', message: '', at: now });
+    expect(s()).toEqual({
+      sessionId: 's1',
+      state: 'done',
+      project: 'Deck',
+      message: '',
+      at: now,
+      title: 'Deck',
+      startedAt: now,
+      since: now,
+    });
   });
 
   it('a failed turn says why, until the next prompt', () => {

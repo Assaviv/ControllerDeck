@@ -159,6 +159,8 @@ export const CLAUDE_SESSION_LIMITS = {
   id: 256,
   /** A subagent's or background task's type. */
   type: 128,
+  /** A session's name. */
+  title: 120,
   /** A description or the activity line. */
   text: 200,
   model: 128,
@@ -215,8 +217,17 @@ export const ClaudeSession = z.strictObject({
   project: z.string().max(256),
   /** The notification text for needs-input; "" otherwise. */
   message: z.string().max(500),
-  /** When the last hook about this session's state arrived (epoch ms). */
+  /** When its last hook arrived (epoch ms), also one that didn't change the state. */
   at: z.number().int().min(0),
+  /** Its name: given by the user, else by Claude, else its project ("Deck", "Deck 2"). The
+   * list of all sessions (09/06) uses this and the next three. */
+  title: z.string().min(1).max(S.title).optional(),
+  /** When the daemon first heard of it. */
+  startedAt: Time.optional(),
+  /** When `state` began. */
+  since: Time.optional(),
+  /** Working, but not heard from in 30 minutes: "no news". */
+  quiet: z.literal(true).optional(),
   /** What Claude is asking, only while needs-input (and only when a hook told us). */
   detail: ClaudeDetail.optional(),
   /** Running ones and the last few finished, oldest first. */

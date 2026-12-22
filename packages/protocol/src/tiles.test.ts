@@ -55,6 +55,7 @@ describe('settings.enabledAddons', () => {
     expect([...enabledTileTypes({})]).toEqual([
       'button',
       'status',
+      'claude-sessions',
       'slider',
       'folder',
       'page-link',
@@ -87,6 +88,12 @@ describe('tileTypeInfos (catalog.tileTypes)', () => {
         type: 'status',
         title: 'Status',
         description: TILE_TYPES.status.description,
+        defaultEnabled: true,
+      },
+      {
+        type: 'claude-sessions',
+        title: 'Claude sessions',
+        description: TILE_TYPES['claude-sessions'].description,
         defaultEnabled: true,
       },
       {
