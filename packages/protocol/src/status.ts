@@ -8,7 +8,13 @@ import { z } from 'zod';
 
 /** Keys a socket can subscribe to. `git:<abs dir>` is accepted only for a folder that a
  * status tile in the current config names (see `gitDirsInConfig`). */
-export const FIXED_STATE_KEYS = ['sys.cpu', 'sys.mem', 'media.nowPlaying', 'volume'] as const;
+export const FIXED_STATE_KEYS = [
+  'sys.cpu',
+  'sys.mem',
+  'media.nowPlaying',
+  'volume',
+  'claude',
+] as const;
 export type FixedStateKey = (typeof FIXED_STATE_KEYS)[number];
 
 /** An absolute folder: no NUL, no `..` segments, no trailing slash (except `/` itself). */
@@ -66,11 +72,34 @@ export const GitValue = z.union([
   z.strictObject({ error: z.string().max(200) }),
 ]);
 
+export const CLAUDE_STATES = ['working', 'needs-input', 'done'] as const;
+export type ClaudeState = (typeof CLAUDE_STATES)[number];
+/** Most sessions the daemon keeps (the oldest is dropped). */
+export const MAX_CLAUDE_SESSIONS = 8;
+
+/** One Claude Code session, as its hooks last reported it (05/03). */
+export const ClaudeSession = z.strictObject({
+  sessionId: z.string().min(1).max(128),
+  state: z.enum(CLAUDE_STATES),
+  /** Basename of the session's working folder ("" if Claude Code sent none). */
+  project: z.string().max(256),
+  /** The notification text for needs-input; "" otherwise. */
+  message: z.string().max(500),
+  /** When the last hook for this session arrived (epoch ms). */
+  at: z.number().int().min(0),
+});
+/** Pushed by Claude Code hooks (`POST /hooks/claude`), not polled. Newest session first. */
+export const ClaudeValue = z.strictObject({
+  sessions: z.array(ClaudeSession).max(MAX_CLAUDE_SESSIONS),
+});
+
 export type CpuValue = z.infer<typeof CpuValue>;
 export type MemValue = z.infer<typeof MemValue>;
 export type NowPlayingValue = z.infer<typeof NowPlayingValue>;
 export type VolumeValue = z.infer<typeof VolumeValue>;
 export type GitValue = z.infer<typeof GitValue>;
+export type ClaudeSession = z.infer<typeof ClaudeSession>;
+export type ClaudeValue = z.infer<typeof ClaudeValue>;
 
 /** The value schema for a key (git keys share one). */
 export function stateValueSchema(key: StateKey): z.ZodType {
@@ -83,6 +112,8 @@ export function stateValueSchema(key: StateKey): z.ZodType {
       return NowPlayingValue;
     case 'volume':
       return VolumeValue;
+    case 'claude':
+      return ClaudeValue;
     default:
       return GitValue;
   }
@@ -120,6 +151,7 @@ export const STATUS_SOURCES = [
   'volume',
   'git',
   'window.active',
+  'claude',
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
 
