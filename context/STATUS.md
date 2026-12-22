@@ -9,7 +9,7 @@ High-level plan: [PLAN.md](PLAN.md). Each feature has its own folder under [feat
 | 03 | [Builder](feature-specs/03-builder/STATUS.md) | Build and edit tiles on the phone or PC from the catalog | 01, 02/01 | 🟨 01–03 done; 04 inspector, 05 action picker and 06 pages/profiles/starter built on `main` (tests green, phone check pending); 07 PC layout, devices, import/export, history and status panel built on `feat/pc-builder` (tests green, phone/PC check pending) |
 | 04 | [GNOME extension](feature-specs/04-gnome-extension/STATUS.md) | Window control and switching pages by the active app | 02/01, 03/01 | 🟨 01–03 merged (extension, D-Bus client + context, window connectors; window tracking confirmed on the phone); 04 context rules built on `main` (tests green, phone check pending) |
 | 05 | [Add-ons](feature-specs/05-addons/STATUS.md) | Status tiles, Claude Code hooks, sliders, trackpad, keyboard, folders, sound, voice | 03 | 🟨 01 add-on registry (#1), 02 status tiles (#3) and 04 sliders (#9) built, phone check pending; 03 Claude Code hooks done and confirmed on the phone (#5–#7); 05 trackpad + keyboard (#11, voice typing in #12) built, trackpad and voice typing confirmed on the phone, other checks pending; 07 sound effects (#13) built, phone check pending; 08 voice announcements (#14) built, Claude question announcement confirmed on the phone, other checks pending; 06 not started |
-| 06 | [Bluetooth connection](feature-specs/06-bluetooth/STATUS.md) | Connect by Bluetooth as well as by cable | 01 | 🟨 01 feasibility check done on the phone: it works; 02 PC link and 03 phone transport built (#17), working on the phone, other checks pending; 04 not started |
+| 06 | [Bluetooth connection](feature-specs/06-bluetooth/STATUS.md) | Connect by Bluetooth as well as by cable | 01 | 🟨 01 feasibility check done on the phone: it works; 02 PC link and 03 phone transport built (#17), working on the phone, other checks pending; 04 settings and setup guide built on `feat/bluetooth-setup` (tests green, phone check pending) |
 
 Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Deferred
 
@@ -45,7 +45,7 @@ Recent additions on `main`, not yet confirmed on the phone:
 Not yet confirmed: the tile inspector and action picker (03/04–05) and the colourful deck — see [TESTING.md](TESTING.md) "Colourful deck" and "03/04–05 Build a tile in the UI".
 
 ## Fixed decisions
-- **Android only.** The phone connects over a USB cable through `adb reverse`, and the daemon binds to `127.0.0.1:7420` only. Bluetooth is planned as a second, optional connection ([06](feature-specs/06-bluetooth/STATUS.md)).
+- **Android only.** The phone connects over a USB cable through `adb reverse`, and the daemon binds to `127.0.0.1:7420` only. Bluetooth is a second, optional connection, off by default ([06](feature-specs/06-bluetooth/STATUS.md)).
 - **PWA**, opened at `http://localhost:7420`, which Chrome treats as a secure page. It uses Wake Lock, `navigator.vibrate` and full-screen display.
 - **TypeScript everywhere.** The daemon is Node 22 + Fastify. The deck is React + Vite. Shared zod schemas live in `packages/protocol`.
 - **One machine:** Fedora, GNOME, Wayland. A GNOME Shell extension is part of v1.

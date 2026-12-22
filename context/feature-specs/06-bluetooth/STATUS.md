@@ -7,7 +7,7 @@ A second way to connect the phone to the PC: **Bluetooth**, next to the USB cabl
 | 01 | [Feasibility check on the real phone](01-feasibility.md) | Throwaway | – | ✅ Done: go ahead, with three design changes | |
 | 02 | [Bluetooth link on the PC](02-daemon-link.md) | Daemon + Protocol | 01 | 🟨 Built; works with the real phone. Rest of the checklist open | #17 |
 | 03 | [Bluetooth transport on the phone](03-deck-transport.md) | Deck | 01 (testing needs 02) | 🟨 Built; switching both ways and reopening without the cable confirmed on the phone. Rest of the checklist open | #17 |
-| 04 | [Connection settings and setup guide](04-settings-and-setup.md) | Deck + Daemon | 02, 03 | ⬜ Not started | |
+| 04 | [Connection settings and setup guide](04-settings-and-setup.md) | Deck + Daemon | 02, 03 | 🟨 Built (tests green); phone and PC check pending | |
 
 01 is done, and 02–04 include what it found. 02 and 03 can then run in parallel: they share only `SerialLink` in `packages/protocol`, which is written first and is on both branches.
 

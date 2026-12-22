@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+/** What a desktop browser is called unless the user types another name. */
+export const PC_BROWSER = 'PC browser';
+
 /** A desktop browser pairs as "PC browser" (03/07); anything mobile as a phone. */
 export function isPcBrowser(ua = navigator.userAgent): boolean {
   return !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
@@ -13,7 +16,7 @@ export function PairingScreen(props: {
   confirmCode: (code: string) => void;
 }) {
   const pc = isPcBrowser();
-  const [name, setName] = useState(pc ? 'PC browser' : 'Android phone');
+  const [name, setName] = useState(pc ? PC_BROWSER : 'Android phone');
   const [code, setCode] = useState('');
 
   return (

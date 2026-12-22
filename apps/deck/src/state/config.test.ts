@@ -182,6 +182,21 @@ describe('quickSave (reorder on the deck)', () => {
     expect(s().quickSave(base(1, 'Again'))).toBe(false);
   });
 
+  it('a dropped connection rolls back, except when it is the answer to turning Bluetooth off', () => {
+    const { s, cache } = setup();
+    s().receive({ type: 'config', config: base(1) });
+    s().quickSave(base(1, 'Moved'));
+    s().disconnected();
+    expect(s().config).toEqual(base(1));
+    const on = { ...base(2), settings: { bluetooth: true } };
+    s().receive({ type: 'config', config: on });
+    const off = { ...on, settings: { bluetooth: false } };
+    expect(s().quickSave(off)).toBe(true);
+    s().disconnected();
+    expect(s()).toMatchObject({ config: off, savingRev: null, saveError: null, stale: true });
+    expect(cache).toHaveBeenLastCalledWith(off);
+  });
+
   it('on a conflict shows (and caches) the PC version without the "changed elsewhere" banner', () => {
     const { s, cache } = setup();
     s().receive({ type: 'config', config: base(1) });

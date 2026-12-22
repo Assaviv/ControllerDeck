@@ -50,7 +50,7 @@ The deck works the same over Bluetooth as over the cable, and moves between the 
 
 ## Notes (as built)
 - **Files** in `apps/deck/src/net/`: `transport.ts` (the interface), `wsTransport.ts`, `serialTransport.ts`, `connection.ts` (which connection to try, the store, the texts) and `socket.ts` (everything else, as before). `serial.fixture.ts` is the fake port for tests.
-- **For 06/04:** `useConnection()` gives `mode`, `active` (`usb`, `bluetooth` or null), `granted` and `outdated`; `bluetoothSupported()`; `socket.choose()` (from a tap; false when cancelled); `socket.retryNow()`. The setting is `settings.connection`; changing it takes effect at once. There is no UI for it yet.
+- **For 06/04:** `useConnection()` gives `mode`, `active` (`usb`, `bluetooth` or null), `granted` and `outdated`; `bluetoothSupported()`; `socket.choose()` (from a tap; false when cancelled); `socket.retryNow()`. The setting is `settings.connection`; changing it takes effect at once. The UI is in 04.
 - **Looking for the cable** is a `HEAD /` request. The service worker answers only GET from its cache, so this always reaches the daemon or fails. A bare WebSocket would work too, but from what is known of Chrome it delays new WebSockets by seconds after repeated failures; that was not measured.
 - **When it moves back to the cable:** also not while a save is on its way or a pairing code may be on its way. If the time isn't right, it looks again 5 s later.
 - **A cable that neither answers nor fails** gives way to Bluetooth after 3 s, only when a PC was granted.

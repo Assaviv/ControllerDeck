@@ -9,6 +9,7 @@ const { initConfigSync } = await import('../../state/config');
 const { initCatalogSync } = await import('../../state/catalog');
 const { ManageSheet } = await import('./ManageSheet');
 const { configCounts, parseImport } = await import('./backup');
+const { connectionStore } = await import('../../net/connection');
 const { isPcBrowser } = await import('../PairingScreen');
 
 const config: Config = {
@@ -241,6 +242,92 @@ describe('ManageSheet (03/07)', () => {
     expect(revoke).toHaveBeenCalledWith('blob:x');
     click.mockRestore();
     Object.assign(URL, saved);
+  });
+});
+
+describe('Bluetooth (06/04)', () => {
+  const withBluetooth = (on: boolean): Config => ({ ...config, settings: { bluetooth: on } });
+  const health = (bluetooth?: 'waiting' | 'adapter-off'): ServerMessage => ({
+    type: 'health',
+    adb: null,
+    ydotoold: true,
+    shellExtension: true,
+    bluetooth,
+  });
+  const toggle = () => screen.getByRole('switch', { name: 'Allow Bluetooth connections' });
+  const text = () => screen.getByTestId('bluetooth-state').textContent;
+  afterEach(() => connectionStore.setState({ active: null }));
+
+  it('turns it on, and says what is wrong on the PC', () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    f.deliver(health());
+    expect(text()).toMatch(/^Off/);
+    fireEvent.click(toggle());
+    expect(putSent.at(-1)).toMatchObject({
+      type: 'config.put',
+      config: { settings: { bluetooth: true } },
+    });
+    expect(text()).toMatch(/checking the PC/);
+    act(() => {
+      deliverConfig({ type: 'config.updated', config: { ...withBluetooth(true), rev: 8 } });
+      deliverConfig({ type: 'config.ok', rev: 8 });
+    });
+    f.deliver(health('adapter-off'));
+    expect(text()).toMatch(/Turn it on in the PC’s Settings/);
+  });
+
+  it('on Bluetooth itself: warns first; the disconnect that follows is not an error', () => {
+    act(() => deliverConfig({ type: 'config.updated', config: withBluetooth(true) }));
+    connectionStore.setState({ active: 'bluetooth' });
+    const f = fakeLink();
+    const onBluetoothOff = vi.fn();
+    render(<ManageSheet link={f.link} onClose={() => {}} onBluetoothOff={onBluetoothOff} />);
+    f.deliver(health('waiting'));
+    const before = putSent.length;
+    fireEvent.click(toggle());
+    expect(screen.getByText(/will disconnect and need the cable/)).toBeTruthy();
+    expect(putSent).toHaveLength(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+    expect(putSent.at(-1)).toMatchObject({ config: { settings: { bluetooth: false } } });
+    expect(onBluetoothOff).toHaveBeenCalledOnce();
+    act(() => store.getState().disconnected());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(store.getState().config?.settings.bluetooth).toBe(false);
+  });
+
+  it('shows how each device is connected, and warns when another phone is on Bluetooth', () => {
+    act(() => deliverConfig({ type: 'config.updated', config: withBluetooth(true) }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const device = (name: string, patch: object) => ({
+      deviceId: name,
+      name,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      lastSeen: '2026-12-22T10:00:00.000Z',
+      connected: true,
+      current: false,
+      ...patch,
+    });
+    f.deliver({
+      type: 'devices',
+      devices: [
+        device('PC browser', {}),
+        device('Phone A', { bluetooth: true }),
+        device('Phone B', {}),
+        device('Phone C', { connected: false }),
+      ],
+    });
+    const rows = screen.getAllByTestId('device').map((d) => d.textContent!);
+    expect(rows.map((r) => /By (Bluetooth|cable)/.exec(r)?.[1])).toEqual([
+      undefined,
+      'Bluetooth',
+      'cable',
+      undefined,
+    ]);
+    fireEvent.click(toggle());
+    expect(screen.getByText(/^A phone is connected by Bluetooth/)).toBeTruthy();
   });
 });
 

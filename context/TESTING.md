@@ -441,9 +441,9 @@ Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Ch
 - [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).
 
 ### 06/02 Bluetooth link on the PC
-Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone **over the cable** (an older deck refuses the new setting). There is no switch in the app yet (06/04): add `"bluetooth": true` to `"settings"` in `~/.config/controllerdeck/config.json` and save. The items that need the phone also need 06/03.
+Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone **over the cable** (an older deck refuses the new setting). The switch is under Settings → Devices, backup and status → **Bluetooth**. The items that need the phone also need the setup in 06/04.
 - [ ] The daemon log says `waiting for a phone`, and `bluetoothctl show | grep -i dc660719` finds our UUID.
-- [ ] Set it to `false` → the UUID is gone at once, a phone on Bluetooth disconnects, and the cable still works. Back to `true` → the UUID returns.
+- [ ] Switch it off → the UUID is gone at once, a phone on Bluetooth disconnects, and the cable still works. Switch it on → the UUID returns.
 - [ ] Turn Bluetooth off in GNOME → one log line with `adapter-off`, no more after that. Turn it on again → `waiting for a phone`, and the phone can connect.
 - [ ] `systemctl restart bluetooth` (asks for your password) → registered again by itself.
 - [ ] Phone connected by Bluetooth: buttons, status tiles, sliders, trackpad, prompts and saving a layout all work.
@@ -456,7 +456,7 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone
 - [ ] Stop the daemon → no `python3` helper is left running, and the UUID is gone.
 
 ### 06/03 Bluetooth on the phone
-Needs the PC side (06/02) running and turned on, the phone paired with the PC in the system settings, and Chrome force-stopped once after pairing. There is no screen for choosing the PC or the setting before 06/04. Until then, use Chrome's remote debugging: a PC that was already chosen stays chosen, and the setting is `connection` (`auto`, `usb`, `bluetooth`) in the `controllerdeck.settings` entry of local storage (reload afterwards).
+Needs the setup in 06/04 done once. `auto`, `usb` and `bluetooth` below are **Automatic**, **Cable** and **Bluetooth** in Settings → Connection.
 - [ ] No PC chosen: the cable works as before; pulled out → "Plug in the cable", plugged in → back within 5 s.
 - [x] PC chosen, `auto`: pull the cable → connected again within a few seconds, no error shown. Plug it in → back on the cable within about 5 s once you let go of the screen.
 - [x] Force-stop the app and open it with the cable out → it connects by itself, without a tap.
@@ -471,6 +471,24 @@ Needs the PC side (06/02) running and turned on, the phone paired with the PC in
 - [ ] Revoke the phone on the PC while it is on Bluetooth → the pairing screen.
 - [ ] `usb`: cable out → no Bluetooth connection. `bluetooth`: stays on Bluetooth with the cable in; with the PC away it says "Bluetooth not connected".
 
+### 06/04 Connection settings and setup guide
+Setup: `corepack pnpm -r build`, restart the daemon, reload the app over the cable. For a real first run: remove the phone on the PC and the PC on the phone, and in Chrome remove the site's Bluetooth permission.
+- [ ] Settings → **Set up Bluetooth**, following only the screen → "Bluetooth works." Note every step where the text doesn't match what the phone or the PC shows.
+- [ ] Force stop Chrome at step 4 and open the deck → the guide opens by itself at "Choose your PC", or at the test if Chrome already knows the PC.
+- [ ] Close Chrome's list without choosing → it stays on that step and says what to do.
+- [ ] **Test Bluetooth** with the cable in → "Bluetooth works." within a few seconds, and back on the cable about 5 s later. Settings → Connection is still on Automatic.
+- [ ] Test with Bluetooth off on the phone → after about 25 s it says there was no answer, and the deck is back on the cable. Close the app during a test → it opens on the cable.
+- [ ] Close the guide with ✕ halfway → Settings says "Continue Bluetooth setup" and continues at that step.
+- [ ] Unplug the cable → the badge and Settings say "Connected by Bluetooth"; plug it in → "Connected by cable".
+- [ ] Close and reopen the app without the cable → it connects by itself, also after restarting the phone.
+- [ ] Bluetooth off on the phone, off on the PC, and out of range: the badge offers **Connect**, and Settings → Connection says what to check.
+- [ ] Cable / Bluetooth in Settings → Connection take effect at once. Set to Cable and unplugged: "Plug in the cable", no Connect button.
+- [ ] **Choose again** opens Chrome's list; closing it changes nothing.
+- [ ] On the PC: Devices, backup and status shows the Bluetooth state (turn Bluetooth off in GNOME and refresh), and "By Bluetooth" or "By cable" for the phone. Settings has no Connection section there.
+- [ ] Turn the switch off from the phone while it is on Bluetooth → it warns first, disconnects without an error, and the cable works. The same from the PC.
+- [ ] Music on Bluetooth headphones doesn't stutter while the deck is connected by Bluetooth.
+- [ ] A phone that never set up Bluetooth: nothing new except the Connection section in Settings.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
@@ -481,6 +499,12 @@ Needs the PC side (06/02) running and turned on, the phone paired with the PC in
 | Window tiles flash red, `GNOME extension not active`; the context line says "GNOME extension not available" | `gnome-extensions info controllerdeck@local`. If it's not listed: run `scripts/install-extension.sh` and **log out and back in**. If it's listed but disabled: `gnome-extensions enable controllerdeck@local`. Errors: `journalctl --user -b /usr/bin/gnome-shell \| grep -i controllerdeck`. |
 | Daemon won't start: `EADDRINUSE 127.0.0.1:7420` | Something already uses the port — usually another daemon (the systemd unit or an old terminal). `ss -ltnp 'sport = :7420'` shows the PID; stop it (`systemctl --user stop controllerdeck`, or Ctrl+C in the other terminal). |
 | Phone can't open `localhost:7420` | `adb devices` must show `device`. `adb reverse --list` must show 7420; if not, `adb reverse tcp:7420 tcp:7420` by hand and check the daemon log for adb errors. |
+| Bluetooth: Chrome's list says "No compatible devices found" | Force stop Chrome (phone Settings → Apps → Chrome) and open the deck again. Still empty: Bluetooth was turned on in ControllerDeck after pairing, or the pairing was dropped. Remove the phone on the PC and the PC on the phone, then pair again. |
+| Bluetooth: the PC disappears from the phone's paired devices right after pairing | Both sides started a pairing. Remove the phone on the PC, then pair again, starting on the phone only. |
+| The phone's sound plays from the PC | Phone → Bluetooth settings → gear next to the PC's name → turn off Audio and Calls. Don't unpair. |
+| Bluetooth: "two packages are missing" | `sudo dnf install python3-dbus python3-gobject`. The daemon notices within 30 s. |
+| "Bluetooth not connected" although the cable is in | The phone is set to Bluetooth only. Settings → Connection → Automatic. |
+| "Plug in the cable once to update the app" | The app on the phone is older than the daemon, and updates come only over the cable. Plug it in and wait a few seconds. |
 | No pairing notification | Check Do Not Disturb. The code is also in the daemon log. |
 | Media tiles flash red | `sudo dnf install playerctl`, and make sure something is playing (`playerctl -l` lists players). |
 | Clipboard tiles flash red when running as a service | `systemctl --user show-environment \| grep WAYLAND_DISPLAY` must print a value; see section 2. |
