@@ -1,15 +1,13 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { defineConnector } from '../define.js';
-import { execTool } from '../../platform/linux/tools.js';
-
-const SINK = '@DEFAULT_AUDIO_SINK@';
 
 export const audioVolume = defineConnector({
   id: 'audio.volume',
   title: 'Volume',
   category: 'Media',
   icon: 'volume-2',
-  description: 'Raise, lower, set or mute the system volume (wpctl).',
+  description: 'Raise, lower, set or mute the system volume.',
   params: z
     .strictObject({
       mode: z.enum(['up', 'down', 'set', 'mute-toggle']).describe('Mode'),
@@ -21,13 +19,10 @@ export const audioVolume = defineConnector({
       path: ['value'],
     }),
   run: async ({ mode, step, value }, ctx) => {
-    if (mode === 'mute-toggle') {
-      await execTool(ctx, 'wpctl', ['set-mute', SINK, 'toggle']);
-      return;
-    }
-    const amount = mode === 'set' ? `${value}%` : `${step}%${mode === 'up' ? '+' : '-'}`;
-    // -l 1.0 caps "up" at 100% so repeated taps never boost past it.
-    await execTool(ctx, 'wpctl', ['set-volume', '-l', '1.0', SINK, amount]);
+    const audio = need(ctx.platform.audio);
+    if (mode === 'mute-toggle') return audio.toggleMute();
+    // `value` is there for "set": the schema checks it.
+    await audio.changeVolume(mode, mode === 'set' ? value! : step);
   },
 });
 
@@ -36,9 +31,9 @@ export const audioMicMute = defineConnector({
   title: 'Mute microphone',
   category: 'Media',
   icon: 'mic-off',
-  description: 'Toggle mute on the default microphone (wpctl).',
+  description: 'Toggle mute on the default microphone.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {
-    await execTool(ctx, 'wpctl', ['set-mute', '@DEFAULT_AUDIO_SOURCE@', 'toggle']);
+    await need(ctx.platform.audio).toggleMicMute();
   },
 });

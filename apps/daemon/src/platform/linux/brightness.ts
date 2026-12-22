@@ -1,5 +1,9 @@
-import { run as defaultRun, type Runner } from '../exec.js';
-import { pollProvider, SKIP, STOP } from './poll.js';
+import { ConnectorError } from '../../connectors/define.js';
+import { run as defaultRun, type Exec, type Runner } from '../../exec.js';
+import { pollProvider, SKIP, STOP } from '../../status/poll.js';
+import type { Brightness } from '../platform.js';
+import type { LinuxDeps } from './index.js';
+import { execTool } from './tools.js';
 
 /** `brightnessctl -m` on the backlight class only: without `-c` it falls back to LEDs. */
 export const BRIGHTNESS_INFO_ARGS = ['-m', '-c', 'backlight', 'info'] as const;
@@ -39,4 +43,28 @@ export function brightnessProvider(run: Runner = defaultRun, intervalMs = 2000) 
       };
     },
   });
+}
+
+async function set(exec: Exec, args: readonly string[]): Promise<void> {
+  try {
+    await execTool({ exec }, 'brightnessctl', args);
+  } catch (err) {
+    if (err instanceof ConnectorError) throw err;
+    // Non-zero exit: no backlight device (desktop monitor) or no permission.
+    throw new ConnectorError('brightness is not supported on this display');
+  }
+}
+
+export function createBrightness({ exec, run }: LinuxDeps): Brightness {
+  return {
+    change: (mode, percent) =>
+      set(exec, [
+        '-q',
+        'set',
+        mode === 'set' ? `${percent}%` : `${percent}%${mode === 'up' ? '+' : '-'}`,
+      ]),
+    // Not logged per call: a drag sends dozens.
+    setLevel: (percent) => set(run, ['-q', '-c', 'backlight', 'set', `${percent}%`]),
+    level: brightnessProvider(run),
+  };
 }

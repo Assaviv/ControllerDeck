@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { CpuValue, MemValue } from '@controllerdeck/protocol';
-import { pollProvider, SKIP } from './poll.js';
+import { pollProvider, SKIP } from '../../status/poll.js';
 
 export type ReadText = (path: string) => Promise<string>;
 const defaultReadText: ReadText = (path) => readFile(path, 'utf8');

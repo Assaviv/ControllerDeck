@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { defineConnector } from '../define.js';
-import { execTool } from '../../platform/linux/tools.js';
 
-/** MPRIS bus names as `playerctl -l` prints them, e.g. `spotify`, `firefox.instance_1_23`. */
+/** A player's name on the PC, e.g. `spotify`, `firefox.instance_1_23`. */
 const playerName = z
   .string()
   .max(128)
@@ -13,20 +13,20 @@ export const mediaControl = defineConnector({
   title: 'Media control',
   category: 'Media',
   icon: 'play',
-  description: 'Play/pause, next, previous or stop the current media player (playerctl).',
+  description: 'Play/pause, next, previous or stop the current media player.',
   params: z.strictObject({
     action: z.enum(['play-pause', 'next', 'previous', 'stop']).describe('Action'),
     player: playerName.optional().describe('Player (empty = the active one)'),
   }),
   options: {
     player: async (ctx) => {
-      const { stdout } = await execTool(ctx, 'playerctl', ['-l'], { timeoutMs: 2000 });
-      return [...new Set(stdout.split('\n').map((s) => s.trim()))]
+      const players = await need(ctx.platform.media).players();
+      return players
         .filter((s) => playerName.safeParse(s).success)
         .map((p) => ({ value: p, label: p }));
     },
   },
   run: async ({ action, player }, ctx) => {
-    await execTool(ctx, 'playerctl', [...(player ? ['-p', player] : []), action]);
+    await need(ctx.platform.media).control(action, player);
   },
 });

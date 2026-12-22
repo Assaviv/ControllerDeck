@@ -1,6 +1,6 @@
-import { run as defaultRun, type Runner } from '../exec.js';
-import { parseVolume } from '../system/volume.js';
-import { pollProvider, SKIP, STOP } from './poll.js';
+import { run as defaultRun, type Runner } from '../../exec.js';
+import { parseVolume } from './volume.js';
+import { pollProvider, SKIP, STOP } from '../../status/poll.js';
 
 const isEnoent = (err: unknown) =>
   typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'ENOENT';

@@ -6,6 +6,7 @@ import type { Config } from '@controllerdeck/protocol';
 import { buildServer } from '../server.js';
 import { connect, freePort, type TestClient } from '../test/helpers.js';
 import type { Runner } from '../exec.js';
+import { testPlatform } from '../test/platform.js';
 
 // slider.set end to end, with a mock runner (no wpctl runs) and no status providers.
 const run = vi.fn(async () => ({ stdout: '', exitCode: 0 }));
@@ -31,7 +32,7 @@ describe('slider.set over a real WebSocket', () => {
       configDir,
       notify: async () => {},
       statusProviders: [],
-      sliders: { run: run as unknown as Runner, wheel: async () => {} },
+      platform: testPlatform({ run: run as unknown as Runner }),
     });
     await app.listen({ host: '127.0.0.1', port });
     token = (await app.deck.devices.add('Pixel')).token;

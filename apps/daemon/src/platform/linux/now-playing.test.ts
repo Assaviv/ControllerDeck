@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FollowProcess } from '../exec.js';
-import { mediaProvider, parsePlayerctlLine, PLAYERCTL_ARGS } from './media.js';
+import type { FollowProcess } from '../../exec.js';
+import { mediaProvider, parsePlayerctlLine, PLAYERCTL_ARGS } from './now-playing.js';
 
 describe('parsePlayerctlLine', () => {
   it('parses a playing track', () => {

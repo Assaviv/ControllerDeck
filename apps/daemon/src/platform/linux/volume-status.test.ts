@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Runner } from '../exec.js';
-import { parseVolume } from '../system/volume.js';
-import { volumeProvider } from './volume.js';
+import type { Runner } from '../../exec.js';
+import { parseVolume } from './volume.js';
+import { volumeProvider } from './volume-status.js';
 
 describe('volume provider', () => {
   beforeEach(() => vi.useFakeTimers());

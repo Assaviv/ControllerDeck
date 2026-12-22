@@ -1,5 +1,5 @@
-import { run as defaultRun, type Runner } from '../exec.js';
-import { pollProvider, STOP } from './poll.js';
+import { run as defaultRun, type Runner } from '../../exec.js';
+import { pollProvider, STOP } from '../../status/poll.js';
 
 /** Position and track length in microseconds, tab-separated (a real tab: no shell). */
 export const POSITION_ARGS = ['metadata', '--format', '{{position}}\t{{mpris:length}}'] as const;

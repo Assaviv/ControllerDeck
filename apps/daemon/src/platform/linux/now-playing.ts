@@ -1,6 +1,6 @@
 import type { NowPlayingValue } from '@controllerdeck/protocol';
-import { follow as defaultFollow, type FollowProcess, type Follower } from '../exec.js';
-import type { StatusLog, StatusProvider } from './hub.js';
+import { follow as defaultFollow, type FollowProcess, type Follower } from '../../exec.js';
+import type { StatusLog, StatusProvider } from '../../status/hub.js';
 
 // A real tab in argv (no shell, so no escaping): playerctl copies it into each line.
 export const PLAYERCTL_ARGS = [

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Runner } from '../exec.js';
+import type { Runner } from '../../exec.js';
 import { BRIGHTNESS_INFO_ARGS, brightnessProvider, parseBrightness } from './brightness.js';
 import { POSITION_ARGS, parsePosition, positionProvider } from './position.js';
 

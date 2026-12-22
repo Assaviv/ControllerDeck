@@ -1,19 +1,37 @@
+import { EventEmitter } from 'node:events';
 import type { FastifyBaseLogger } from 'fastify';
-import { logged, run as defaultRun, type Exec, type Runner } from '../../exec.js';
-import type { Part, Platform, Terminal } from '../platform.js';
+import {
+  follow as defaultFollow,
+  logged,
+  pipe as defaultPipe,
+  run as defaultRun,
+  type Exec,
+  type Follower,
+  type Piper,
+  type Runner,
+} from '../../exec.js';
+import type { Part, Platform, PlatformEvents, Pointer, Terminal } from '../platform.js';
 import { createApps } from './apps.js';
+import { createAudio } from './audio.js';
+import { createBrightness } from './brightness.js';
 import { createClipboard } from './clipboard.js';
 import { createLauncher } from './launcher.js';
+import { createMedia } from './media.js';
+import { createPointer } from './pointer.js';
 import { createSession } from './session.js';
+import { cpuProvider, memProvider } from './stats.js';
 import { createTerminal, resolveTerminal } from './terminal.js';
 import { findOnPath, userBinDirs } from './which.js';
-import { keysPart } from './ydotool.js';
+import { YdotooldSink } from './ydotoold.js';
+import { keysPart, NOT_RUNNING, ydotooldRunning } from './ydotool.js';
 
 export interface LinuxOptions {
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
   desktop?: string;
   // The rest is for tests, so that nothing touches the real desktop.
   run?: Runner;
+  follow?: Follower;
+  pipe?: Piper;
   /** Finds a program on `PATH`, then in `extraDirs`. */
   find?: (name: string, extraDirs?: readonly string[]) => string | undefined;
 }
@@ -24,6 +42,7 @@ export interface LinuxDeps {
   exec: Exec;
   /** The same without a log line: for codes, and for what runs many times a second. */
   run: Runner;
+  follow: Follower;
   log: LinuxOptions['log'];
 }
 
@@ -31,7 +50,12 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
   const { log } = opts;
   const run = opts.run ?? defaultRun;
   const find = opts.find ?? ((name, dirs) => findOnPath(name, process.env.PATH, dirs));
-  const deps: LinuxDeps = { exec: logged(run, log), run, log };
+  const deps: LinuxDeps = {
+    exec: logged(run, log),
+    run,
+    follow: opts.follow ?? defaultFollow,
+    log,
+  };
 
   /** There while `tool` is on `PATH`, which is looked up on every use. */
   const withTool = <T>(tool: string, api: T): Part<T> =>
@@ -39,6 +63,16 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
 
   const apps = createApps(deps);
   const launcher = createLauncher(deps);
+  const events = new EventEmitter<PlatformEvents>();
+  const sink = new YdotooldSink({
+    log,
+    pipe: opts.pipe ?? defaultPipe,
+    onError: (reason) => events.emit('pointerLost', reason),
+  });
+  const pointer = createPointer(sink, run);
+  const audio = createAudio(deps);
+  const media = createMedia(deps);
+  const brightness = createBrightness(deps);
   const clipboard = createClipboard(deps);
 
   return {
@@ -60,9 +94,24 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     get keys() {
       return keysPart(deps, find('ydotool') !== undefined);
     },
+    get pointer(): Part<Pointer> {
+      return ydotooldRunning() ? { ok: true, api: pointer } : { ok: false, reason: NOT_RUNNING };
+    },
+    get audio() {
+      return withTool('wpctl', audio);
+    },
+    get media() {
+      return withTool('playerctl', media);
+    },
+    get brightness() {
+      return withTool('brightnessctl', brightness);
+    },
+    stats: { ok: true, api: { cpu: cpuProvider(), memory: memProvider() } },
     get clipboard() {
       return find('wl-copy') ? withTool('wl-paste', clipboard) : withTool('wl-copy', clipboard);
     },
+    events,
+    close: () => sink.close(),
     session: { ok: true, api: createSession(deps) },
   };
 }

@@ -30,7 +30,6 @@ import { ClaudeUsage } from './status/claudeUsage.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 import { InputService } from './input/service.js';
-import { YdotooldSink, type InputSink } from './input/ydotoold.js';
 import { BluetoothService } from './bluetooth/service.js';
 import { BluetoothSocket } from './bluetooth/socket.js';
 import type { Piper } from './exec.js';
@@ -74,7 +73,7 @@ export interface ServerOptions {
   context?: ContextStore;
   /** The GNOME extension client, handed to connectors as `ctx.shell`. */
   shell?: ShellApi;
-  /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. The
+  /** Status-tile providers (05/02). Defaults to the platform's and git. The
    * `claude` (fed by the hook route) and `claude.usage` providers are always added in front. */
   statusProviders?: StatusProvider[];
   /** Finds the `claude` command for the plan usage (09/02); tests pass a fake one. */
@@ -83,10 +82,8 @@ export interface ServerOptions {
   adbDevices?: () => AdbDeviceInfo[] | undefined;
   /** ydotoold health for the status panel; defaults to checking its socket exists. */
   ydotoold?: () => Promise<boolean>;
-  /** Slider commands (05/04): tests swap in fakes so nothing touches the real desktop. */
-  sliders?: Pick<SliderServiceOptions, 'run' | 'wheel' | 'scroll'>;
-  /** Where trackpad events go (05/05). Defaults to ydotoold's socket; tests pass a fake. */
-  inputSink?: InputSink;
+  /** Slider timing (05/04), for tests. */
+  sliders?: Pick<SliderServiceOptions, 'scroll'>;
   /** Starts the Bluetooth helper (06/02); tests pass a fake, so BlueZ is never touched. */
   bluetoothPipe?: Piper;
 }
@@ -109,6 +106,8 @@ export async function buildServer(opts: ServerOptions) {
 
   const connectorLog = app.log.child({ module: 'connectors' });
   const platform = opts.platform ?? createPlatform({ log: connectorLog });
+  // Fastify runs these hooks last to first, so everything that uses the platform closes before it.
+  app.addHook('onClose', async () => platform.close());
   const context = opts.context ?? new ContextStore();
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
   const registry = opts.registry ?? (await loadRegistry());
@@ -165,7 +164,7 @@ export async function buildServer(opts: ServerOptions) {
     providers: [
       claude.provider(),
       claudeUsage.provider(),
-      ...(opts.statusProviders ?? defaultStatusProviders(statusLog)),
+      ...(opts.statusProviders ?? defaultStatusProviders(platform, statusLog)),
     ],
     allowedGitDirs: () => gitDirsInConfig(config.get()),
     log: statusLog,
@@ -181,20 +180,24 @@ export async function buildServer(opts: ServerOptions) {
   const sliders = createSliderService({
     findTile: (tileId) => config.findTile(tileId),
     settings: () => config.get().settings,
+    platform,
     refresh: (key) => status.refresh(key),
     log: app.log.child({ module: 'sliders' }),
     ...opts.sliders,
   });
   app.addHook('onClose', async () => sliders.close());
   const inputLog = app.log.child({ module: 'input' });
-  const input: InputService = new InputService({
-    sink:
-      opts.inputSink ??
-      new YdotooldSink({ log: inputLog, onError: (reason) => input.reportUnavailable(reason) }),
+  const input = new InputService({
+    pointer: () => platform.pointer,
     typeText: async (text) => need(platform.keys).type(text),
     log: inputLog,
   });
-  app.addHook('onClose', async () => input.close());
+  const pointerLost = (reason: string) => void input.reportUnavailable(reason);
+  platform.events.on('pointerLost', pointerLost);
+  app.addHook('onClose', async () => {
+    platform.events.off('pointerLost', pointerLost);
+    input.close();
+  });
   const ctx: ConnectionContext = {
     devices,
     pairing: new PairingManager({

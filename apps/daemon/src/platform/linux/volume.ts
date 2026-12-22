@@ -1,4 +1,4 @@
-import { run as defaultRun, type Runner } from '../exec.js';
+import { run as defaultRun, type Runner } from '../../exec.js';
 
 export interface Volume {
   /** 0–150 (wpctl allows boosting over 100%). */

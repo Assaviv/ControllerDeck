@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PipeProcess } from '../exec.js';
+import type { PipeProcess } from '../../exec.js';
 import {
   BUTTON_CODES,
   EVENT_SIZE,

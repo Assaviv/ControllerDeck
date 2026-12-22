@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cpuPercent, cpuProvider, memProvider, parseMeminfo, parseProcStat } from './sys.js';
+import { cpuPercent, cpuProvider, memProvider, parseMeminfo, parseProcStat } from './stats.js';
 
 const STAT = (user: number, idle: number) =>
   `cpu  ${user} 0 0 ${idle} 0 0 0 0 0 0\ncpu0 1 2 3 4 5 6 7 8 0 0\nintr 123\n`;

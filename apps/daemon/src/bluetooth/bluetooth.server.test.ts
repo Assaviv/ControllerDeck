@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Config, StateKey } from '@controllerdeck/protocol';
-import { EV_KEY, type InputEvent } from '../input/events.js';
+import { EV_KEY, type InputEvent } from '../platform/linux/events.js';
 import { buildServer } from '../server.js';
+import { recordingPointer, testPlatform, withParts } from '../test/platform.js';
 import type { StatusProvider } from '../status/hub.js';
 import { fakeHelper, type FakePhone } from '../test/bluetooth.js';
 import { connect, freePort } from '../test/helpers.js';
@@ -44,7 +45,9 @@ describe('a phone over Bluetooth', () => {
       configDir: await mkdtemp(join(tmpdir(), 'cd-cfg-')),
       notify: async (c) => void codes.push(c),
       statusProviders: [provider],
-      inputSink: { write: (e) => void written.push(...e), close: () => {} },
+      platform: withParts(testPlatform(), {
+        pointer: recordingPointer((e) => void written.push(...e)),
+      }),
       ydotoold: async () => true,
       bluetoothPipe: helper.pipe,
     });

@@ -1,8 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { InputMessage, MouseButton } from '@controllerdeck/protocol';
 import { send } from '../ws/send.js';
-import { buttonEvents, moveEvents, wheelEvents } from './events.js';
-import type { InputSink } from './ydotoold.js';
+import type { Part, Pointer } from '../platform/platform.js';
 import type { DeckSocket } from '../ws/socket.js';
 
 /** Largest move per message and per flush (px), as the spec says. */
@@ -21,8 +20,9 @@ const ERROR_EVERY_MS = 5000;
 const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
 
 export interface InputServiceOptions {
-  sink: InputSink;
-  /** `keys.type`'s path: `ydotool type --file -` with the text on stdin. */
+  /** Read for every event: the pointer can come and go. */
+  pointer: () => Part<Pointer>;
+  /** Types into the focused window, like `keys.type`. */
   typeText: (text: string) => Promise<void>;
   log: Pick<FastifyBaseLogger, 'warn'>;
   flushMs?: number;
@@ -97,17 +97,18 @@ export class InputService {
     if (!held?.size) return;
     this.flush();
     this.finishClick();
-    for (const b of held) this.opts.sink.write(buttonEvents(b, false));
+    for (const b of held) this.press(b, false);
   }
 
-  /** The ydotoold sink could not deliver: tell the phone that is using it (throttled). */
-  reportUnavailable(reason: string): void {
+  /** The pointer could not be reached: tell the phone that is using it (throttled). */
+  reportUnavailable(reason: string): boolean {
     const s = this.lastSocket;
-    if (!s) return;
+    if (!s) return false;
     const t = this.now();
-    if (t - (this.lastError.get(s) ?? -Infinity) < ERROR_EVERY_MS) return;
+    if (t - (this.lastError.get(s) ?? -Infinity) < ERROR_EVERY_MS) return false;
     this.lastError.set(s, t);
     send(s, { type: 'error', code: 'input_unavailable', message: reason });
+    return true;
   }
 
   close(): void {
@@ -115,7 +116,6 @@ export class InputService {
     this.timer = undefined;
     this.finishClick();
     for (const s of [...this.held.keys()]) this.drop(s);
-    this.opts.sink.close();
   }
 
   private motion(): void {
@@ -146,10 +146,24 @@ export class InputService {
     this.dy -= my;
     this.sx -= wx;
     this.sy -= wy;
-    const events = [...moveEvents(mx, my), ...wheelEvents(wx, wy)];
-    if (!events.length) return;
+    if (!mx && !my && !wx && !wy) return;
     this.lastFlush = this.now();
-    this.opts.sink.write(events);
+    const pointer = this.pointer();
+    if (mx || my) pointer?.move(mx, my);
+    if (wx || wy) pointer?.scroll(wx, wy);
+  }
+
+  /** Undefined while it is missing; the phone is told why. */
+  private pointer(): Pointer | undefined {
+    const p = this.opts.pointer();
+    if (p.ok) return p.api;
+    if (this.reportUnavailable(p.reason))
+      this.opts.log.warn({ reason: p.reason }, 'input: dropping pointer events');
+    return undefined;
+  }
+
+  private press(button: MouseButton, down: boolean): void {
+    this.pointer()?.button(button, down);
   }
 
   private button(socket: DeckSocket, button: MouseButton, state: 'down' | 'up' | 'click'): void {
@@ -158,13 +172,13 @@ export class InputService {
     if (state === 'down') {
       if (!held) this.held.set(socket, (held = new Set()));
       held.add(button);
-      return this.opts.sink.write(buttonEvents(button, true));
+      return this.press(button, true);
     }
     if (state === 'up') {
       held?.delete(button);
-      return this.opts.sink.write(buttonEvents(button, false));
+      return this.press(button, false);
     }
-    this.opts.sink.write(buttonEvents(button, true));
+    this.press(button, true);
     const timer = setTimeout(() => this.finishClick(), this.opts.clickGapMs ?? CLICK_GAP_MS);
     this.clickUp = { button, timer };
   }
@@ -175,6 +189,6 @@ export class InputService {
     if (!c) return;
     this.clickUp = null;
     clearTimeout(c.timer);
-    this.opts.sink.write(buttonEvents(c.button, false));
+    this.press(c.button, false);
   }
 }

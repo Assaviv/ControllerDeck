@@ -1,5 +1,7 @@
-import type { WindowInfo } from '@controllerdeck/protocol';
+import type { EventEmitter } from 'node:events';
+import type { MouseButton, WindowInfo } from '@controllerdeck/protocol';
 import { ConnectorError } from '../connectors/define.js';
+import type { StatusProvider } from '../status/hub.js';
 
 // Everything the daemon needs from the operating system or the desktop (07/01). Each target is
 // one implementation of `Platform`; nothing outside this folder starts a system tool or talks to
@@ -59,6 +61,55 @@ export interface Keys {
   type(text: string): Promise<void>;
 }
 
+export interface Pointer {
+  /** Whole pixels, relative. */
+  move(dx: number, dy: number): void;
+  /** Whole wheel notches: `dy` positive = down, `dx` positive = right. */
+  scroll(dx: number, dy: number): void;
+  button(button: MouseButton, down: boolean): void;
+  /** Wheel clicks for the scroll slider (positive = up / right), done when they are sent. */
+  wheel(axis: 'vertical' | 'horizontal', clicks: number): Promise<void>;
+}
+
+export interface Audio {
+  toggleMute(): Promise<void>;
+  toggleMicMute(): Promise<void>;
+  /** `up` never goes past 100%. */
+  changeVolume(mode: 'up' | 'down' | 'set', percent: number): Promise<void>;
+  /** For a slider, which calls it many times a second. */
+  setVolume(percent: number): Promise<void>;
+  /** State key `volume`. */
+  readonly volume: StatusProvider;
+}
+
+export type MediaAction = 'play-pause' | 'next' | 'previous' | 'stop';
+
+export interface Media {
+  /** Names of the players that run now. */
+  players(): Promise<string[]>;
+  /** Without `player`: the active one. */
+  control(action: MediaAction, player?: string): Promise<void>;
+  /** 0..1 of the current track. For a slider, which calls it many times a second. */
+  seek(fraction: number): Promise<void>;
+  /** State keys `media.nowPlaying` and `media.position`. */
+  readonly nowPlaying: StatusProvider;
+  readonly position: StatusProvider;
+}
+
+export interface Brightness {
+  change(mode: 'up' | 'down' | 'set', percent: number): Promise<void>;
+  /** For a slider, which calls it many times a second. */
+  setLevel(percent: number): Promise<void>;
+  /** State key `system.brightness`. */
+  readonly level: StatusProvider;
+}
+
+export interface Stats {
+  /** State keys `sys.cpu` and `sys.mem`. */
+  readonly cpu: StatusProvider;
+  readonly memory: StatusProvider;
+}
+
 export interface Clipboard {
   read(): Promise<string>;
   write(text: string): Promise<void>;
@@ -81,6 +132,11 @@ export interface Parts {
   launcher: Launcher;
   terminal: Terminal;
   keys: Keys;
+  pointer: Pointer;
+  audio: Audio;
+  media: Media;
+  brightness: Brightness;
+  stats: Stats;
   clipboard: Clipboard;
   session: Session;
 }
@@ -98,7 +154,15 @@ export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   readonly desktop?: string;
   /** Unlike the parts, always there. */
   readonly paths: Paths;
+  readonly events: EventEmitter<PlatformEvents>;
+  /** Ends what the parts have running (helpers, bus connections). */
+  close(): void;
 };
+
+export interface PlatformEvents {
+  /** Pointer events were dropped; the reason is for the phone. */
+  pointerLost: [reason: string];
+}
 
 export interface Paths {
   /** Absolute path of a command-line program the user installed (`claude`, `code`). */

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { need } from '../../platform/platform.js';
-import { ConnectorError, defineConnector } from '../define.js';
-import { execTool } from '../../platform/linux/tools.js';
+import { defineConnector } from '../define.js';
 
 export const systemLock = defineConnector({
   id: 'system.lock',
@@ -20,8 +19,7 @@ export const systemBrightness = defineConnector({
   title: 'Brightness',
   category: 'System',
   icon: 'sun',
-  description:
-    'Raise, lower or set the screen brightness (brightnessctl; laptops/backlights only).',
+  description: 'Raise, lower or set the screen brightness (laptops/backlights only).',
   params: z
     .strictObject({
       mode: z.enum(['up', 'down', 'set']).describe('Mode'),
@@ -32,14 +30,7 @@ export const systemBrightness = defineConnector({
       path: ['value'],
     }),
   run: async ({ mode, value }, ctx) => {
-    const amount = mode === 'set' ? `${value}%` : `${value ?? 10}%${mode === 'up' ? '+' : '-'}`;
-    try {
-      await execTool(ctx, 'brightnessctl', ['-q', 'set', amount]);
-    } catch (err) {
-      if (err instanceof ConnectorError) throw err;
-      // Non-zero exit: no backlight device (desktop monitor) or no permission.
-      throw new ConnectorError('brightness is not supported on this display');
-    }
+    await need(ctx.platform.brightness).change(mode, value ?? 10);
   },
 });
 

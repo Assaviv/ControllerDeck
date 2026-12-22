@@ -11,7 +11,8 @@ import {
   REL_X,
   REL_Y,
   type InputEvent,
-} from './events.js';
+} from '../platform/linux/events.js';
+import { recordingPointer } from '../test/platform.js';
 import { CLICK_GAP_MS, FLUSH_MS, InputService, MAX_POINTER, MAX_SCROLL } from './service.js';
 
 const SYN: InputEvent = { type: EV_SYN, code: 0, value: 0 };
@@ -28,7 +29,7 @@ const fakeSocket = () => {
 let writes: InputEvent[][];
 let svc: InputService;
 let typeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
-const sink = { write: (e: readonly InputEvent[]) => void writes.push([...e]), close: vi.fn() };
+const pointer = recordingPointer((e) => void writes.push([...e]));
 const a = fakeSocket();
 const b = fakeSocket();
 const send = (msg: InputMessage, s = a.socket) => svc.handle(msg, s);
@@ -38,7 +39,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   writes = [];
   typeText = vi.fn(async () => {});
-  svc = new InputService({ sink, typeText, log: { warn: vi.fn() } as never, now: Date.now });
+  svc = new InputService({
+    pointer: () => pointer,
+    typeText,
+    log: { warn: vi.fn() } as never,
+    now: Date.now,
+  });
 });
 afterEach(() => {
   svc.close();
@@ -122,12 +128,11 @@ describe('InputService', () => {
     expect(writes).toEqual([]);
   });
 
-  it('close() releases every held button and closes the sink', () => {
+  it('close() releases every held button', () => {
     send({ type: 'input.button', button: 'left', state: 'down' });
     writes = [];
     svc.close();
     expect(writes).toEqual([[key(BUTTON_CODES.left, 0), SYN]]);
-    expect(sink.close).toHaveBeenCalled();
   });
 
   it('types texts one at a time, in order, and reports a failure to that socket', async () => {
