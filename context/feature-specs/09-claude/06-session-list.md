@@ -34,8 +34,8 @@ Today the daemon keeps up to 8 sessions, but the tile and the alerts use only th
    2. The last `ai-title` line in the session's transcript. That is the name VS Code shows, for example "Phone controller for computer". Its format is internal, so it is read only in `status/claudeTranscript.ts`.
    3. The project's name. Two such sessions in one project become "Controller" and "Controller 2".
    - Read the last 256 KiB of the transcript at `UserPromptSubmit` and `Stop`, never before the hook has been answered. On this PC the last title was 1–26 KB from the end. If none is found, keep the one we have.
-   - Checks on the path: as in [01](01-session-details.md) step 8. Only the title is kept from the file.
-3. **Subagents don't change the state.** An event with an `agent_id` belongs to a subagent. Without this rule a working subagent clears "Needs input" on its session. This is step 3 of [01](01-session-details.md), done here because the list would be wrong without it.
+   - Checks on the path: `openTranscript` from [01](01-session-details.md) step 8. Only the title is kept from the file.
+3. **Subagents don't change the state.** An event with an `agent_id` belongs to a subagent. Already built, as step 3 of [01](01-session-details.md); nothing to do here.
 4. **Sessions that ended without saying so** (VS Code closed or crashed): after 30 minutes without an event, "Working" is shown as "No news", greyed, because a long command also looks like this. "Done" and "Stopped" are removed after 8 hours, "Needs input" and "No news" after 24. This is checked every minute, not only when another event comes.
 5. **More than 8 sessions:** drop the oldest "Done" or "Stopped" first, and one that needs input last.
 
@@ -63,13 +63,13 @@ Today the daemon keeps up to 8 sessions, but the tile and the alerts use only th
 - The present Claude tile stays as it is and shows the newest session.
 
 ## Dependencies
-- 05/03. Not 01 or 02: this can be built first.
-- No new hooks, so `install.sh` doesn't have to run again. The daemon has to be restarted.
+- 05/03 and [01](01-session-details.md) (the subagent rule and the transcript reader). Not 02.
+- No new hooks besides those of 01. The daemon has to be restarted.
 - An older deck refuses the new fields. Update it over the cable first.
 
 ## Check When Done
 - [ ] Tests: A needs input, B starts working → A stays on top and stays "Needs input".
-- [ ] Tests: a subagent's tool events don't change its session's state.
+- [x] Tests: a subagent's tool events don't change its session's state. (Done in 01.)
 - [ ] Tests: rows keep their order while three sessions send events in turn.
 - [ ] Tests: titles from the hook, from the transcript and from neither; a half line at the end; a path outside Claude's folder is refused.
 - [ ] Tests: 9 sessions, with the oldest needing input: it stays.
