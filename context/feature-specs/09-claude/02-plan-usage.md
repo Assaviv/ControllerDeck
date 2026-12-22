@@ -68,4 +68,4 @@ The report says how much the user works with Claude. It goes only to paired phon
 ### To know, for 03 and 04
 - A kept value can hold a limit whose `resetsAt` has passed. Its percentage is then too high.
 - Several rows can have the same `kind` (one per model), so `kind` + `label` identifies a row. `percent` can be over 100, and `limits` can be empty when there are only credits.
-- A daemon from before 09/02 doesn't know the key.
+- A daemon from before 09/02 closes the connection when a phone subscribes to this key. So 03 needs the daemon restarted before the new deck loads.
