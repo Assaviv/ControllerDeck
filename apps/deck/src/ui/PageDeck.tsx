@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode }
 import type { Page } from '@controllerdeck/protocol';
 import { isTileDragging } from './Grid';
 import { PageVisible } from '../state/status';
+import { NO_SWIPE_ATTR } from './gestures';
 
 /** Share of the width a swipe must travel to change page. */
 const FLIP = 0.18;
@@ -69,6 +70,7 @@ export function PageDeck(props: {
     if (!e.isPrimary) return;
     pressed = true;
     if (pages.length < 2) return;
+    if (e.target instanceof Element && e.target.closest(`[${NO_SWIPE_ATTR}]`)) return;
     start.current = { x: e.clientX, y: e.clientY, index, pointerId: e.pointerId, swiping: false };
   };
   const onPointerMove = (e: PointerEvent) => {
