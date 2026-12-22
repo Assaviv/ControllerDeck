@@ -62,6 +62,8 @@ describe('what a phone may allow (09/05)', () => {
       join(dir, 'innocent/settings.json'),
       join(dir, 'deck/devices.json'),
       join(dir, 'alias/devices.json'),
+      '~/.config/controllerdeck/devices.json',
+      '/home/x/.claude.json ',
     ])
       expect([p, can('Write', write(p), [join(dir, 'deck')])]).toEqual([p, false]);
     expect(can('Write', write(join(dir, 'decks.txt')), [join(dir, 'deck')])).toBe(true);

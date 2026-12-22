@@ -82,5 +82,5 @@ if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
 echo "Claude Code hooks added to ${SETTINGS}. Restart running Claude Code sessions to use them."
 echo "claude-ask.sh lets a phone answer permission requests and questions, once \"Answer Claude from"
-echo "this phone\" is turned on there and confirmed with the code this PC shows. Until then it does"
-echo "nothing."
+echo "this phone\" is turned on there and confirmed with the code this PC shows."
+echo "Until then it does nothing."

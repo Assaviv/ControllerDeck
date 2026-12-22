@@ -149,9 +149,7 @@ describe('the complete request in the sheet (09/05)', () => {
       .spyOn(Element.prototype, 'scrollIntoView')
       .mockReturnValue(Promise.resolve() as unknown as void);
     await open();
-    act(() =>
-      status.patch('claude', { sessions: [session(), { ...session(), sessionId: 's2' }] }),
-    );
+    act(() => status.patch('claude', { sessions: [session(), { ...session(), sessionId: 's2' }] }));
     expect(scroll).toHaveBeenCalled();
     act(() => claudePopupStore.getState().close());
     expect(screen.queryByTestId('claude-popup')).toBeNull();

@@ -34,6 +34,8 @@ function real(path: string): string {
 
 /** Claude's settings, in any project, and the given folders. */
 function isProtected(path: string, cwd: string | undefined, dirs: readonly string[]): boolean {
+  // Claude Code may read these as another path than the one checked here.
+  if (path.startsWith('~') || path !== path.trim()) return true;
   const asked = resolve(cwd ?? '/', path);
   return [asked, real(asked)].some(
     (p) =>

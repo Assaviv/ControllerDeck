@@ -540,6 +540,27 @@ Add Status tiles in edit mode and choose "Claude context", "Claude usage", "Clau
 - [ ] Usage: the same numbers as `/usage` in VS Code (see 09/02).
 - [ ] With TalkBack, a tile with a bar reads "Context, 62 percent".
 
+### 09/05 Answering Claude from the phone
+**First, in VS Code** (5 minutes, no phone needed). It wasn't possible to try this without VS Code's window. Make an empty folder with these two files, open it in VS Code and trust it:
+- `hook.sh` (`chmod +x`): `#!/bin/bash`, then `cat >/dev/null; for i in $(seq 120); do [ -e allow ] && { rm allow; echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'; exit; }; sleep 1; done`
+- `.claude/settings.json`: `{"permissions":{"ask":["Bash"]},"hooks":{"PermissionRequest":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hook.sh"}]}]}}`
+
+- [ ] Ask Claude: "Run with Bash: touch one.txt" → VS Code shows its prompt at once. Allow it there → Claude goes on at once.
+- [ ] "Run with Bash: touch two.txt", don't answer, and run `touch allow` in that folder → VS Code's prompt goes away and `two.txt` is there.
+
+If one of these fails, don't run the hook installer again (or remove `claude-ask.sh` from `~/.claude/settings.json`). Reading on the phone works without it.
+
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, reload the app on the phone over the cable (an old daemon closes the connection when the sheet asks for a request). Then run `scripts/hooks/install-claude-hooks.sh` and restart open Claude Code sessions, in VS Code with **Developer: Reload Window**.
+- [ ] Before turning it on: let Claude ask for a permission and open the sheet → the complete command, no buttons, "Answer on the PC".
+- [ ] Settings → "Answer Claude from this phone" → the PC shows a code and what it allows. A wrong code → "4 attempts left". The right one → on, and "May answer Claude" in Devices.
+- [ ] A permission, Allow from the phone: a short tap does nothing, holding it does → the prompt on the PC goes away and Claude goes on.
+- [ ] Deny from the phone → Claude says that it was denied.
+- [ ] A question with several choices, answered on the phone → Claude has the right answer.
+- [ ] A permission, answered on the PC with the sheet open → it goes away on the phone.
+- [ ] Pull out the cable while a request is open → the PC's prompt still works.
+- [ ] A request from a subagent → the sheet names it.
+- [ ] Turn it off on the phone → no code, and the buttons are gone from an open request.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
