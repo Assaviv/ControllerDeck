@@ -50,9 +50,15 @@ describe('tile props by type', () => {
 });
 
 describe('settings.enabledAddons', () => {
-  it('is optional; absent means each type its default (Button, Status and Slider on)', () => {
+  it('is optional; absent means each type its default (all but Trackpad and Keyboard on)', () => {
     expect(issues(withTile({}, {}))).toEqual([]);
-    expect([...enabledTileTypes({})]).toEqual(['button', 'status', 'slider']);
+    expect([...enabledTileTypes({})]).toEqual([
+      'button',
+      'status',
+      'slider',
+      'folder',
+      'page-link',
+    ]);
     expect(TILE_TYPES.button.defaultEnabled).toBe(true);
   });
 
@@ -100,6 +106,18 @@ describe('tileTypeInfos (catalog.tileTypes)', () => {
         title: 'Keyboard',
         description: TILE_TYPES.keyboard.description,
         defaultEnabled: false,
+      },
+      {
+        type: 'folder',
+        title: 'Folder',
+        description: TILE_TYPES.folder.description,
+        defaultEnabled: true,
+      },
+      {
+        type: 'page-link',
+        title: 'Page link',
+        description: TILE_TYPES['page-link'].description,
+        defaultEnabled: true,
       },
     ]);
   });

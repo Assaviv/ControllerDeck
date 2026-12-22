@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { Config } from './config.js';
+import { allTiles } from './folders.js';
 
 // Live PC state for status tiles (05/02). The deck subscribes by key; the daemon runs a
 // key's provider only while at least one socket is subscribed, and pushes `state.patch`.
@@ -252,18 +254,14 @@ export function stateKeyOf(p: StatusProps): StateKey | null {
   return p.source;
 }
 
-/** Git folders named by status tiles anywhere in a config: the only git keys a socket may
- * subscribe to. Takes plain tiles so it works on any config shape. */
-export function gitDirsInConfig(config: {
-  profiles: { pages: { tiles: { type: string; props: Record<string, unknown> }[] }[] }[];
-}): Set<string> {
+/** Git folders named by status tiles anywhere in a config (folders included): the only git
+ * keys a socket may subscribe to. */
+export function gitDirsInConfig(config: Pick<Config, 'profiles'>): Set<string> {
   const dirs = new Set<string>();
-  for (const profile of config.profiles)
-    for (const page of profile.pages)
-      for (const tile of page.tiles) {
-        if (tile.type !== 'status') continue;
-        const p = StatusProps.safeParse(tile.props);
-        if (p.success && p.data.repo) dirs.add(p.data.repo);
-      }
+  for (const tile of allTiles(config)) {
+    if (tile.type !== 'status') continue;
+    const p = StatusProps.safeParse(tile.props);
+    if (p.success && p.data.repo) dirs.add(p.data.repo);
+  }
   return dirs;
 }

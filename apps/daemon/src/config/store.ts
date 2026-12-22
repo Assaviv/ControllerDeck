@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { mkdir, readdir, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { watch, type FSWatcher } from 'chokidar';
-import { Config, type Tile, type TileAction } from '@controllerdeck/protocol';
+import { Config, allTiles, type Tile, type TileAction } from '@controllerdeck/protocol';
 import type { ActionValidator } from './actions.js';
 import { atomicWrite, type AtomicFs } from './atomic.js';
 import { defaultConfig } from './defaults.js';
@@ -127,19 +127,14 @@ export class ConfigStore extends EventEmitter {
     return { ok: true, config };
   }
 
-  /** The action saved on a tile, looked up across every profile and page. */
+  /** The action saved on a tile, looked up across every profile, page and folder. */
   resolveTileAction(tileId: string): TileAction | undefined {
     return this.findTile(tileId)?.action;
   }
 
-  /** A saved tile by id, across every profile and page. */
+  /** A saved tile by id, across every profile, page and folder. */
   findTile(tileId: string): Tile | undefined {
-    for (const profile of this.get().profiles) {
-      for (const page of profile.pages) {
-        const tile = page.tiles.find((t) => t.id === tileId);
-        if (tile) return tile;
-      }
-    }
+    for (const tile of allTiles(this.get())) if (tile.id === tileId) return tile;
     return undefined;
   }
 
@@ -228,14 +223,10 @@ export class ConfigStore extends EventEmitter {
   private check(input: unknown): Check {
     const parsed = Config.safeParse(input);
     if (!parsed.success) return { ok: false, error: schemaError(parsed.error) };
-    for (const profile of parsed.data.profiles) {
-      for (const page of profile.pages) {
-        for (const tile of page.tiles) {
-          if (!tile.action) continue;
-          const r = this.opts.validateAction(tile.action.connector, tile.action.params);
-          if (!r.ok) return { ok: false, error: `tile ${tile.id}: ${r.error}` };
-        }
-      }
+    for (const tile of allTiles(parsed.data)) {
+      if (!tile.action) continue;
+      const r = this.opts.validateAction(tile.action.connector, tile.action.params);
+      if (!r.ok) return { ok: false, error: `tile ${tile.id}: ${r.error}` };
     }
     return { ok: true, config: parsed.data };
   }
