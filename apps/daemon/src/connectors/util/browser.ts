@@ -36,5 +36,5 @@ export async function openUrl(ctx: ConnectorContext, url: string, browser?: stri
   if (desktopEntries().get(browser)?.browser !== true)
     throw new ConnectorError(`Browser not installed: ${browser}`);
   // gtk-launch passes the URL to the app's Exec line (%u), like the desktop does.
-  await ctx.exec('gtk-launch', [browser, url]);
+  await ctx.exec('gtk-launch', [browser, url], { ignoreOutput: true });
 }
