@@ -5,7 +5,7 @@ Today one tile shows whether Claude is working, waiting or done ([05/03](../05-a
 | # | Sub-feature | Layer | Depends on | Status | PR |
 |---|---|---|---|---|---|
 | 01 | [Session details](01-session-details.md) | Install + Daemon + Protocol | 05/03 | 🟨 Implemented, tests green; PC/phone check pending | `feat/claude-session-details` |
-| 02 | [Plan usage](02-plan-usage.md) | Daemon + Protocol | – | ⬜ Not started | |
+| 02 | [Plan usage](02-plan-usage.md) | Daemon + Protocol | – | 🟨 Implemented, tests green; checks by hand pending | `feat/claude-plan-usage` |
 | 03 | [Tiles, overview and detail sheet](03-tiles-and-sheet.md) | Deck | 01, 02 | ⬜ Not started | |
 | 04 | [Alerts](04-alerts.md) | Deck + Daemon | 01, 02 | ⬜ Not started | |
 | 05 | [Answering from the phone](05-answer-from-phone.md) | Install + Daemon + Protocol + Deck | 01, 03 | ⬜ Not started | |

@@ -519,6 +519,13 @@ Setup: `corepack pnpm -r build`, **restart the daemon**, then reload the app on 
 - [ ] Context, with 09/03 or by reading the `claude` value from the daemon: within 3 points of what VS Code shows. If not, write the reason in the spec.
 - [ ] A task with about 200 tool calls feels as fast as before the new hook. Compare the same task with and without the `"async": true` entry.
 
+### 09/02 Plan usage (Claude Code)
+Setup: `corepack pnpm -r build` and **restart the daemon**. Nothing shows on the phone until 09/03 adds the tiles, so do these checks then.
+- [ ] The two percentages and reset times match `/usage` in VS Code at the same moment.
+- [ ] After a day of use: no extra session on the phone, in Claude Code's session list (`claude --resume`) or in VS Code.
+- [ ] Leave the tile open for several hours without using Claude: the percentages don't rise.
+- [ ] With the app closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes, so the daemon started no `claude`.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
