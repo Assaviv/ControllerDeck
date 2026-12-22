@@ -1,5 +1,7 @@
 import {
   GRID_LIMITS,
+  folderPage,
+  withFolderPage,
   type Config,
   type Page,
   type Tile,
@@ -156,13 +158,20 @@ export function clampSize(pos: TilePos, cols: number, rows: number) {
 
 // ---------- Config helpers ----------
 
-/** Returns a new config with page `pageId` replaced by `next`. */
+/** Returns a new config with page `pageId` (a page, or the one inside a folder) replaced. */
 export function replacePage(config: Config, pageId: string, next: Page): Config {
+  const swap = (page: Page): Page =>
+    page.id === pageId
+      ? next
+      : {
+          ...page,
+          tiles: page.tiles.map((t) => {
+            const inner = folderPage(t);
+            return inner ? withFolderPage(t, swap(inner)) : t;
+          }),
+        };
   return {
     ...config,
-    profiles: config.profiles.map((p) => ({
-      ...p,
-      pages: p.pages.map((g) => (g.id === pageId ? next : g)),
-    })),
+    profiles: config.profiles.map((p) => ({ ...p, pages: p.pages.map(swap) })),
   };
 }

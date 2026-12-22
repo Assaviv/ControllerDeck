@@ -1,20 +1,17 @@
 import { z } from 'zod';
-import { ConnectorId } from './ids.js';
+import { ConnectorId, Id } from './ids.js';
+import { MAX_FOLDER_DEPTH, folderPage } from './folders.js';
 import { TILE_TYPES, TILE_TYPE_IDS, isTileType } from './tiles.js';
 
 // The config document stored on the PC (`~/.config/controllerdeck/config.json`).
-// Structure: profiles[] → pages[] → tiles[]. Every id is unique across the whole config,
+// Structure: profiles[] → pages[] → tiles[], and a folder tile holds a page of its own
+// (folders.ts has the helpers that walk all of them). Every id is unique across the whole config,
 // so the daemon can resolve `invoke{tileId}` without knowing which page it is on.
 
 export const GRID_LIMITS = { minCols: 2, maxCols: 8, minRows: 2, maxRows: 12 } as const;
 export const MAX_PROFILES = 32;
 export const MAX_PAGES_PER_PROFILE = 32;
 
-const Id = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(/^[A-Za-z0-9_-]+$/);
 const Name = z.string().trim().min(1).max(64);
 
 export const TileAction = z.strictObject({
@@ -29,80 +26,114 @@ export const TilePos = z.strictObject({
   h: z.number().int().min(1),
 });
 
-export const Tile = z
-  .strictObject({
-    id: Id,
-    /**
-     * Tile add-on type (`TILE_TYPES` in tiles.ts), e.g. `button`. A plain string here so the
-     * TS type stays open for the deck's registry; the refinement below rejects unknown types.
-     */
-    type: z
-      .string()
-      .min(1)
-      .max(32)
-      .regex(/^[a-z][a-z0-9-]*$/),
-    pos: TilePos,
-    label: z.string().max(64).optional(),
-    icon: z.string().max(64).optional(),
-    color: z.string().max(32).optional(),
-    props: z.record(z.string(), z.unknown()).default({}),
-    action: TileAction.optional(),
-  })
-  // `props` by `type`: checked here (not only in Config) so any tile parse gets it, and the
-  // issue path points at the field (`…tiles.3.props.source`).
-  .superRefine((tile, ctx) => {
-    if (!isTileType(tile.type)) {
-      ctx.addIssue({ code: 'custom', path: ['type'], message: `Unknown tile type ${tile.type}` });
-      return;
-    }
-    const r = TILE_TYPES[tile.type].propsSchema.safeParse(tile.props);
-    for (const issue of r.error?.issues ?? []) {
-      ctx.addIssue({ code: 'custom', path: ['props', ...issue.path], message: issue.message });
-    }
-  });
-
 export const Grid = z.strictObject({
   cols: z.number().int().min(GRID_LIMITS.minCols).max(GRID_LIMITS.maxCols),
   rows: z.number().int().min(GRID_LIMITS.minRows).max(GRID_LIMITS.maxRows),
 });
 
-export const Page = z
-  .strictObject({
-    id: Id,
-    name: Name,
-    grid: Grid,
-    tiles: z.array(Tile).max(GRID_LIMITS.maxCols * GRID_LIMITS.maxRows),
-  })
-  .superRefine((page, ctx) => {
-    const { cols, rows } = page.grid;
-    const occupied = new Map<number, string>();
-    page.tiles.forEach((tile, i) => {
-      const { x, y, w, h } = tile.pos;
-      if (x + w > cols || y + h > rows) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['tiles', i, 'pos'],
-          message: `Tile ${tile.id} is outside the ${cols}×${rows} grid`,
-        });
-        return;
-      }
-      for (let cy = y; cy < y + h; cy++) {
-        for (let cx = x; cx < x + w; cx++) {
-          const cell = cy * cols + cx;
-          const other = occupied.get(cell);
-          if (other !== undefined) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['tiles', i, 'pos'],
-              message: `Tile ${tile.id} overlaps tile ${other}`,
-            });
-            return;
-          }
-          occupied.set(cell, tile.id);
+/** `folder`: the props schema of a folder tile here, or null where folders may not go. */
+function tileSchema(folder: z.ZodType | null) {
+  return (
+    z
+      .strictObject({
+        id: Id,
+        /**
+         * Tile add-on type (`TILE_TYPES` in tiles.ts), e.g. `button`. A plain string here so the
+         * TS type stays open for the deck's registry; the refinement below rejects unknown types.
+         */
+        type: z
+          .string()
+          .min(1)
+          .max(32)
+          .regex(/^[a-z][a-z0-9-]*$/),
+        pos: TilePos,
+        label: z.string().max(64).optional(),
+        icon: z.string().max(64).optional(),
+        color: z.string().max(32).optional(),
+        props: z.record(z.string(), z.unknown()).default({}),
+        action: TileAction.optional(),
+      })
+      // `props` by `type`: checked here (not only in Config) so any tile parse gets it, and the
+      // issue path points at the field (`…tiles.3.props.source`).
+      .superRefine((tile, ctx) => {
+        if (!isTileType(tile.type)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['type'],
+            message: `Unknown tile type ${tile.type}`,
+          });
+          return;
         }
-      }
+        const isFolder = tile.type === 'folder';
+        if (isFolder && !folder) {
+          tile.props = {};
+          ctx.addIssue({
+            code: 'custom',
+            path: ['type'],
+            message: `Folders can be nested at most ${MAX_FOLDER_DEPTH} deep`,
+          });
+          return;
+        }
+        const schema = isFolder && folder ? folder : TILE_TYPES[tile.type].propsSchema;
+        const r = schema.safeParse(tile.props);
+        // Keep the parsed page (defaults filled in). A refused one is emptied: the refinements of
+        // the whole config still run after this and must never walk unchecked input.
+        if (isFolder) tile.props = r.success ? (r.data as Record<string, unknown>) : {};
+        for (const issue of r.error?.issues ?? []) {
+          ctx.addIssue({ code: 'custom', path: ['props', ...issue.path], message: issue.message });
+        }
+      })
+  );
+}
+
+function pageSchema(tile: ReturnType<typeof tileSchema>) {
+  return z
+    .strictObject({
+      id: Id,
+      name: Name,
+      grid: Grid,
+      tiles: z.array(tile).max(GRID_LIMITS.maxCols * GRID_LIMITS.maxRows),
+    })
+    .superRefine((page, ctx) => {
+      const { cols, rows } = page.grid;
+      const occupied = new Map<number, string>();
+      page.tiles.forEach((tile, i) => {
+        const { x, y, w, h } = tile.pos;
+        if (x + w > cols || y + h > rows) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['tiles', i, 'pos'],
+            message: `Tile ${tile.id} is outside the ${cols}×${rows} grid`,
+          });
+          return;
+        }
+        for (let cy = y; cy < y + h; cy++) {
+          for (let cx = x; cx < x + w; cx++) {
+            const cell = cy * cols + cx;
+            const other = occupied.get(cell);
+            if (other !== undefined) {
+              ctx.addIssue({
+                code: 'custom',
+                path: ['tiles', i, 'pos'],
+                message: `Tile ${tile.id} overlaps tile ${other}`,
+              });
+              return;
+            }
+            occupied.set(cell, tile.id);
+          }
+        }
+      });
     });
-  });
+}
+
+// One schema per folder level, built from the deepest up, instead of a recursive one: input
+// nested without end is refused at the limit and never recursed into.
+let nested = tileSchema(null);
+for (let level = 0; level < MAX_FOLDER_DEPTH; level++) {
+  nested = tileSchema(z.strictObject({ page: pageSchema(nested) }));
+}
+export const Tile = nested;
+export const Page = pageSchema(Tile);
 
 export const Profile = z.strictObject({
   id: Id,
@@ -234,14 +265,20 @@ export const Config = z
       if (seen.has(id)) ctx.addIssue({ code: 'custom', path, message: `Duplicate id ${id}` });
       seen.add(id);
     };
+    const dupPage = (page: Page, path: (string | number)[]) => {
+      dup(page.id, [...path, 'id']);
+      page.tiles.forEach((tile, t) => {
+        dup(tile.id, [...path, 'tiles', t, 'id']);
+        const inner = folderPage(tile);
+        if (inner) dupPage(inner, [...path, 'tiles', t, 'props', 'page']);
+      });
+    };
     config.profiles.forEach((profile, p) => {
       dup(profile.id, ['profiles', p, 'id']);
       profile.pages.forEach((page, g) => {
-        dup(page.id, ['profiles', p, 'pages', g, 'id']);
+        // Rules may only point at top-level pages, never at a folder's.
         pageIds.add(page.id);
-        page.tiles.forEach((tile, t) =>
-          dup(tile.id, ['profiles', p, 'pages', g, 'tiles', t, 'id']),
-        );
+        dupPage(page, ['profiles', p, 'pages', g]);
       });
     });
     if (!config.profiles.some((p) => p.id === config.activeProfileId)) {

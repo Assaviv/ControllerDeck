@@ -403,6 +403,23 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app on the phone
 - [x] Voice typing: tap the mic (allow the microphone the first time), say a short English sentence → the words appear in the field. "Didn’t catch that" every time → turn on **Mic access** in the phone's quick settings.
 - [ ] Turn on **Press Enter after the text** → typing a command in a terminal runs it. With ydotoold stopped → the tile shows "ydotoold not running" and keeps the text.
 
+### 05/06 Folders + page links
+
+Update the PC first, then reload the app on the phone. If **Folder** or **Page link** is missing from "+", switch it on in Settings → Add-ons.
+
+- [ ] Edit mode → "+" → **Folder**, tap it, add six tiles inside, Save. On the deck: tap the folder → they are in the same cells as in edit mode, and each one works.
+- [ ] Android's **Back** (gesture and button) closes the folder, one level at a time. On a page without an open folder it leaves the app as before.
+- [ ] The back arrow at the top left does the same; after using it, one Back leaves the app (no "empty" Back in between).
+- [ ] Trackpad, slider, status, Claude and keyboard tiles all work inside a folder. The phone keyboard doesn't break the folder's layout.
+- [ ] Swipe with a folder open → the next page; swipe back → the page, with the folder closed. A context rule that switches the page does the same.
+- [ ] Folder open on the phone, delete it on the PC and Save → the phone shows the page.
+- [ ] Edit mode: the pencil in the bar edits the folder's own label, icon and colour; the ruler its size. Also in landscape and in the PC browser.
+- [ ] Long-press a tile inside a folder on the deck and drag it → the new order is still there after a reload.
+- [ ] Delete a folder with tiles in it → a message says how many; Discard brings it back.
+- [ ] A folder in a folder in a folder works; inside the third, "+" doesn't offer Folder.
+- [ ] **Page link** to a page, and to a profile → switches, also with the cable out (and Bluetooth off).
+- [ ] Delete the page a link opens → the link is marked and Save waits until it points elsewhere.
+
 ### 05/07 Sound effects
 Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's **media** volume up (the sounds use it, not the ringer).
 - [ ] Close the app fully and open it again, then tap a button → the **very first** tap already clicks.

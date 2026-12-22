@@ -7,17 +7,21 @@ import { initSound, setEffectsVolume } from './device/sound';
 import { initVoice, setVoice, setVoiceVolume } from './device/voice';
 import { setKeepAwake } from './device/wakelock';
 import { ConnectionBadge } from './ui/ConnectionBadge';
-import { Grid, isTileDragging, type PageTarget } from './ui/Grid';
+import { isTileDragging, type PageTarget } from './ui/Grid';
+import { DeckPage } from './ui/DeckPage';
 import { isDeckPressed, PageDeck } from './ui/PageDeck';
 import {
   activePages,
   followEditSessions,
   navStore,
+  openFolders,
   pageIndex,
   profileOfPage,
+  shownPage,
   useNav,
   viewedProfile,
 } from './state/nav';
+import { useFolderHistory } from './state/folderHistory';
 import { SettingsSheet } from './ui/SettingsSheet';
 import { BluetoothSetup } from './ui/BluetoothSetup';
 import { openSetup, resumeSetup } from './device/bluetoothSetup';
@@ -92,6 +96,10 @@ export function App() {
   const pages = activePages(config, nav);
   const index = pageIndex(config, nav);
   const page = pages[index];
+  const folders = useNav((s) => s.folders);
+  useFolderHistory(
+    useConfig((s) => openFolders(shownPage(s.draft ?? s.config, nav), folders).length),
+  );
   const canEdit = auth.phase === 'ready' && !stale && !!page;
   const focused = useFocus((s) => s.ctx?.window ?? null);
   const mark = useStore(autoSwitch.mark, (s) => s.mark);
@@ -131,7 +139,8 @@ export function App() {
   const go = (profileId: string, pageId?: string) => {
     const store = navStore.getState();
     const samePage = !pageId || store.pageByProfile[profileId] === pageId;
-    if (profile?.id === profileId && samePage) return;
+    // Already there: only an open folder is in the way.
+    if (profile?.id === profileId && samePage) return store.setFolders([]);
     autoSwitch.noteManual();
     if (pageId) store.setPage(profileId, pageId);
     else store.setProfile(profileId);
@@ -178,7 +187,7 @@ export function App() {
               hint={autoMark && <AutoMark app={autoMark.app} />}
               onIndex={(i) => profile && go(profile.id, pages[i]!.id)}
               render={(p) => (
-                <Grid
+                <DeckPage
                   page={p}
                   disabled={auth.phase !== 'ready' || stale}
                   onReorder={(next) => config && quickSave(replacePage(config, next.id, next))}

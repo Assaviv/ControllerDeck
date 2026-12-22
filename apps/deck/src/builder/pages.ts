@@ -2,9 +2,14 @@ import { nanoid } from 'nanoid';
 import {
   MAX_PAGES_PER_PROFILE,
   MAX_PROFILES,
+  allTiles,
+  folderPage,
+  mapTiles,
+  withFolderPage,
   type Config,
   type Page,
   type Profile,
+  type Tile,
 } from '@controllerdeck/protocol';
 
 // Pure page/profile edits on a config (03/06). Each returns a new Config, or null when the
@@ -25,68 +30,68 @@ export const emptyPage = (name: string): Page => ({
   tiles: [],
 });
 
-/** Copy of a page with fresh ids for it and its tiles. `ids` collects old → new page ids. */
+/** The tile with a new id, and a new id for the page inside a folder (not for its tiles). */
+export function freshId(tile: Tile): Tile {
+  const inner = folderPage(tile);
+  const next = { ...tile, id: nanoid() };
+  return inner ? withFolderPage(next, { ...inner, id: nanoid() }) : next;
+}
+
+/**
+ * Copy of a page with fresh ids for it and its tiles, inside folders too. `ids` collects old →
+ * new page ids.
+ */
 function clonePage(page: Page, name = page.name, ids?: Map<string, string>): Page {
   const id = nanoid();
   ids?.set(page.id, id);
-  return {
-    ...structuredClone(page),
-    id,
-    name,
-    tiles: page.tiles.map((t) => ({ ...structuredClone(t), id: nanoid() })),
-  };
+  return { ...mapTiles(structuredClone(page), freshId), id, name };
+}
+
+/** Where a tile leads: a page-link tile, or a button with a "Go to page" action. */
+function linkOf(t: Tile): Record<string, unknown> | undefined {
+  if (t.type === 'page-link') return t.props;
+  return t.action?.connector === 'flow.page' ? t.action.params : undefined;
 }
 
 /**
- * Points `flow.page` buttons at the copies (used when duplicating a profile): page links via
+ * Points page links at the copies (used when duplicating a profile): page links via
  * `pages` (old → new page id), profile links via `profiles` (old → new profile id).
  */
 function remapLinks(page: Page, pages: Map<string, string>, profiles: Map<string, string>): Page {
-  return {
-    ...page,
-    tiles: page.tiles.map((t) => {
-      if (t.action?.connector !== 'flow.page') return t;
-      const params = { ...t.action.params };
-      let changed = false;
-      for (const [key, ids] of [
-        ['pageId', pages],
-        ['profileId', profiles],
-      ] as const) {
-        const v = params[key];
-        if (typeof v === 'string' && ids.has(v)) {
-          params[key] = ids.get(v);
-          changed = true;
-        }
-      }
-      return changed ? { ...t, action: { ...t.action, params } } : t;
-    }),
-  };
+  return mapTiles(page, (t) => {
+    const link = linkOf(t);
+    if (!link) return t;
+    const params = { ...link };
+    for (const [key, ids] of [
+      ['pageId', pages],
+      ['profileId', profiles],
+    ] as const) {
+      const v = params[key];
+      if (typeof v === 'string' && ids.has(v)) params[key] = ids.get(v);
+    }
+    return t.type === 'page-link'
+      ? { ...t, props: params }
+      : { ...t, action: { ...t.action!, params } };
+  });
 }
 
 /**
- * `flow.page` buttons whose page or profile no longer exists (deleted in this draft), by
- * tile id → message. The editor marks them and Save stays off until they are fixed: a
- * dangling link would do nothing on the deck.
+ * Page links (tiles and `flow.page` buttons) whose page or profile no longer exists (deleted
+ * in this draft), by tile id → message. The editor marks them and Save stays off until they
+ * are fixed: a dangling link would do nothing on the deck.
  */
 export function brokenPageLinks(c: Config): Map<string, string> {
   const pages = new Set(c.profiles.flatMap((p) => p.pages.map((g) => g.id)));
   const profiles = new Set(c.profiles.map((p) => p.id));
   const out = new Map<string, string>();
-  for (const profile of c.profiles) {
-    for (const page of profile.pages) {
-      for (const t of page.tiles) {
-        if (t.action?.connector !== 'flow.page') continue;
-        const { pageId, profileId } = t.action.params as { pageId?: unknown; profileId?: unknown };
-        if (typeof pageId === 'string' && !pages.has(pageId)) {
-          out.set(t.id, 'it opens a page that was deleted; pick another page');
-        } else if (
-          pageId === undefined &&
-          typeof profileId === 'string' &&
-          !profiles.has(profileId)
-        ) {
-          out.set(t.id, 'it opens a profile that was deleted; pick another profile');
-        }
-      }
+  for (const t of allTiles(c)) {
+    const link = linkOf(t);
+    if (!link) continue;
+    const { pageId, profileId } = link;
+    if (typeof pageId === 'string' && !pages.has(pageId)) {
+      out.set(t.id, 'it opens a page that was deleted; pick another page');
+    } else if (pageId === undefined && typeof profileId === 'string' && !profiles.has(profileId)) {
+      out.set(t.id, 'it opens a profile that was deleted; pick another profile');
     }
   }
   return out;

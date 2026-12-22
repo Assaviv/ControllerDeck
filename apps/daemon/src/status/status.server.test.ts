@@ -51,17 +51,21 @@ describe('state.* over a real WebSocket', () => {
     return c;
   };
 
-  const withGitTile = (config: Config, repo: string | null): Config => {
+  const withGitTile = (config: Config, repo: string | null, inFolder = false): Config => {
     const profile = config.profiles[0]!;
     const page = profile.pages[0]!;
     const tiles = page.tiles.filter((t) => t.id !== 'git-tile');
-    if (repo)
-      tiles.push({
-        id: 'git-tile',
-        type: 'status',
-        pos: { x: 0, y: page.grid.rows - 1, w: 1, h: 1 },
-        props: { source: 'git', format: 'text', repo },
-      });
+    const pos = { x: 0, y: page.grid.rows - 1, w: 1, h: 1 };
+    if (repo) {
+      const props = { source: 'git', format: 'text', repo };
+      const inner = [{ id: 'nested', type: 'status', pos: { ...pos, y: 0 }, props }];
+      const folder = { id: 'in-f', name: 'F', grid: { cols: 2, rows: 2 }, tiles: inner };
+      tiles.push(
+        inFolder
+          ? { id: 'git-tile', type: 'folder', pos, props: { page: folder } }
+          : { id: 'git-tile', type: 'status', pos, props },
+      );
+    }
     return {
       ...config,
       profiles: [{ ...profile, pages: [{ ...page, tiles }, ...profile.pages.slice(1)] }],
@@ -89,13 +93,17 @@ describe('state.* over a real WebSocket', () => {
     await until(() => !emits.has('sys.cpu'));
   });
 
-  it('allows a git folder only while a status tile names it', async () => {
+  it.each([
+    ['on a page', false],
+    ['inside a folder', true],
+  ])('allows a git folder only while a status tile %s names it', async (_name, inFolder) => {
+    provider.stop.mockClear();
     const c = await authed();
     c.send({ type: 'state.subscribe', keys: ['git:/srv/repo'] });
     expect(await c.next()).toMatchObject({ type: 'error', code: 'state.forbidden' });
 
     const r = await app.config.put(
-      withGitTile(app.config.get(), '/srv/repo'),
+      withGitTile(app.config.get(), '/srv/repo', inFolder),
       app.config.get().rev,
     );
     expect(r.ok).toBe(true);

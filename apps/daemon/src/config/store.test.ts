@@ -318,3 +318,49 @@ describe('with the real connector registry', () => {
     expect(real('shell.run', {}).ok).toBe(false);
   });
 });
+
+describe('tiles inside folders', () => {
+  const folder = (id: string, tiles: unknown[]) => ({
+    ...button(id, 0, 0),
+    type: 'folder',
+    props: { page: { id: `${id}-page`, name: 'F', grid: { cols: 2, rows: 2 }, tiles } },
+  });
+  const open = (url: string) => ({ connector: 'web.open', params: { url } });
+
+  it('are found by id, so taps and sliders work', async () => {
+    const base = await make().load();
+    const slider = {
+      ...button('vol', 1, 0),
+      type: 'slider',
+      props: { target: 'volume', orientation: 'vertical', style: 'bar' },
+    };
+    const tiles = [folder('f', [folder('g', [button('deep', 0, 0, open('https://a.b')), slider])])];
+    expect(await store.put(withTiles(base, tiles), 0)).toMatchObject({ ok: true });
+    expect(store.resolveTileAction('deep')).toEqual(open('https://a.b'));
+    expect(store.findTile('vol')?.type).toBe('slider');
+    expect(store.findTile('nope')).toBeUndefined();
+  });
+
+  it('have their actions checked on save', async () => {
+    const base = await make().load();
+    const put = (action: unknown) =>
+      store.put(withTiles(base, [folder('f', [button('bad', 0, 0, action)])]), 0);
+    expect(await put(open('file:///etc/passwd'))).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      error: expect.stringMatching(/^tile bad: /),
+    });
+    expect(await put({ connector: 'no.such', params: {} })).toMatchObject({ ok: false });
+    expect(store.get().rev).toBe(0);
+  });
+
+  it('nested deeper than 3 are refused on save', async () => {
+    const base = await make().load();
+    const deep = (n: number): unknown => (n ? folder(`f${n}`, [deep(n - 1)]) : button('b', 0, 0));
+    expect(await store.put(withTiles(base, [deep(4)]), 0)).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/nested at most 3 deep/),
+    });
+    expect(await store.put(withTiles(base, [deep(3)]), 0)).toMatchObject({ ok: true });
+  });
+});

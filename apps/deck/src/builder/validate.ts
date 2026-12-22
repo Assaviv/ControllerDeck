@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   TILE_TYPES,
+  allTiles,
   isTileType,
   type CatalogEntry,
   type Config,
@@ -165,35 +166,27 @@ export function tilePropsProblem(tile: Pick<Tile, 'type' | 'props'>): string | u
 
 /**
  * The first problem of each tile in the draft, by tile id: props that don't fit the tile's
- * type, then the action. Includes "Go to page" buttons whose page / profile was deleted.
+ * type, then the action. Includes page links whose page / profile was deleted,
+ * and tiles inside folders.
  */
 export function invalidTiles(config: Config | null, lookup: Lookup): Map<string, string> {
   const out = new Map<string, string>();
   const broken = config ? brokenPageLinks(config) : new Map<string, string>();
-  for (const profile of config?.profiles ?? []) {
-    for (const page of profile.pages) {
-      for (const tile of page.tiles) {
-        const props = tilePropsProblem(tile);
-        if (props) {
-          out.set(tile.id, props);
-          continue;
-        }
-        if (!tile.action) continue;
-        const link = broken.get(tile.id);
-        if (link) {
-          out.set(tile.id, link);
-          continue;
-        }
-        const entry = lookup(tile.action.connector);
-        if (!entry) {
-          out.set(tile.id, 'This action is not available on the PC');
-          continue;
-        }
-        const errors = validateParams(entry, tile.action.params ?? {}, lookup);
-        const first = Object.entries(errors)[0];
-        if (first) out.set(tile.id, first[0] ? `${first[0]}: ${first[1]}` : first[1]);
-      }
+  for (const tile of config ? allTiles(config) : []) {
+    const problem = tilePropsProblem(tile) ?? broken.get(tile.id);
+    if (problem) {
+      out.set(tile.id, problem);
+      continue;
     }
+    if (!tile.action) continue;
+    const entry = lookup(tile.action.connector);
+    if (!entry) {
+      out.set(tile.id, 'This action is not available on the PC');
+      continue;
+    }
+    const errors = validateParams(entry, tile.action.params ?? {}, lookup);
+    const first = Object.entries(errors)[0];
+    if (first) out.set(tile.id, first[0] ? `${first[0]}: ${first[1]}` : first[1]);
   }
   return out;
 }

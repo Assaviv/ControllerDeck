@@ -42,6 +42,8 @@ export interface TileRenderProps {
   disabled: boolean;
   /** Page switching on the phone; true when the switch happened. */
   onNavigate?: (target: PageTarget) => boolean;
+  /** Opens this folder tile's grid in place of the current one. */
+  onOpenFolder?: (tileId: string) => void;
 }
 
 /**

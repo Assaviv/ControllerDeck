@@ -175,7 +175,8 @@ export function GridEditor(props: {
   page: Page;
   onChange: (page: Page) => void;
   onAdd: (at: Cell) => void;
-  onTileMenu: (tile: Tile) => void;
+  /** A tile was tapped; `held`: long-pressed and let go without moving it. */
+  onTileMenu: (tile: Tile, held?: boolean) => void;
   /** The tile open in the inspector (highlighted). */
   selectedId?: string | null;
   /** Tiles whose settings are invalid (red outline). */
@@ -268,7 +269,7 @@ export function GridEditor(props: {
     const { dx, dy } = cells(e.delta.x, e.delta.y);
     if (dx === 0 && dy === 0) {
       // Held still (touch long-press) and released: open the tile menu.
-      if (d.kind === 'move') props.onTileMenu(tile);
+      if (d.kind === 'move') props.onTileMenu(tile, true);
       return;
     }
     const pos = target(tile, d.kind, page, dx, dy);

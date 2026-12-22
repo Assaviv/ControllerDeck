@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Id } from './ids.js';
 import { StatusProps } from './status.js';
 import { SliderProps } from './slider.js';
 import { KeyboardProps, TrackpadProps } from './input.js';
@@ -6,6 +7,22 @@ import { KeyboardProps, TrackpadProps } from './input.js';
 // Tile add-on types (05/01). Each type's props schema lives here, in the shared package, so
 // the daemon validates a tile's `props` on `config.put` with the same rules the deck uses.
 // The deck adds the UI half (icon, sizes, Render, Editor) in `apps/deck/src/tiles/`.
+
+/**
+ * A folder's nested page. Only its presence is checked here: the page itself is validated by
+ * `Tile` in config.ts, which knows how deep the folder is.
+ */
+export const FolderProps = z.strictObject({ page: z.record(z.string(), z.unknown()) });
+
+/**
+ * Where a page-link tile goes. With both set the page wins, like `flow.page`. Neither: not set
+ * up yet, the tile does nothing (like a button without an action).
+ */
+export const PageLinkProps = z.strictObject({
+  pageId: Id.optional(),
+  profileId: Id.optional(),
+});
+export type PageLinkProps = z.infer<typeof PageLinkProps>;
 
 export interface TileTypeSpec {
   title: string;
@@ -56,6 +73,19 @@ export const TILE_TYPES = {
       'Type text on the phone and send it to the focused window, plus quick keys like Esc, Tab and the arrows.',
     propsSchema: KeyboardProps,
     defaultEnabled: false,
+  },
+  folder: {
+    title: 'Folder',
+    description:
+      'Opens a grid of its own, for tiles you want one tap away. In edit mode, tap it to edit what is inside.',
+    propsSchema: FolderProps,
+    defaultEnabled: true,
+  },
+  'page-link': {
+    title: 'Page link',
+    description: 'Jumps to another page or profile on the phone.',
+    propsSchema: PageLinkProps,
+    defaultEnabled: true,
   },
 } as const satisfies Record<string, TileTypeSpec>;
 
