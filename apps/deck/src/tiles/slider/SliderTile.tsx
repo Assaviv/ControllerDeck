@@ -66,13 +66,13 @@ function SliderFace(props: {
           <Dial fraction={fraction} scroll={scroll} />
         ) : (
           <div
-            className={`relative overflow-hidden rounded-full bg-black/25 ${vertical ? 'h-full w-8' : 'h-8 w-full'}`}
+            className={`relative overflow-hidden rounded-xl bg-black/25 ${vertical ? 'h-full w-1/2 min-w-8 max-w-24' : 'h-1/2 min-h-8 max-h-24 w-full'}`}
           >
             {fraction !== null &&
               (scroll ? (
                 <span
                   data-testid="slider-thumb"
-                  className={`absolute rounded-full bg-current ${vertical ? 'inset-x-1 h-3' : 'inset-y-1 w-3'}`}
+                  className={`absolute rounded-md bg-current ${vertical ? 'inset-x-1 h-3' : 'inset-y-1 w-3'}`}
                   style={
                     vertical
                       ? { bottom: `calc(${f * 100}% - 6px)` }
