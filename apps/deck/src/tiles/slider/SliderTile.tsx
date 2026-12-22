@@ -66,7 +66,7 @@ function SliderFace(props: {
           <Dial fraction={fraction} scroll={scroll} />
         ) : (
           <div
-            className={`relative overflow-hidden rounded-full bg-black/25 ${vertical ? 'h-full w-8' : 'h-8 w-full'}`}
+            className={`relative overflow-hidden rounded-full bg-black/25 ${vertical ? 'h-full w-1/2 min-w-8 max-w-24' : 'h-1/2 min-h-8 max-h-24 w-full'}`}
           >
             {fraction !== null &&
               (scroll ? (
