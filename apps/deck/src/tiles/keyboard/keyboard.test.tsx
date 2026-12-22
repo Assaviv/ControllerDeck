@@ -150,6 +150,7 @@ describe('Keyboard tile: voice typing', () => {
     fireEvent.click(screen.getByLabelText('Voice typing'));
     const rec = FakeRecognition.last!;
     expect(rec.interimResults).toBe(true);
+    expect(rec.lang).toBe('en-US'); // whatever the phone's language is
     expect(screen.getByLabelText('Stop voice typing').getAttribute('aria-pressed')).toBe('true');
     act(() => rec.say('status ', 'please'));
     expect(field().value).toBe('git status please');
@@ -167,5 +168,14 @@ describe('Keyboard tile: voice typing', () => {
     fireEvent.click(screen.getByLabelText('Voice typing'));
     act(() => FakeRecognition.last!.onerror?.({ error: 'not-allowed' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Microphone blocked/);
+  });
+
+  it('says so when speech was heard but not recognised', () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition = FakeRecognition;
+    show(kb());
+    fireEvent.click(screen.getByLabelText('Voice typing'));
+    act(() => FakeRecognition.last!.onend?.());
+    expect(screen.getByRole('alert').textContent).toMatch(/catch that/);
+    expect(screen.getByLabelText('Voice typing')).toBeTruthy();
   });
 });

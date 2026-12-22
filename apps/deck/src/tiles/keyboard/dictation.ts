@@ -33,12 +33,18 @@ function recognitionCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
+/** Fixed, not the phone's language: a Hebrew phone would hear English as "no match". */
+const DICTATION_LANG = 'en-US';
+
+const NOT_HEARD = 'Didn’t catch that, try again';
+
 const ERRORS: Record<string, string> = {
   'not-allowed': 'Microphone blocked: allow it for this app',
   'service-not-allowed': 'Voice typing is not available',
   'audio-capture': 'No microphone',
   network: 'Voice typing needs the internet',
   'no-speech': 'Didn’t hear anything',
+  'language-not-supported': 'English voice typing is not installed on this phone',
 };
 
 /**
@@ -62,20 +68,27 @@ export function useDictation(onText: (text: string) => void, onError: (msg: stri
     const Ctor = recognitionCtor();
     if (!Ctor || rec.current) return;
     const r = new Ctor();
-    r.lang = navigator.language || 'en-US';
+    r.lang = DICTATION_LANG;
     r.interimResults = true;
     r.continuous = false;
+    // Speech that isn't recognised ends the session with no result and no error: say so.
+    let settled = false;
     r.onresult = (e) => {
       let text = '';
       for (let i = 0; i < e.results.length; i++) text += e.results[i]![0].transcript;
-      handlers.current.onText(text.trim());
+      text = text.trim();
+      if (!text) return;
+      settled = true;
+      handlers.current.onText(text);
     };
     r.onerror = (e) => {
+      settled = true;
       if (e.error !== 'aborted') handlers.current.onError(ERRORS[e.error] ?? 'Voice typing failed');
     };
     r.onend = () => {
       rec.current = null;
       setListening(false);
+      if (!settled) handlers.current.onError(NOT_HEARD);
     };
     rec.current = r;
     setListening(true);
