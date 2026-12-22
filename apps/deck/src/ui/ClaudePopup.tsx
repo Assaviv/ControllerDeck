@@ -3,7 +3,7 @@ import type { ClaudeDetail, ClaudeSession, ClaudeValue } from '@controllerdeck/p
 import { Sheet } from '../builder/Sheet';
 import { useClaudePopup } from '../state/claudePopup';
 import { useStateKey } from '../state/status';
-import { ClaudeDetails } from './ClaudeDetails';
+import { ClaudeDetails, PlanUsage } from './ClaudeDetails';
 import { sessionTabs, setupLine } from './claudeText';
 
 /** A session the popup has something to show for: needs input, with a detail or a message. */
@@ -172,13 +172,17 @@ export function ClaudePopup() {
             <ClaudeDetails s={session} />
           </>
         ) : (
-          <p className="text-slate-300">
-            {!value
-              ? 'Waiting for the PC…'
-              : id === null
-                ? 'No Claude session.'
-                : 'This session has ended.'}
-          </p>
+          <>
+            <p className="text-slate-300">
+              {!value
+                ? 'Waiting for the PC…'
+                : id === null
+                  ? 'No Claude session.'
+                  : 'This session has ended.'}
+            </p>
+            {/* For the whole account, so it is there without a session too. */}
+            <PlanUsage />
+          </>
         )}
       </div>
     </Sheet>

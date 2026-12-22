@@ -1,11 +1,13 @@
 import {
   STATUS_SOURCES,
+  USAGE_LIMITS,
   StatusProps,
   isClaudeSessionSource,
   type ClaudeValue,
   type StatusFormat,
   type StatusSource,
   type TileAction,
+  type UsageLimit,
 } from '@controllerdeck/protocol';
 import { FieldShell, inputCls } from '../../builder/form/ui';
 import type { TileEditorProps } from '../define';
@@ -22,6 +24,7 @@ export const SOURCE_NAMES: Record<StatusSource, string> = {
   'window.active': 'Focused app',
   claude: 'Claude Code',
   'claude.context': 'Claude context',
+  'claude.usage': 'Claude usage',
   'claude.agents': 'Claude agents',
   'claude.activity': 'Claude activity',
   'claude.tokens': 'Claude tokens',
@@ -95,6 +98,12 @@ export function Choices<T extends string>(props: {
   );
 }
 
+const LIMIT_NAMES: Record<UsageLimit, string> = {
+  '5h': '5 hours',
+  week: 'Week',
+  tightest: 'The tightest',
+};
+
 /** Which session: the newest, or one of the projects Claude runs in now. */
 function SessionChoice(props: {
   project: string | undefined;
@@ -121,6 +130,9 @@ function SessionChoice(props: {
 const isPrefilled = (a: TileAction | undefined) =>
   a?.connector === FOCUS_TERMINAL.connector && a.params.app === FOCUS_TERMINAL.params.app;
 
+/** The new Claude tiles: without an action, a tap opens the detail sheet. */
+const opensDetails = (s: StatusSource) => isClaudeSessionSource(s) || s === 'claude.usage';
+
 /** Inspector fields: what to show (source), how (format) and, for git, which folder. */
 export function StatusEditor({ tile, onChange }: TileEditorProps) {
   const raw = tile.props;
@@ -142,7 +154,7 @@ export function StatusEditor({ tile, onChange }: TileEditorProps) {
           onChange({
             props: withSource(raw, s),
             ...(s === 'claude' && !tile.action ? { action: FOCUS_TERMINAL } : {}),
-            ...(isClaudeSessionSource(s) && isPrefilled(tile.action) ? { action: undefined } : {}),
+            ...(opensDetails(s) && isPrefilled(tile.action) ? { action: undefined } : {}),
           })
         }
       />
@@ -161,7 +173,16 @@ export function StatusEditor({ tile, onChange }: TileEditorProps) {
           onPick={(project) => set({ source, format, ...(project ? { project } : {}) })}
         />
       )}
-      {isClaudeSessionSource(source) && (
+      {source === 'claude.usage' && (
+        <Choices
+          legend="Limit"
+          options={USAGE_LIMITS}
+          names={LIMIT_NAMES}
+          value={USAGE_LIMITS.find((l) => l === raw.limit) ?? 'week'}
+          onPick={(limit) => set({ source, format, limit })}
+        />
+      )}
+      {opensDetails(source) && (
         <p className="text-sm text-slate-400">
           {tile.action
             ? 'A tap runs the action above. Remove it to open the details of the session instead.'

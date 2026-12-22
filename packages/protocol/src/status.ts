@@ -328,6 +328,7 @@ export type ClaudeTokens = z.infer<typeof ClaudeTokens>;
 export type ClaudeSession = z.infer<typeof ClaudeSession>;
 export type ClaudeValue = z.infer<typeof ClaudeValue>;
 export type ClaudeLimit = z.infer<typeof ClaudeLimit>;
+export type ClaudeCredits = z.infer<typeof ClaudeCredits>;
 export type ClaudeUsageValue = z.infer<typeof ClaudeUsageValue>;
 
 /** The value schema for a key (git keys share one). */
@@ -390,6 +391,7 @@ export const STATUS_SOURCES = [
   'window.active',
   'claude',
   'claude.context',
+  'claude.usage',
   'claude.agents',
   'claude.activity',
   'claude.tokens',
@@ -411,6 +413,10 @@ export const isClaudeSessionSource = (
 ): s is (typeof CLAUDE_SESSION_SOURCES)[number] =>
   (CLAUDE_SESSION_SOURCES as readonly string[]).includes(s);
 
+/** Which plan limit a usage tile shows; `tightest`: the one Claude Code marks as active. */
+export const USAGE_LIMITS = ['5h', 'week', 'tightest'] as const;
+export type UsageLimit = (typeof USAGE_LIMITS)[number];
+
 /** `Tile.props` of a `status` tile. Label, icon, colour and the optional tap action are the
  * tile's shared fields. `repo` is required for (and only allowed with) source `git`. */
 export const StatusProps = z
@@ -420,6 +426,8 @@ export const StatusProps = z
     repo: AbsDir.optional(),
     /** The project whose session a Claude session source shows; absent = the newest one. */
     project: z.string().min(1).max(256).optional(),
+    /** Only for `claude.usage`; absent = the week. */
+    limit: z.enum(USAGE_LIMITS).optional(),
   })
   .refine((p) => (p.source === 'git') === (p.repo !== undefined), {
     message: 'A git tile needs a repo folder (and only a git tile has one)',
@@ -428,6 +436,10 @@ export const StatusProps = z
   .refine((p) => p.project === undefined || isClaudeSessionSource(p.source), {
     message: 'Only a tile about one Claude session has a project',
     path: ['project'],
+  })
+  .refine((p) => p.limit === undefined || p.source === 'claude.usage', {
+    message: 'Only a Claude usage tile has a limit',
+    path: ['limit'],
   });
 export type StatusProps = z.infer<typeof StatusProps>;
 

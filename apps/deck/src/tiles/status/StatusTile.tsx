@@ -26,7 +26,7 @@ import { isEditing } from '../../state/config';
 import { claudePopupStore } from '../../state/claudePopup';
 import { askingSession } from '../../ui/ClaudePopup';
 import { CLAUDE_LOOK, sessionOf } from '../../ui/claudeText';
-import { ClaudeFace } from './ClaudeFace';
+import { ClaudeFace, UsageFace } from './ClaudeFace';
 import { sampleOf, SAMPLE_NOW } from './claudeSample';
 import { Big, Caption, Line, NO_DATA } from './parts';
 import type { TilePreviewProps, TileRenderProps } from '../define';
@@ -46,6 +46,7 @@ export const FORMATS_FOR: Record<StatusSource, readonly StatusFormat[]> = {
   'window.active': ['text'],
   claude: ['text'],
   'claude.context': ['text', 'big-number', 'bar'],
+  'claude.usage': ['text', 'big-number', 'bar'],
   'claude.agents': ['text', 'big-number'],
   'claude.activity': ['text'],
   'claude.tokens': ['text', 'big-number'],
@@ -361,6 +362,17 @@ export function StatusBody(props: {
     case 'claude':
       body = <ClaudeBody label={label} v={props.value} />;
       break;
+    case 'claude.usage':
+      body = (
+        <UsageFace
+          format={format}
+          limit={props.props.limit}
+          label={label}
+          value={props.value}
+          now={props.now}
+        />
+      );
+      break;
     case 'claude.context':
     case 'claude.agents':
     case 'claude.activity':
@@ -420,6 +432,8 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
       const shown =
         value === undefined ? undefined : sessionOf(value as ClaudeValue, props.project);
       open(shown?.sessionId ?? null);
+    } else if (!act && props.source === 'claude.usage') {
+      open(null);
     }
   };
   const onPress = () => {

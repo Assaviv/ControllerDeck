@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import type { ClaudeSession, ClaudeValue, StatusFormat } from '@controllerdeck/protocol';
+import type {
+  ClaudeSession,
+  ClaudeUsageValue,
+  ClaudeValue,
+  StatusFormat,
+  UsageLimit,
+} from '@controllerdeck/protocol';
 import { usePcNow } from '../../state/status';
 import {
   agentCounts,
@@ -8,12 +14,19 @@ import {
   count,
   dollars,
   duration,
+  hasReset,
+  limitName,
+  limitOf,
   moment,
+  RESET_TEXT,
+  resetText,
   sessionOf,
+  staleText,
   totalTokens,
+  USAGE_STATES,
 } from '../../ui/claudeText';
 import { LevelBar, levelCls } from '../../ui/LevelBar';
-import { Big, Caption, Line, NO_DATA } from './parts';
+import { Big, Caption, NO_DATA } from './parts';
 
 // Faces of the small Claude tiles (09/03): one fact about one session. Numbers wrap to a new
 // line instead of being cut, so a 1×1 tile never shows half of one.
@@ -46,9 +59,9 @@ export function FactBody(props: { caption: string; fact: Fact; format: StatusFor
     return (
       <>
         <Caption>{caption}</Caption>
-        <Line wrap className="text-sm font-semibold opacity-80">
+        <span className="max-w-full px-1.5 text-center text-sm leading-tight font-semibold opacity-80">
           {fact.words ?? NO_DATA}
-        </Line>
+        </span>
         {note}
       </>
     );
@@ -189,4 +202,40 @@ export function ClaudeFace(props: {
   else if (source === 'claude.context') fact = contextFact(session);
   else fact = agentsFact(session);
   return <FactBody caption={caption} fact={fact} format={format} />;
+}
+
+const LIMIT_NAMES: Record<UsageLimit, string> = {
+  '5h': '5 hours',
+  week: 'Week',
+  tightest: 'Plan usage',
+};
+
+/** How much of the plan is used. For the whole account, so there is no session to pick. */
+export function UsageFace(props: {
+  format: StatusFormat;
+  limit?: UsageLimit;
+  label?: string;
+  value: unknown;
+  now?: number;
+}) {
+  const now = usePcNow(props.now);
+  const want = props.limit ?? 'week';
+  const v = props.value as ClaudeUsageValue | undefined;
+  const row = v?.state === 'ok' ? limitOf(v.limits, want, now) : undefined;
+  let fact: Fact;
+  if (!v) fact = {};
+  else if (v.state !== 'ok') fact = { words: USAGE_STATES[v.state] };
+  else if (!row) fact = { words: v.limits.length ? 'Not in your plan' : USAGE_STATES['no-limits'] };
+  else if (hasReset(row, now)) fact = { words: RESET_TEXT };
+  else {
+    const percent = Math.round(row.percent);
+    fact = {
+      value: `${percent}%`,
+      percent,
+      more: [resetText(row, now)],
+      note: staleText(v.at, now),
+    };
+  }
+  const caption = props.label || (row ? limitName(row) : LIMIT_NAMES[want]);
+  return <FactBody caption={caption} fact={fact} format={props.format} />;
 }

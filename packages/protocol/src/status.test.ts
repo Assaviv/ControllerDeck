@@ -139,3 +139,23 @@ describe('status tile props', () => {
     expect([...gitDirsInConfig(config)]).toEqual(['/a', '/b']);
   });
 });
+
+describe('Claude tiles (09/03)', () => {
+  const ok = (p: Record<string, unknown>) => StatusProps.safeParse(p).success;
+
+  it('project only for one session, limit only for the usage', () => {
+    expect(ok({ source: 'claude.context', project: 'Deck' })).toBe(true);
+    expect(ok({ source: 'claude.usage', limit: 'tightest' })).toBe(true);
+    expect(ok({ source: 'claude', project: 'Deck' })).toBe(false);
+    expect(ok({ source: 'claude.usage', project: 'Deck' })).toBe(false);
+    expect(ok({ source: 'claude.context', limit: 'week' })).toBe(false);
+    expect(ok({ source: 'claude.context', project: '' })).toBe(false);
+  });
+
+  it('session sources read the present key, the usage has its own', () => {
+    const key = (source: string) => stateKeyOf(StatusProps.parse({ source }));
+    for (const s of ['context', 'agents', 'activity', 'tokens'])
+      expect(key(`claude.${s}`)).toBe('claude');
+    expect(key('claude.usage')).toBe('claude.usage');
+  });
+});

@@ -1,10 +1,14 @@
 import type {
   ClaudeContext,
+  ClaudeCredits,
+  ClaudeLimit,
   ClaudeSession,
   ClaudeState,
   ClaudeSubagent,
   ClaudeTokens,
+  ClaudeUsageValue,
   ClaudeValue,
+  UsageLimit,
 } from '@controllerdeck/protocol';
 
 // Words and numbers about Claude Code sessions, shared by the tiles and the detail sheet
@@ -120,4 +124,65 @@ export function sessionTabs(sessions: readonly ClaudeSession[]) {
       return { session, name: n > 1 ? `${name} ${n}` : name };
     })
     .sort((a, b) => Number(needsInput(b.session)) - Number(needsInput(a.session)));
+}
+
+// ---------- Plan usage (09/02) ----------
+
+export const USAGE_STATES: Record<Exclude<ClaudeUsageValue['state'], 'ok'>, string> = {
+  'signed-out': 'Not signed in',
+  'no-limits': 'No plan limits',
+  unavailable: 'Not available',
+  'no-cli': 'Needs the Claude Code command line',
+};
+
+const KINDS: Record<string, string> = { session: '5 hours', weekly_all: 'Week' };
+/** "Week", "Week · Opus"; a kind we don't know by its own label or name. */
+export function limitName(l: ClaudeLimit): string {
+  if (Object.hasOwn(KINDS, l.kind)) return KINDS[l.kind]!;
+  if (!l.label) return l.kind.replaceAll('_', ' ');
+  return l.group === 'weekly' ? `Week · ${l.label}` : l.label;
+}
+
+/** Its reset time has passed, so the percentage is from before: no number to show. */
+export const hasReset = (l: ClaudeLimit, now: number) =>
+  l.resetsAt !== undefined && l.resetsAt <= now;
+
+/** The row for a tile's `limit`. The tightest is the one Claude Code marks, else the fullest. */
+export function limitOf(
+  limits: readonly ClaudeLimit[],
+  want: UsageLimit,
+  now: number,
+): ClaudeLimit | undefined {
+  if (want === '5h') return limits.find((l) => l.kind === 'session');
+  if (want === 'week') return limits.find((l) => l.kind === 'weekly_all');
+  const current = limits.filter((l) => !hasReset(l, now));
+  const from = current.length ? current : limits;
+  return from.find((l) => l.active) ?? [...from].sort((a, b) => b.percent - a.percent)[0];
+}
+
+/** "resets Fri 15:00". */
+export const resetText = (l: ClaudeLimit, now: number): string | undefined =>
+  l.resetsAt === undefined ? undefined : `resets ${moment(l.resetsAt, now)}`;
+
+export const RESET_TEXT = 'Was reset';
+
+/** "from 14:20" when the numbers are over an hour old. */
+export const staleText = (at: number, now: number): string | undefined =>
+  now - at > 60 * 60 * 1000 ? `from ${moment(at, now)}` : undefined;
+
+/** "$3.20 of $50.00", or the percentage alone when the amounts are missing. */
+export function creditsText(c: ClaudeCredits): string | undefined {
+  const money = (cents: number) => {
+    const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: c.currency });
+    return f.format(cents / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2));
+  };
+  try {
+    if (c.currency && c.used !== undefined)
+      return c.limit === undefined
+        ? `${money(c.used)} used`
+        : `${money(c.used)} of ${money(c.limit)} used`;
+  } catch {
+    // Not a currency code: fall through to the percentage.
+  }
+  return c.percent === undefined ? undefined : `${Math.round(c.percent)}% used`;
 }

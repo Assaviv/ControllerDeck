@@ -1,14 +1,21 @@
 import type { ReactNode } from 'react';
-import type { ClaudeSession, ClaudeSubagent } from '@controllerdeck/protocol';
-import { usePcNow } from '../state/status';
+import type { ClaudeSession, ClaudeSubagent, ClaudeUsageValue } from '@controllerdeck/protocol';
+import { usePcNow, useStateKey } from '../state/status';
 import {
   CLAUDE_LOOK,
   contextView,
   count,
+  creditsText,
   dollars,
   duration,
+  hasReset,
+  limitName,
   moment,
+  RESET_TEXT,
+  resetText,
+  staleText,
   totalTokens,
+  USAGE_STATES,
 } from './claudeText';
 import { LevelBar, levelCls } from './LevelBar';
 
@@ -152,14 +159,48 @@ function Tokens({ s, now }: { s: ClaudeSession; now: number }) {
   );
 }
 
-/** Everything about one session, below what it is asking. `usage`: the plan's part, in its place. */
-export function ClaudeDetails({ s, usage }: { s: ClaudeSession; usage?: ReactNode }) {
+/**
+ * How much of the plan is used. It subscribes by itself, and every subscription can make the
+ * PC start a `claude` process: render it only while the sheet is open.
+ */
+export function PlanUsage() {
+  const v = useStateKey('claude.usage') as ClaudeUsageValue | undefined;
+  const now = usePcNow();
+  if (!v) return null;
+  if (v.state !== 'ok') return <Part title="Plan usage">{USAGE_STATES[v.state]}</Part>;
+  const stale = staleText(v.at, now);
+  const credits = v.credits && creditsText(v.credits);
+  return (
+    <Part title={stale ? `Plan usage ${stale}` : 'Plan usage'}>
+      <div className="flex flex-col gap-3">
+        {v.limits.map((l, i) =>
+          hasReset(l, now) ? (
+            <Row key={i} right={RESET_TEXT}>
+              {limitName(l)}
+            </Row>
+          ) : (
+            <Meter
+              key={i}
+              name={limitName(l)}
+              percent={Math.round(l.percent)}
+              detail={resetText(l, now)}
+            />
+          ),
+        )}
+        {credits && <Row right={credits}>Usage credits</Row>}
+      </div>
+    </Part>
+  );
+}
+
+/** Everything about one session, below what it is asking. */
+export function ClaudeDetails({ s }: { s: ClaudeSession }) {
   const now = usePcNow();
   return (
     <>
       <State s={s} now={now} />
       <Context s={s} />
-      {usage}
+      <PlanUsage />
       <Subagents s={s} now={now} />
       <Background s={s} now={now} />
       <Tokens s={s} now={now} />

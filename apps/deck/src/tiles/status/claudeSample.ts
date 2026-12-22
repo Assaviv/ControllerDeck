@@ -1,5 +1,6 @@
 import {
   isClaudeSessionSource,
+  type ClaudeUsageValue,
   type ClaudeValue,
   type StatusProps,
 } from '@controllerdeck/protocol';
@@ -11,6 +12,24 @@ const MIN = 60_000;
 
 /** The value to preview `props` with; undefined = this source previews as "no data". */
 export function sampleOf(props: StatusProps): unknown {
+  if (props.source === 'claude.usage') {
+    const row = { severity: 'normal', active: false };
+    return {
+      state: 'ok',
+      at: SAMPLE_NOW,
+      limits: [
+        { ...row, kind: 'session', group: 'session', percent: 31, resetsAt: SAMPLE_NOW + 90 * MIN },
+        {
+          ...row,
+          kind: 'weekly_all',
+          group: 'weekly',
+          percent: 74,
+          resetsAt: SAMPLE_NOW + 49 * 60 * MIN,
+          active: true,
+        },
+      ],
+    } satisfies ClaudeUsageValue;
+  }
   if (!isClaudeSessionSource(props.source)) return undefined;
   const agent = { type: 'Explore', startedAt: SAMPLE_NOW - 2 * MIN };
   return {
