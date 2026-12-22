@@ -85,10 +85,10 @@ function Asking({ s }: { s: ClaudeSession }) {
  */
 function Tabs(props: { sessions: ClaudeSession[]; id: string; onPick: (id: string) => void }) {
   const picked = useRef<HTMLButtonElement>(null);
-  useEffect(
-    () => picked.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' }),
-    [props.id],
-  );
+  useEffect(() => {
+    // Not returned: newer Chromes give back a promise, which React would call as the clean-up.
+    void picked.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [props.id]);
   return (
     <div
       role="group"
