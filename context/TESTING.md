@@ -330,6 +330,18 @@ After `corepack pnpm -r build`, **restart the daemon**, then reload the app on t
 - [ ] Processes: with a Now playing tile on the page shown, `pgrep -af playerctl` shows one `playerctl metadata --follow`. Swipe to a page without status tiles, lock the phone, or enter edit mode → it's gone within a moment. Back on the page → it returns.
 - [ ] Offline (unplug) → values turn to "—"; replug → they come back.
 
+### 05/03 Claude Code hooks
+Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/controllerdeck/hook-token`, mode 0600, on first start), then **rerun `scripts/install.sh`** (it backs up `~/.claude/settings.json` to `settings.json.controllerdeck-bak.<date>.<pid>` and adds the hook for Notification, Stop and UserPromptSubmit; needs `jq`). Restart any open Claude Code sessions so they load the hooks. Reload the app on the phone.
+- [ ] `jq .hooks ~/.claude/settings.json` shows one `…/scripts/hooks/claude-hook.sh` entry under each of the three events, your other settings unchanged. Rerun `install.sh` → "already set", no new backup, no duplicates.
+- [ ] Edit mode → add a Status tile → Shows **Claude Code**: the Action section gets "Switch to app" → Ptyxis (change it if you use another terminal). Save. The tile shows "Claude" / "No session" (or the latest session).
+- [ ] Start a `claude` session in a project and send a prompt → the tile shows the project name and a blue "Working…". When it finishes → green "Done" and **one long vibration**.
+- [ ] Ask for something that needs a permission prompt → amber "Needs input" with Claude's message and **three short vibrations**. Approve → back to Working…
+- [ ] A second session in another project → the tile follows whichever session reported last.
+- [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
+- [ ] Tap the tile → the terminal comes to the front on the PC (needs the GNOME extension).
+- [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
+- [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
