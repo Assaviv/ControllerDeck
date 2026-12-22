@@ -39,6 +39,7 @@ const settings = {
   alertLimit: true,
   alertSubagent: true,
   alertError: true,
+  sayTitles: true,
 };
 const sheet = (onAddRule?: () => void, update: (p: object) => void = () => {}) => (
   <SettingsSheet
@@ -160,6 +161,18 @@ describe('SettingsSheet', () => {
     expect(screen.queryByLabelText('Voice type')).toBeNull();
     expect(speech.watched).not.toHaveBeenCalled();
     speech.voices = [];
+  });
+
+  it('"Say session titles" is there while the voice is on', () => {
+    const update = vi.fn();
+    const props = { conn: 'open' as const, profiles: [], update, onClose: () => {} };
+    const { rerender } = render(<SettingsSheet {...props} settings={settings} />);
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Say session titles' });
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(update).toHaveBeenCalledWith({ sayTitles: false });
+    rerender(<SettingsSheet {...props} settings={{ ...settings, voiceVolume: 0 }} />);
+    expect(screen.queryByRole('checkbox', { name: 'Say session titles' })).toBeNull();
   });
 
   it('offers "Devices, backup and status" only when paired and online', () => {

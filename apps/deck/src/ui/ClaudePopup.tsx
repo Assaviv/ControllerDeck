@@ -144,13 +144,14 @@ export function ClaudePopup() {
   if (!isOpen || answered || (forQuestion && !value)) return null;
 
   const setup = session && setupLine(session);
+  const name = session && (session.title ?? session.project);
   return (
     <Sheet
-      title={session?.project ? `Claude · ${session.project}` : 'Claude'}
+      title={name ? `Claude · ${name}` : 'Claude'}
       heading={
-        session?.project && (
+        name && (
           <>
-            Claude · <bdi>{session.project}</bdi>
+            Claude · <bdi>{name}</bdi>
           </>
         )
       }

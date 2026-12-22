@@ -10,7 +10,7 @@ import { LimitWatch } from './claudeLimits';
 
 export type AlertSettings = Pick<
   Settings,
-  'alertDone' | 'alertNeedsInput' | 'alertLimit' | 'alertSubagent' | 'alertError'
+  'alertDone' | 'alertNeedsInput' | 'alertLimit' | 'alertSubagent' | 'alertError' | 'sayTitles'
 >;
 
 /** The states that alert. Of several sessions in one group, the highest rank is felt and heard. */
@@ -81,7 +81,8 @@ export class ClaudeAlertsEngine {
       const alert = alertOf(s);
       if (!alert || !this.on?.[alert.setting]) continue;
       rank = Math.max(rank, alert.rank);
-      announce.claude(s);
+      // With one session there is nothing to tell apart: its project is enough.
+      announce.claude(s, this.on.sayTitles && value.sessions.length > 1);
     }
     // Ended sessions: "done" stays true, a question doesn't.
     for (const s of last.values()) {

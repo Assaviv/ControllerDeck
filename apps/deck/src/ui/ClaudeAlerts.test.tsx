@@ -286,6 +286,48 @@ describe('Claude alerts: sessions', () => {
     expect(said()).toEqual(['Claude is done in A.']);
   });
 
+  it('says titles when there are several sessions, unless they are switched off', async () => {
+    const update = await start();
+    const two = (state: string, title = 'Fix login bug.') => [
+      s('a', state, { title, project: 'Deck' }),
+      s('b', 'working', { title: 'Deck 2', project: 'Deck' }),
+    ];
+    const next = (...sessions: object[]) => {
+      claude(...two('working'));
+      claude(...sessions);
+      wait(5000);
+      return said().at(-1);
+    };
+    claude(...two('working'));
+    expect(next(...two('done'))).toBe('Claude is done: Fix login bug.');
+    expect(next(...two('needs-input', 'Phone controller'))).toBe(
+      'Claude needs your input: Phone controller.',
+    );
+    // The voice is English.
+    expect(next(...two('done', 'תיקון באג'))).toBe('Claude is done in Deck.');
+    // Alone, the project is enough.
+    expect(next(two('done')[0]!)).toBe('Claude is done in Deck.');
+    await update({ sayTitles: false });
+    expect(next(...two('done'))).toBe('Claude is done in Deck.');
+  });
+
+  it('old saved settings load, with titles on', () => {
+    localStorage.setItem('controllerdeck.settings', JSON.stringify({ voiceVolume: 30 }));
+    expect(loadSettings()).toMatchObject({ voiceVolume: 30, sayTitles: true, alertDone: true });
+  });
+
+  it('"no news" and a removed session are silent; what comes after "no news" is not', async () => {
+    await start();
+    claude(s('a', 'working'), s('b', 'working'), s('c', 'done'));
+    claude(s('a', 'working', { quiet: true }), s('b', 'working', { quiet: true }));
+    claude(s('a', 'working'), s('b', 'working', { quiet: true }));
+    wait(5000);
+    expect([felt(), played, said()]).toEqual([[], [], []]);
+    claude(s('a', 'working'), s('b', 'needs-input'));
+    wait(5000);
+    expect(said()).toEqual(['Claude needs your input in B.']);
+  });
+
   it('nothing for the first value, after a reconnect, or after being hidden', async () => {
     await start();
     claude(s('a', 'needs-input'));

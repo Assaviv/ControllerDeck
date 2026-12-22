@@ -23,6 +23,17 @@ export const CLAUDE_LOOK: Record<ClaudeState, { text: string; dot: string }> = {
   error: { text: 'Stopped on an error', dot: 'bg-red-400' },
 };
 
+/**
+ * A session's state in a list or the sheet, and since when. One that went silent while working
+ * is "No news", counted from its last event.
+ */
+export function sessionLook(s: ClaudeSession): { text: string; dot: string; since: number } {
+  if (s.quiet) return { text: 'No news', dot: 'border-2 border-slate-300', since: s.at };
+  const { text, dot } = CLAUDE_LOOK[s.state];
+  // Before 09/06 the PC sent no `since`; its `at` was the last report about the state.
+  return { text: text.replace('…', ''), dot, since: s.since ?? s.at };
+}
+
 /** The newest session, or the newest one of `project` (the list is newest first). */
 export function sessionOf(value: ClaudeValue, project?: string): ClaudeSession | undefined {
   return project ? value.sessions.find((s) => s.project === project) : value.sessions[0];
@@ -45,6 +56,14 @@ export function duration(ms: number): string {
   if (h >= 24) return `${Math.floor(h / 24)} d`;
   return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
 }
+
+const UNITS: Record<string, string> = { s: 'second', min: 'minute', h: 'hour', d: 'day' };
+/** A `duration` for a screen reader: "1 hour 5 minutes". */
+export const spokenDuration = (text: string): string =>
+  text.replace(
+    /(\d+) (s|min|h|d)\b/g,
+    (_, n: string, unit: string) => `${n} ${UNITS[unit]}${n === '1' ? '' : 's'}`,
+  );
 
 const DAY = 24 * 60 * 60 * 1000;
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -101,17 +120,26 @@ const MODES: Record<string, string> = {
   dontAsk: "Don't ask mode",
   bypassPermissions: 'Bypasses permissions',
 };
-/** "Opus 5.6 · high effort · Plan mode"; "" when nothing is known. */
+/** The project, when the session's title doesn't start with it anyway ("Deck 2"). */
+export const otherProject = (s: ClaudeSession): string | undefined =>
+  s.title && s.project && !s.title.startsWith(s.project) ? s.project : undefined;
+
+/** "Opus 5.6 · high effort · Plan mode", after the project if the title hides it; "" when nothing is known. */
 export function setupLine(s: ClaudeSession): string {
   const mode = s.mode && (Object.hasOwn(MODES, s.mode) ? MODES[s.mode] : s.mode);
-  return [s.model, s.effort && `${s.effort} effort`, mode].filter(Boolean).join(' · ');
+  return [otherProject(s), s.model, s.effort && `${s.effort} effort`, mode]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const needsInput = (s: ClaudeSession) => s.state === 'needs-input';
 
+const byNumber = (a = 0, b = 0) => a - b;
+
 /**
- * Sessions with a name each: two of one project are "Deck" and "Deck 2". Those that need input
- * come first. Otherwise the order doesn't follow the events, so tabs stay where they are.
+ * Sessions with a name each, for lists and tabs. Those that need input come first, the longest
+ * waiting on top. The others are in the order they started, so nothing moves under a finger.
+ * Before 09/06 the PC sent no titles: two of one project are "Deck" and "Deck 2" then.
  */
 export function sessionTabs(sessions: readonly ClaudeSession[]) {
   const seen = new Map<string, number>();
@@ -121,9 +149,28 @@ export function sessionTabs(sessions: readonly ClaudeSession[]) {
       const name = session.project || 'Claude';
       const n = (seen.get(name) ?? 0) + 1;
       seen.set(name, n);
-      return { session, name: n > 1 ? `${name} ${n}` : name };
+      return { session, name: session.title ?? (n > 1 ? `${name} ${n}` : name) };
     })
-    .sort((a, b) => Number(needsInput(b.session)) - Number(needsInput(a.session)));
+    .sort(({ session: a }, { session: b }) =>
+      needsInput(a) && needsInput(b)
+        ? byNumber(a.since, b.since)
+        : Number(needsInput(b)) - Number(needsInput(a)) || byNumber(a.startedAt, b.startedAt),
+    );
+}
+
+/** "1 waiting", "2 working", …: only what there is. */
+export function sessionCounts(sessions: readonly ClaudeSession[]): string[] {
+  const of = (name: string, is: (s: ClaudeSession) => boolean) => {
+    const n = sessions.filter(is).length;
+    return n ? [`${n} ${name}`] : [];
+  };
+  return [
+    ...of('waiting', needsInput),
+    ...of('working', (s) => !s.quiet && (s.state === 'working' || s.state === 'background')),
+    ...of('no news', (s) => s.quiet === true),
+    ...of('done', (s) => s.state === 'done'),
+    ...of('stopped', (s) => s.state === 'idle' || s.state === 'error'),
+  ];
 }
 
 // ---------- Plan usage (09/02) ----------

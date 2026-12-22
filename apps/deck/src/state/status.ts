@@ -191,6 +191,20 @@ const never = () => () => {};
 const second = () => Math.floor(Date.now() / 1000);
 
 /**
+ * A text made from the PC's time. It is looked at every second while on screen, but only
+ * rendered when it changes: "3 min" once a minute (09/06). `fixed`: a preview's own time.
+ */
+export function usePcText(make: (now: number) => string, fixed?: number): string {
+  const pageVisible = useContext(PageVisible);
+  const appVisible = useDocumentVisible();
+  const live = fixed === undefined && pageVisible && appVisible;
+  const offset = useStore(sync?.values ?? NO_STORE, (st) => st.clockOffset);
+  return useSyncExternalStore(live ? everySecond : never, () =>
+    make(fixed ?? second() * 1000 + offset),
+  );
+}
+
+/**
  * The PC's time now, moving on once a second while on screen (for running times). `fixed`:
  * a preview's own time, which stands still.
  */

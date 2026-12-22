@@ -1,6 +1,6 @@
 import type { AlertSettings } from '../state/claudeAlerts';
 
-const ALERTS: { key: keyof AlertSettings; label: string }[] = [
+const ALERTS: { key: Exclude<keyof AlertSettings, 'sayTitles'>; label: string }[] = [
   { key: 'alertDone', label: 'Claude is done' },
   { key: 'alertNeedsInput', label: 'Claude needs your input' },
   { key: 'alertError', label: 'Claude stopped on an error' },

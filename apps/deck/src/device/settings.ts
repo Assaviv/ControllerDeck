@@ -11,6 +11,8 @@ export interface Settings {
   voiceVolume: number;
   /** The `voiceURI` of the voice that speaks them; '' = the phone's default English voice. */
   voiceURI: string;
+  /** Say a Claude session's title, not only its project (09/06). */
+  sayTitles: boolean;
   keepAwake: boolean;
   /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
   autoSwitch: boolean;
@@ -32,6 +34,7 @@ const DEFAULTS: Settings = {
   effectsVolume: 50,
   voiceVolume: 70,
   voiceURI: '',
+  sayTitles: true,
   keepAwake: true,
   autoSwitch: true,
   focusPopup: true,

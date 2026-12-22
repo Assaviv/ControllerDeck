@@ -207,13 +207,21 @@ export function SettingsSheet(props: {
           preview={(v) => announce.preview(v)}
         />
         {settings.voiceVolume > 0 && (
-          <VoicePicker
-            value={settings.voiceURI}
-            onChange={(uri) => {
-              update({ voiceURI: uri });
-              announce.preview(settings.voiceVolume, uri);
-            }}
-          />
+          <>
+            <VoicePicker
+              value={settings.voiceURI}
+              onChange={(uri) => {
+                update({ voiceURI: uri });
+                announce.preview(settings.voiceVolume, uri);
+              }}
+            />
+            {/* Claude writes them from the conversation, and others in the room can hear them. */}
+            <Toggle
+              label="Say session titles"
+              checked={settings.sayTitles}
+              onChange={(v) => update({ sayTitles: v })}
+            />
+          </>
         )}
         <ClaudeAlertsSection settings={settings} update={update} />
         <Toggle

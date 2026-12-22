@@ -44,6 +44,7 @@ import { focusStore, initFocusSync, useFocus } from './state/focus';
 import { appKeyOf, createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
+import { ClaudeListSheet } from './ui/ClaudeListSheet';
 import { ClaudePopup } from './ui/ClaudePopup';
 import { ClaudeAlerts } from './ui/ClaudeAlerts';
 import { replacePage } from './builder/layout';
@@ -277,6 +278,7 @@ export function App() {
       {settings.focusPopup && <FocusPopup />}
       <PromptSheet />
       <OutputSheet />
+      <ClaudeListSheet />
       <ClaudePopup />
       <ClaudeAlerts settings={settings} />
     </div>
