@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineConnector } from '../define.js';
-import { execTool } from '../../system/tools.js';
+import { execTool } from '../../platform/linux/tools.js';
 
 /** MPRIS bus names as `playerctl -l` prints them, e.g. `spotify`, `firefox.instance_1_23`. */
 const playerName = z

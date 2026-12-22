@@ -1,22 +1,10 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { ConnectorError, defineConnector } from '../define.js';
 import { homeFolder } from '../files/home-folder.js';
-import { requireTerminal, terminalArgs } from '../terminal/terminal.js';
-import { launchDetached } from '../util/detached.js';
-import { findOnPath, userBinDirs } from '../util/which.js';
 
 /** The only arguments `claude` can get. Never free text. */
 export const CLAUDE_ARGS = ['', '--continue', '--resume'] as const;
-
-/**
- * PATH first, then `~/.local/bin` (where the native installer
- * puts it, and which a systemd user unit's PATH usually lacks). The absolute path is
- * passed to the terminal, so the terminal's own PATH doesn't matter.
- */
-export const findClaude = () => findOnPath('claude', process.env.PATH, userBinDirs());
-
-/** Resolved once at startup. */
-export const claudeBin: string | undefined = findClaude();
 
 export const claudeOpen = defineConnector({
   id: 'claude.open',
@@ -29,13 +17,13 @@ export const claudeOpen = defineConnector({
     args: z.enum(CLAUDE_ARGS).default('').describe('Session'),
   }),
   run: async ({ project, args }, ctx) => {
-    if (!claudeBin) {
+    // The absolute path goes to the terminal, so the terminal's own PATH doesn't matter.
+    const claude = ctx.platform.paths.findProgram('claude');
+    if (!claude) {
       throw new ConnectorError(
         "claude not found on the daemon's PATH (see controllerdeck.service)",
       );
     }
-    const term = requireTerminal();
-    const command = args ? [claudeBin, args] : [claudeBin];
-    await launchDetached(ctx, term.path, terminalArgs(term, project, command));
+    await need(ctx.platform.terminal).open(project, args ? [claude, args] : [claude]);
   },
 });

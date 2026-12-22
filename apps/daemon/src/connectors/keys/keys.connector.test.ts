@@ -9,7 +9,7 @@ import type { WebSocket } from 'ws';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('../context.js');
+const { testContext: createContext } = await import('../../test/platform.js');
 const { ConnectorRegistry } = await import('../registry.js');
 const { createInvoker } = await import('../../invoke.js');
 const { keysCombo } = await import('./combo.connector.js');

@@ -5,9 +5,8 @@ import { join, relative, sep } from 'node:path';
 /**
  * Installed applications from `.desktop` files (freedesktop Desktop Entry spec).
  *
- * Shared helper: `apps.launch` uses it for its picker and validation, and the window
- * connectors (04/03) reuse it to map windows to apps (`startupWMClass`) and for their
- * app pickers. Use the process-wide `desktopEntries()` index; build your own
+ * The `apps` part uses it for its list, to check an id, and to map windows to apps
+ * (`startupWMClass`). Use the process-wide `desktopEntries()` index; build your own
  * `DesktopEntryIndex` only in tests.
  */
 
@@ -154,8 +153,7 @@ export interface DesktopEntryIndexOptions {
 }
 
 /**
- * Cached index of installed apps. Synchronous on purpose so zod params can validate an
- * id: the first call scans (a few ms), later calls hit the cache until a watcher event
+ * Cached index of installed apps. The first call scans (a few ms), later calls hit the cache until a watcher event
  * or `maxAgeMs` marks it stale. Watchers are `unref`ed and never keep the daemon alive.
  */
 export class DesktopEntryIndex {

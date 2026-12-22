@@ -5,7 +5,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import dbus from 'dbus-next';
 import { ContextStore } from '../context/store.js';
-import { createContext } from '../connectors/context.js';
+import { testContext as createContext } from '../test/platform.js';
 import { focusApp, moveToWorkspace, windowAction } from '../connectors/window/window.connector.js';
 import { createDbusTransport, SHELL_IFACE, SHELL_NAME, SHELL_PATH, ShellClient } from './shell.js';
 

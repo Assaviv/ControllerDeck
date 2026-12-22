@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineConnector } from '../define.js';
 import { sendCombo } from '../keys/ydotool.js';
-import { execTool } from '../../system/tools.js';
+import { execTool } from '../../platform/linux/tools.js';
 
 export const clipboardPaste = defineConnector({
   id: 'clipboard.paste',

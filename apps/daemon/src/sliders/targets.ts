@@ -1,5 +1,5 @@
 import { ConnectorError } from '../connectors/define.js';
-import { execTool } from '../system/tools.js';
+import { execTool } from '../platform/linux/tools.js';
 import type { Runner } from '../exec.js';
 
 // Absolute setters for the slider targets (05/04). Each takes 0..1 and runs one or two

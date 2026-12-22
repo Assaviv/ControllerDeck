@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WindowInfo } from '@controllerdeck/protocol';
-import { createContext } from '../context.js';
+import { testContext as createContext } from '../../test/platform.js';
 import { ConnectorError } from '../define.js';
 import { loadRegistry } from '../registry.js';
 import type { ShellApi } from '../../dbus/shell.js';

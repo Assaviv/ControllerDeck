@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('../context.js');
+const { testContext: createContext } = await import('../../test/platform.js');
 const { mediaControl } = await import('./control.connector.js');
 const { audioVolume, audioMicMute } = await import('./volume.connector.js');
 

@@ -1,14 +1,14 @@
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // No real app, terminal or editor is ever started: execa is mocked and argv asserted.
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 const { execa } = await import('execa');
 
 // A fake $HOME, $XDG_DATA_HOME and PATH, set before any connector module loads
-// (binaries and the desktop index are resolved at import, i.e. daemon startup).
+// (the desktop index is made on first use).
 const root = await mkdtemp(join(tmpdir(), 'cd-conn-'));
 const home = join(root, 'home');
 const bin = join(root, 'bin');
@@ -27,7 +27,7 @@ async function fakeBin(dir: string, name: string) {
   await writeFile(join(dir, name), '#!/bin/sh\nexit 0\n');
   await chmod(join(dir, name), 0o755);
 }
-for (const name of ['ptyxis', 'claude', 'code']) await fakeBin(bin, name);
+for (const name of ['ptyxis', 'claude', 'code', 'gtk-launch']) await fakeBin(bin, name);
 await fakeBin(join(root, 'gt'), 'gnome-terminal');
 
 const saved = { HOME: process.env.HOME, PATH: process.env.PATH, XDG: process.env.XDG_DATA_HOME };
@@ -48,11 +48,15 @@ const log = { info: vi.fn(), warn: vi.fn() } as never;
 async function load(path: string) {
   vi.resetModules();
   process.env.PATH = path;
-  const { createContext } = await import('./context.js');
+  const { testContext } = await import('../test/platform.js');
+  const { findOnPath } = await import('../platform/linux/which.js');
+  const { desktopEntries } = await import('../platform/linux/desktop-entries.js');
+  const { createLinuxPlatform } = await import('../platform/linux/index.js');
   const { loadRegistry } = await import('./registry.js');
   const { ConnectorError } = await import('./define.js');
   const registry = await loadRegistry();
-  return { registry, ctx: createContext({ log }), ConnectorError };
+  const platform = createLinuxPlatform({ log, find: (name, dirs) => findOnPath(name, path, dirs) });
+  return { registry, ctx: testContext({ log, platform }), ConnectorError, desktopEntries };
 }
 
 type Loaded = Awaited<ReturnType<typeof load>>;
@@ -133,7 +137,18 @@ describe('with ptyxis, claude and code on PATH', async () => {
     });
 
     it.each(['nope.desktop', 'firefox', '-x.desktop', '../evil.desktop', 'a b.desktop'])(
-      'rejects unknown or malformed id %s',
+      'keeps unknown or malformed id %s in a layout, but never starts it',
+      async (app) => {
+        expect(l.registry.validateAction('apps.launch', { app })).toEqual({ ok: true });
+        await expect(invoke(l, 'apps.launch', { app })).rejects.toThrow(
+          'App not installed on this PC',
+        );
+        expect(execa).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['', 'a\nb.desktop', 'a\0.desktop', 'x'.repeat(256)])(
+      'rejects an empty, long or control-character id %j',
       (app) => {
         const r = l.registry.validateAction('apps.launch', { app });
         expect(r.ok).toBe(false);
@@ -142,9 +157,8 @@ describe('with ptyxis, claude and code on PATH', async () => {
     );
 
     it('rejects an id that was uninstalled after validation', async () => {
-      const { desktopEntries } = await import('./apps/desktop-entries.js');
       const { appsLaunch } = await import('./apps/launch.connector.js');
-      const spy = vi.spyOn(desktopEntries(), 'has').mockReturnValue(false);
+      const spy = vi.spyOn(l.desktopEntries(), 'has').mockReturnValue(false);
       await expect(appsLaunch.run({ app: 'test.fake-app.desktop' }, l.ctx)).rejects.toThrow(
         /App not installed/,
       );
@@ -273,7 +287,7 @@ describe('with only gnome-terminal on PATH', async () => {
 });
 
 describe('claude in ~/.local/bin but not on PATH (systemd unit)', async () => {
-  await fakeBin(join(home, '.local', 'bin'), 'claude');
+  beforeAll(() => fakeBin(join(home, '.local', 'bin'), 'claude'));
   const l = await load(`${join(root, 'gt')}`);
 
   it('still finds claude and runs it by absolute path in gnome-terminal', async () => {

@@ -4,7 +4,7 @@ vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout
 
 const { execa } = await import('execa');
 const { run } = await import('./exec.js');
-const { createContext } = await import('./connectors/context.js');
+const { testContext: createContext } = await import('./test/platform.js');
 
 const lastOptions = () =>
   (vi.mocked(execa).mock.calls.at(-1) as unknown as [string, string[], Record<string, unknown>])[2];

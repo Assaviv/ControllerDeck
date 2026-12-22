@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('./context.js');
+const { testContext: createContext } = await import('../test/platform.js');
 const { ConnectorError } = await import('./define.js');
 const { webSearch, searchUrl, SEARCH_ENGINES } = await import('./web-search.connector.js');
 

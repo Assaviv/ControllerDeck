@@ -10,7 +10,7 @@ vi.mock('../../dbus/portal.js', () => ({ interactiveScreenshot: vi.fn() }));
 
 const { execa } = await import('execa');
 const { interactiveScreenshot } = await import('../../dbus/portal.js');
-const { createContext } = await import('../context.js');
+const { testContext: createContext } = await import('../../test/platform.js');
 const { systemLock, systemBrightness, systemNotify } = await import('./system.connector.js');
 const { systemScreenshot } = await import('./screenshot.connector.js');
 const { clipboardPaste } = await import('../clipboard/paste.connector.js');

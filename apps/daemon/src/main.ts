@@ -1,8 +1,8 @@
 import { buildServer } from './server.js';
 import { AdbWatcher } from './adb/watcher.js';
 import { ContextStore } from './context/store.js';
-import { appNameFor } from './context/app-name.js';
-import { desktopEntries } from './connectors/apps/desktop-entries.js';
+import { appNameFor } from './platform/linux/app-name.js';
+import { desktopEntries } from './platform/linux/desktop-entries.js';
 import type { FastifyBaseLogger } from 'fastify';
 import { ShellClient } from './dbus/shell.js';
 

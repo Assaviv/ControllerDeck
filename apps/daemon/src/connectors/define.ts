@@ -1,7 +1,8 @@
 import type { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
 import type { OptionItem, Widget } from '@controllerdeck/protocol';
-import type { ExecOptions, ExecResult } from '../exec.js';
+import type { Exec } from '../exec.js';
+import type { Platform } from '../platform/platform.js';
 import type { ShellApi } from '../dbus/shell.js';
 
 // Lets connectors write `.meta({ widget: 'app-picker' })` with type checking.
@@ -12,9 +13,17 @@ declare module 'zod' {
 }
 
 export interface ConnectorContext {
-  /** argv-only process runner: `shell: false`, 10s default timeout, logged. */
-  exec(cmd: string, args: readonly string[], opts?: ExecOptions): Promise<ExecResult>;
-  /** Opens a URL, file or folder with the default handler (`gio open`). */
+  /**
+   * argv-only process runner: `shell: false`, 10s default timeout, logged. Only for what is the
+   * same on every PC (git, the user's scripts); the rest goes through `platform`.
+   */
+  exec: Exec;
+  /**
+   * What this PC can do: `need(ctx.platform.audio)` gives the part's functions, or throws the
+   * reason it isn't there. Read it on every use, because a part can come and go.
+   */
+  platform: Platform;
+  /** Opens a URL, file or folder with the default handler. */
   open(target: string): Promise<void>;
   /** Shows a desktop notification. */
   notify(text: string): Promise<void>;

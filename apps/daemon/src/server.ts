@@ -27,7 +27,6 @@ import { ClaudeAsks } from './claude/asks.js';
 import { createAnswerRight } from './claude/right.js';
 import { claudeProjectsDir } from './status/claudeTranscript.js';
 import { ClaudeUsage } from './status/claudeUsage.js';
-import { findClaude } from './connectors/claude/open.connector.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 import { InputService } from './input/service.js';
@@ -36,6 +35,7 @@ import { typeText } from './connectors/keys/ydotool.js';
 import { BluetoothService } from './bluetooth/service.js';
 import { BluetoothSocket } from './bluetooth/socket.js';
 import type { Piper } from './exec.js';
+import { createPlatform, type Platform } from './platform/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -58,6 +58,8 @@ declare module 'fastify' {
 export interface ServerOptions {
   port: number;
   deckDir?: string;
+  /** What this PC can do (07/01). Defaults to the one for this system; tests pass a fake. */
+  platform?: Platform;
   /** Defaults to `~/.config/controllerdeck`. */
   configDir?: string;
   /** Defaults to a `notify-send` notification. */
@@ -106,6 +108,8 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
+  const connectorLog = app.log.child({ module: 'connectors' });
+  const platform = opts.platform ?? createPlatform({ log: connectorLog });
   const context = opts.context ?? new ContextStore();
   const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
   const registry = opts.registry ?? (await loadRegistry());
@@ -119,13 +123,13 @@ export async function buildServer(opts: ServerOptions) {
   app.decorate('config', config);
   app.addHook('onClose', () => config.close());
 
-  const connectorLog = app.log.child({ module: 'connectors' });
   const prompts = createPromptBroker({ timeoutMs: opts.promptTimeoutMs });
   const invoker = createInvoker({
     registry,
     makeCtx: (socket) =>
       createContext({
         log: connectorLog,
+        platform,
         shell: opts.shell,
         promptOnPhone: (title, o) => prompts.ask(socket, title, o?.placeholder),
       }),
@@ -152,7 +156,7 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('preClose', async () => claudeAsks.close());
   registerClaudeHook(app, await loadHookToken(cfgDir), claude, claudeAsks);
   const claudeUsage = new ClaudeUsage({
-    findClaude: opts.findClaude ?? findClaude,
+    findClaude: opts.findClaude ?? (() => platform.paths.findProgram('claude')),
     cwd: join(cfgDir, 'claude-usage'),
     isActive: () => claude.isActive(),
     log: statusLog,
@@ -188,7 +192,7 @@ export async function buildServer(opts: ServerOptions) {
     sink:
       opts.inputSink ??
       new YdotooldSink({ log: inputLog, onError: (reason) => input.reportUnavailable(reason) }),
-    typeText: (text) => typeText(createContext({ log: inputLog }), text),
+    typeText: (text) => typeText(createContext({ log: inputLog, platform }), text),
     log: inputLog,
   });
   app.addHook('onClose', async () => input.close());

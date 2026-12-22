@@ -12,13 +12,13 @@ const apps = {
     browser: false,
   },
 } as Record<string, { id: string; name: string; browser: boolean }>;
-vi.mock('./apps/desktop-entries.js', async (orig) => ({
+vi.mock('../platform/linux/desktop-entries.js', async (orig) => ({
   ...(await orig<object>()),
   desktopEntries: () => ({ get: (id: string) => apps[id], list: () => Object.values(apps) }),
 }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('./context.js');
+const { testContext: createContext } = await import('../test/platform.js');
 const { webOpen } = await import('./web-open.connector.js');
 const { webSearch } = await import('./web-search.connector.js');
 const { browserOptions } = await import('./util/browser.js');
@@ -88,13 +88,19 @@ describe('web.open', () => {
 
     it.each(['org.gnome.TextEditor.desktop', 'missing.desktop', '-x.desktop'])(
       'refuses %s (not an installed browser)',
-      (browser) => {
-        expect(webOpen.params.safeParse({ url: 'https://a.b', browser }).success).toBe(false);
+      async (browser) => {
+        vi.mocked(execa).mockClear();
+        await expect(webOpen.run({ url: 'https://a.b', browser }, ctx)).rejects.toThrow(
+          'Browser not installed on this PC',
+        );
+        expect(execa).not.toHaveBeenCalled();
       },
     );
 
     it('lists only browsers as options', async () => {
-      expect((await browserOptions()).map((o) => o.value)).toEqual(['app.zen_browser.zen.desktop']);
+      expect((await browserOptions(ctx)).map((o) => o.value)).toEqual([
+        'app.zen_browser.zen.desktop',
+      ]);
     });
 
     it('fails at run time if the browser was uninstalled', async () => {

@@ -1,5 +1,5 @@
 import type { WindowInfo } from '@controllerdeck/protocol';
-import type { DesktopEntryIndex } from '../connectors/apps/desktop-entries.js';
+import type { DesktopEntryIndex } from './desktop-entries.js';
 
 /**
  * The friendly name of a window's app ("Visual Studio Code"), from the installed .desktop

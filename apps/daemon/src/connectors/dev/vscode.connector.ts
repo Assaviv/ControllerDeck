@@ -2,13 +2,9 @@ import { basename } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { WindowInfo } from '@controllerdeck/protocol';
+import { need } from '../../platform/platform.js';
 import { ConnectorError, defineConnector, type ConnectorContext } from '../define.js';
 import { homeFolder } from '../files/home-folder.js';
-import { launchDetached } from '../util/detached.js';
-import { findOnPath } from '../util/which.js';
-
-/** Resolved once at startup. */
-export const codeBin: string | undefined = findOnPath('code');
 
 const FOCUS_TRIES = 10;
 const FOCUS_EVERY_MS = 400;
@@ -46,12 +42,13 @@ export const devOpenInVSCode = defineConnector({
   description: 'Open a folder in Visual Studio Code.',
   params: z.strictObject({ folder: homeFolder('Folder') }),
   run: async ({ folder }, ctx) => {
-    if (!codeBin) throw new ConnectorError('VS Code (code) is not installed');
+    const code = ctx.platform.paths.findProgram('code');
+    if (!code) throw new ConnectorError('VS Code (code) is not installed');
     const before = new Set(
       ctx.shell?.available ? (await ctx.shell.listWindows().catch(() => [])).map((w) => w.id) : [],
     );
     // `--` so the folder can never be read as an option (it is absolute anyway).
-    await launchDetached(ctx, codeBin, ['--', folder]);
+    await need(ctx.platform.launcher).start(code, ['--', folder]);
     await focusFolder(ctx, folder, before);
   },
 });

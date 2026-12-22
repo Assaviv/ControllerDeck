@@ -54,6 +54,21 @@ export async function run(
 
 export type Runner = typeof run;
 
+export type Exec = (
+  cmd: string,
+  args: readonly string[],
+  opts?: ExecOptions,
+) => Promise<ExecResult>;
+
+/** `run` that logs what it starts. */
+export function logged(run: Runner, log: { info(obj: object, msg: string): void }): Exec {
+  return async (cmd, args, opts = {}) => {
+    // `input` is logged by length only: it may be a password typed via keys.type.
+    log.info({ cmd, args, input: opts.input?.length, cwd: opts.cwd }, 'exec');
+    return run(cmd, args, opts);
+  };
+}
+
 /** A long-running child whose stdout is read as a stream (e.g. `playerctl --follow`). */
 export interface FollowProcess {
   stdout: NodeJS.ReadableStream;

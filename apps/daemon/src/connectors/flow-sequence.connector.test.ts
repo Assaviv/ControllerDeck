@@ -11,7 +11,7 @@ import { CatalogEntry } from '@controllerdeck/protocol';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('./context.js');
+const { testContext: createContext } = await import('../test/platform.js');
 const { ConnectorError, defineConnector } = await import('./define.js');
 const { ConnectorRegistry, loadRegistry } = await import('./registry.js');
 const { createInvoker } = await import('../invoke.js');
