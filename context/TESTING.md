@@ -440,6 +440,22 @@ Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Ch
 - [ ] Edit mode → nothing is said.
 - [ ] Leave the deck open for an hour, then let Claude finish → it still speaks (no stuck queue).
 
+### 06/03 Bluetooth on the phone
+Needs the PC side (06/02) running and turned on, the phone paired with the PC in the system settings, and Chrome force-stopped once after pairing. There is no screen for choosing the PC or the setting before 06/04. Until then, use Chrome's remote debugging: a PC that was already chosen stays chosen, and the setting is `connection` (`auto`, `usb`, `bluetooth`) in the `controllerdeck.settings` entry of local storage (reload afterwards).
+- [ ] No PC chosen: the cable works as before; pulled out → "Plug in the cable", plugged in → back within 5 s.
+- [ ] PC chosen, `auto`: pull the cable → connected again within a few seconds, no error shown. Plug it in → back on the cable within about 5 s once you let go of the screen.
+- [ ] Force-stop the app and open it with the cable out → it connects by itself, without a tap.
+- [ ] Press a button exactly while pulling the cable (try several times) → the action never runs twice; at most the error flash.
+- [ ] Buttons, status tiles, sliders, trackpad, keyboard, a prompt and the builder (edit and save) all work over Bluetooth.
+- [ ] Trackpad over Bluetooth: draw circles for 10 s and stop → the pointer stops with the finger, without catching up. A click lands where the pointer is. Try a fast flick: is the distance acceptable?
+- [ ] Volume slider over Bluetooth: drag fast up and down → the PC ends at the value shown.
+- [ ] Claude tile on "Done": pull the cable, wait, plug it in → no sound, vibration or speech.
+- [ ] Edit the layout without saving, pull the cable → the edit is still there, and saves over Bluetooth. Plug the cable in while editing → it stays on Bluetooth until you save or discard.
+- [ ] Switch to another app for 1 minute and for 10 minutes, come back → connected within a few seconds.
+- [ ] Walk out of range, or turn the phone's Bluetooth off → disconnected within about 15 s. Come back → it reconnects by itself.
+- [ ] Revoke the phone on the PC while it is on Bluetooth → the pairing screen.
+- [ ] `usb`: cable out → no Bluetooth connection. `bluetooth`: stays on Bluetooth with the cable in; with the PC away it says "Bluetooth not connected".
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
