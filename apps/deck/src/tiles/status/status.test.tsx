@@ -14,7 +14,7 @@ const { Grid } = await import('../../ui/Grid');
 const { PageDeck } = await import('../../ui/PageDeck');
 const { tileDef } = await import('../registry');
 const { newTile } = await import('../../builder/AddTileSheet');
-const { StatusEditor, withSource } = await import('./StatusEditor');
+const { StatusEditor, withSource, FOCUS_TERMINAL } = await import('./StatusEditor');
 const { StatusPreview } = await import('./StatusTile');
 
 const fake = fakeSocket();
@@ -174,6 +174,107 @@ describe('status tile: what it shows', () => {
     await show([st('g', { source: 'git' })]);
     expect(text('g')).toBe('Git—');
     expect(newMessages()).toEqual([]);
+  });
+});
+
+describe('status tile: Claude Code', () => {
+  const session = (state: string, extra: Record<string, unknown> = {}) => ({
+    sessionId: 's1',
+    state,
+    project: 'ControllerDeck',
+    message: '',
+    at: 1,
+    ...extra,
+  });
+  const claude = (...sessions: unknown[]) => ({ sessions });
+  const vibrate = vi.fn();
+  beforeEach(() => {
+    vibrate.mockReset();
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+  });
+
+  it('shows the newest session: coloured state, project and message', async () => {
+    await show([st('c', { source: 'claude' })]);
+    expect(newMessages()).toEqual([{ type: 'state.subscribe', keys: ['claude'] }]);
+    expect(text('c')).toBe('Claude—');
+    act(() => fake.patch('claude', claude()));
+    expect(text('c')).toBe('ClaudeNo session');
+    act(() =>
+      fake.patch(
+        'claude',
+        claude(
+          session('needs-input', { message: 'Claude needs your permission to use Bash' }),
+          session('done', { sessionId: 's0', project: 'other' }),
+        ),
+      ),
+    );
+    expect(text('c')).toBe('ControllerDeckNeeds inputClaude needs your permission to use Bash');
+    const dot = tileEl('c').querySelector('[data-testid="claude-state"]')!;
+    expect(dot.getAttribute('data-state')).toBe('needs-input');
+    expect(dot.className).toContain('bg-amber-400');
+    act(() => fake.patch('claude', claude(session('working'))));
+    expect(text('c')).toBe('ControllerDeckWorking…');
+  });
+
+  it('vibrates only when the state changes, not on the first value', async () => {
+    await show([st('c', { source: 'claude' })], { claude: claude(session('needs-input')) });
+    expect(vibrate).not.toHaveBeenCalled();
+    act(() => fake.patch('claude', claude(session('working'))));
+    expect(vibrate).not.toHaveBeenCalled();
+    act(() => fake.patch('claude', claude(session('needs-input'))));
+    expect(vibrate).toHaveBeenLastCalledWith([80, 80, 80]);
+    // Same state again (a later notification): no second buzz.
+    act(() => fake.patch('claude', claude(session('needs-input', { message: 'still', at: 2 }))));
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    act(() => fake.patch('claude', claude(session('done'))));
+    expect(vibrate).toHaveBeenLastCalledWith(200);
+    // Another session becoming the newest with a new state counts as a change.
+    act(() =>
+      fake.patch('claude', claude(session('needs-input', { sessionId: 's2' }), session('done'))),
+    );
+    expect(vibrate).toHaveBeenCalledTimes(3);
+  });
+
+  it('a reconnect does not vibrate for the state it finds', async () => {
+    await show([st('c', { source: 'claude' })], { claude: claude(session('working')) });
+    act(() => fake.drop());
+    expect(text('c')).toBe('Claude—');
+    act(() => {
+      fake.reopen();
+      fake.helloOk();
+    });
+    await act(tick);
+    act(() => fake.patch('claude', claude(session('done'))));
+    expect(text('c')).toBe('ControllerDeckDone');
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('other sources never vibrate', async () => {
+    await show([st('t', { source: 'sys.cpu' })], { 'sys.cpu': { percent: 1 } });
+    act(() => fake.patch('sys.cpu', { percent: 2 }));
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it('picking Claude Code in the editor prefills "focus the terminal" only without an action', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <StatusEditor tile={st('a', { source: 'sys.cpu', format: 'bar' })} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      props: { source: 'claude', format: 'text' },
+      action: FOCUS_TERMINAL,
+    });
+    expect(FOCUS_TERMINAL).toEqual({
+      connector: 'window.focus-app',
+      params: { app: 'org.gnome.Ptyxis' },
+    });
+    const own = { connector: 'web.open', params: {} };
+    rerender(
+      <StatusEditor tile={st('a', { source: 'sys.cpu' }, { action: own })} onChange={onChange} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Claude Code' }));
+    expect(onChange).toHaveBeenLastCalledWith({ props: { source: 'claude', format: 'text' } });
   });
 });
 

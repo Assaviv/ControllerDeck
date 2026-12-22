@@ -3,6 +3,7 @@ import {
   StatusProps,
   type StatusFormat,
   type StatusSource,
+  type TileAction,
 } from '@controllerdeck/protocol';
 import { FieldShell, inputCls } from '../../builder/form/ui';
 import type { TileEditorProps } from '../define';
@@ -16,6 +17,16 @@ export const SOURCE_NAMES: Record<StatusSource, string> = {
   volume: 'Volume',
   git: 'Git repo',
   'window.active': 'Focused app',
+  claude: 'Claude Code',
+};
+
+/**
+ * The tap action a Claude tile starts with when it has none: bring the terminal (Ptyxis,
+ * Fedora's default) to the front. An ordinary action, so the user can change or remove it.
+ */
+export const FOCUS_TERMINAL: TileAction = {
+  connector: 'window.focus-app',
+  params: { app: 'org.gnome.Ptyxis' },
 };
 
 const FORMAT_NAMES: Record<StatusFormat, string> = {
@@ -90,7 +101,12 @@ export function StatusEditor({ tile, onChange }: TileEditorProps) {
         options={STATUS_SOURCES}
         names={SOURCE_NAMES}
         value={source}
-        onPick={(s) => set(withSource(raw, s))}
+        onPick={(s) =>
+          onChange({
+            props: withSource(raw, s),
+            ...(s === 'claude' && !tile.action ? { action: FOCUS_TERMINAL } : {}),
+          })
+        }
       />
       {formats.length > 1 && (
         <Choices
