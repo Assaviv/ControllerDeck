@@ -36,6 +36,7 @@ import { focusStore, initFocusSync, useFocus } from './state/focus';
 import { appKeyOf, createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
+import { ClaudePopup } from './ui/ClaudePopup';
 import { replacePage } from './builder/layout';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
@@ -226,6 +227,7 @@ export function App() {
       {settings.focusPopup && <FocusPopup />}
       <PromptSheet />
       <OutputSheet />
+      <ClaudePopup />
     </div>
   );
 }

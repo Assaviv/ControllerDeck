@@ -28,3 +28,4 @@ Legend: ⬜ Not started · 🟨 In progress / in review · ✅ Done · ⏸ Defer
 
 ## Branches
 - From 05/01 on, work goes through PRs into `main`: 05/01 + the swipe fix in PR #1 (`feat/addon-registry`), 05/02 on `feat/status-tiles` (branched from it), 05/03 on `feat/claude-hooks`.
+- 05/03 follow-up: the needs-input popup (what Claude is asking) on `feat/claude-input-popup`.

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Adds ControllerDeck's Claude Code hook (claude-hook.sh) to a Claude Code settings file for
-# Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse and PostToolUseFailure (05/03). Idempotent: an existing ControllerDeck
-# entry (any command ending in /claude-hook.sh) is updated in place, never duplicated;
-# everything else in the file is kept. The file is backed up before it is changed, and left alone when nothing
+# Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure,
+# PermissionRequest and PreToolUse (matcher AskUserQuestion only) (05/03). Idempotent: an
+# existing ControllerDeck entry (any command ending in /claude-hook.sh) is updated in place
+# (command and matcher), never duplicated; everything else in the file is kept. The file is backed up before it is changed, and left alone when nothing
 # changes.
 #
 #   install-claude-hooks.sh [settings.json] [hook command]
@@ -36,13 +37,20 @@ merged="$(jq --arg cmd "${HOOK_CMD}" '
   def ours: (.command? // "") | test("/claude-hook\\.sh\"?$");
   def has_ours: (.hooks | type) == "array" and any(.hooks[]; ours);
   .hooks = (.hooks // {})
-  | reduce ("Notification", "Stop", "UserPromptSubmit", "Interrupt", "SessionEnd", "PostToolUse", "PostToolUseFailure") as $event (.;
-      (.hooks[$event] // []) as $entries
+  | reduce (
+      ("Notification", "Stop", "UserPromptSubmit", "Interrupt", "SessionEnd", "PostToolUse",
+       "PostToolUseFailure", "PermissionRequest" | { event: . }),
+      # Only this tool: every other tool call would POST to the daemon for nothing.
+      { event: "PreToolUse", matcher: "AskUserQuestion" }
+    ) as $spec (.;
+      $spec.event as $event
+      | (if $spec.matcher then { matcher: $spec.matcher } else {} end) as $m
+      | (.hooks[$event] // []) as $entries
       | .hooks[$event] =
           if any($entries[]; has_ours)
           # Already there: point it at this checkout, in place (the repo may have moved).
-          then $entries | map(if has_ours then .hooks |= map(if ours then .command = $cmd else . end) else . end)
-          else $entries + [ { hooks: [ { type: "command", command: $cmd } ] } ]
+          then $entries | map(if has_ours then (.hooks |= map(if ours then .command = $cmd else . end)) + $m else . end)
+          else $entries + [ $m + { hooks: [ { type: "command", command: $cmd } ] } ]
           end)
 ' <<<"${current}")"
 
@@ -60,4 +68,4 @@ tmp="$(mktemp "${SETTINGS}.XXXXXX")"
 printf '%s\n' "${merged}" >"${tmp}"
 if [[ -e ${SETTINGS} ]]; then chmod --reference="${SETTINGS}" "${tmp}"; fi
 mv -f "${tmp}" "${SETTINGS}"
-echo "Claude Code hooks added to ${SETTINGS} (Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure)"
+echo "Claude Code hooks added to ${SETTINGS} (Notification, Stop, UserPromptSubmit, Interrupt, SessionEnd, PostToolUse, PostToolUseFailure, PermissionRequest, PreToolUse: AskUserQuestion)"

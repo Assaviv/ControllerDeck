@@ -112,6 +112,7 @@ describe('install-claude-hooks.sh', () => {
     'SessionEnd',
     'PostToolUse',
     'PostToolUseFailure',
+    'PermissionRequest',
   ];
 
   const setup = async (content?: string) => {
@@ -128,6 +129,7 @@ describe('install-claude-hooks.sh', () => {
   };
 
   const ours = (cmd = CMD) => ({ hooks: [{ type: 'command', command: cmd }] });
+  const asks = (cmd = CMD) => ({ matcher: 'AskUserQuestion', ...ours(cmd) });
 
   it('adds one entry per event, keeps the rest of the file, and is idempotent', async () => {
     const original = {
@@ -141,7 +143,8 @@ describe('install-claude-hooks.sh', () => {
     expect((await s.install()).code).toBe(0);
     const after = await s.read();
     expect(after.model).toBe('opus');
-    expect(after.hooks.PreToolUse).toEqual(original.hooks.PreToolUse);
+    // The user's Bash matcher is kept; ours is a separate AskUserQuestion-only entry.
+    expect(after.hooks.PreToolUse).toEqual([...original.hooks.PreToolUse, asks()]);
     expect(after.hooks.Stop).toEqual([...original.hooks.Stop, ours()]);
     expect(after.hooks.Notification).toEqual([ours()]);
     expect(after.hooks.UserPromptSubmit).toEqual([ours()]);
@@ -163,13 +166,20 @@ describe('install-claude-hooks.sh', () => {
     const after = await s.read();
     for (const e of EVENTS)
       expect(after.hooks[e]).toEqual([ours('/moved/scripts/hooks/claude-hook.sh')]);
+    expect(after.hooks.PreToolUse).toEqual([asks('/moved/scripts/hooks/claude-hook.sh')]);
+  });
+
+  it('fixes the matcher of an existing PreToolUse entry of ours instead of adding one', async () => {
+    const s = await setup(JSON.stringify({ hooks: { PreToolUse: [ours()] } }));
+    expect((await s.install()).code).toBe(0);
+    expect((await s.read()).hooks.PreToolUse).toEqual([asks()]);
   });
 
   it('creates a missing settings file without a backup', async () => {
     const s = await setup();
     expect((await s.install()).code).toBe(0);
     expect(await s.read()).toEqual({
-      hooks: Object.fromEntries(EVENTS.map((e) => [e, [ours()]])),
+      hooks: { ...Object.fromEntries(EVENTS.map((e) => [e, [ours()]])), PreToolUse: [asks()] },
     });
     expect(await s.backups()).toEqual([]);
   });

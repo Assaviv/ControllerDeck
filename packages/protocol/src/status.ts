@@ -77,6 +77,58 @@ export type ClaudeState = (typeof CLAUDE_STATES)[number];
 /** Most sessions the daemon keeps (the oldest is dropped). */
 export const MAX_CLAUDE_SESSIONS = 8;
 
+/** Caps for what a needs-input popup shows (the daemon clips to these with "…"). */
+export const CLAUDE_DETAIL_LIMITS = {
+  tool: 128,
+  /** The command, file path, URL… of a permission request. */
+  summary: 1000,
+  description: 500,
+  questions: 4,
+  options: 6,
+  header: 64,
+  question: 500,
+  label: 200,
+  optionDescription: 500,
+} as const;
+const L = CLAUDE_DETAIL_LIMITS;
+
+/**
+ * What Claude is waiting on, for the popup behind a needs-input tile. Only what is shown is
+ * kept: a tool's name and one line about it (a Bash command, a file path, a URL), never file
+ * contents; or the questions of `AskUserQuestion` with their options. Read-only: the user
+ * answers on the PC.
+ */
+export const ClaudeDetail = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('permission'),
+    tool: z.string().min(1).max(L.tool),
+    summary: z.string().max(L.summary).optional(),
+    description: z.string().max(L.description).optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('question'),
+    questions: z
+      .array(
+        z.strictObject({
+          header: z.string().max(L.header).optional(),
+          question: z.string().max(L.question),
+          multiSelect: z.boolean(),
+          options: z
+            .array(
+              z.strictObject({
+                label: z.string().max(L.label),
+                description: z.string().max(L.optionDescription).optional(),
+              }),
+            )
+            .max(L.options),
+        }),
+      )
+      .min(1)
+      .max(L.questions),
+  }),
+]);
+export type ClaudeDetail = z.infer<typeof ClaudeDetail>;
+
 /** One Claude Code session, as its hooks last reported it (05/03). */
 export const ClaudeSession = z.strictObject({
   sessionId: z.string().min(1).max(128),
@@ -87,6 +139,8 @@ export const ClaudeSession = z.strictObject({
   message: z.string().max(500),
   /** When the last hook for this session arrived (epoch ms). */
   at: z.number().int().min(0),
+  /** What Claude is asking, only while needs-input (and only when a hook told us). */
+  detail: ClaudeDetail.optional(),
 });
 /** Pushed by Claude Code hooks (`POST /hooks/claude`), not polled. Newest session first. */
 export const ClaudeValue = z.strictObject({

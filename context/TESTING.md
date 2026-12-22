@@ -363,6 +363,9 @@ Setup: `corepack pnpm -r build`, **restart the daemon** (it writes `~/.config/co
 - [ ] Send a prompt, then press **Esc** while Claude is working → the tile turns grey "Stopped" (no vibration). Close the session (`/exit` or close the VS Code panel) → it disappears from the tile.
 - [ ] Reload the app or unplug/replug the cable → the tile shows the current state again **without** vibrating.
 - [ ] Tap the tile → the terminal comes to the front on the PC (needs the GNOME extension).
+- [ ] **Popup** (rerun `scripts/install.sh` first and restart Claude Code; `jq '.hooks.PermissionRequest, .hooks.PreToolUse' ~/.claude/settings.json` shows our entry, the PreToolUse one with `"matcher": "AskUserQuestion"`; rerun → "already set"). Ask for something that needs a Bash permission → the tile turns amber at once. Tap it → VS Code comes to the front **and** a popup shows the project, "Wants to use Bash" and the command (monospace, scrolls if long) with its description.
+- [ ] Ask Claude to ask you a multiple-choice question (AskUserQuestion) → tap → the popup shows the header, question and every option with its description, as a list (not tappable).
+- [ ] Answer on the PC → the popup closes by itself and the tile shows Working…. Tapping the tile in Working… / Done / Stopped opens no popup. Close and ✕ close it.
 - [ ] `curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:7420/hooks/claude` → `401`.
 - [ ] Stop the daemon (`systemctl --user stop controllerdeck`), send Claude Code a prompt → it works normally, no hook error, no delay. Start the daemon again.
 
