@@ -143,6 +143,14 @@ export function limitName(l: ClaudeLimit): string {
   return l.group === 'weekly' ? `Week · ${l.label}` : l.label;
 }
 
+/** The same row in a sentence: "5 hour limit", "weekly limit", "weekly Opus limit". */
+export function spokenLimit(l: ClaudeLimit): string {
+  if (l.kind === 'session') return '5 hour limit';
+  if (l.kind === 'weekly_all') return 'weekly limit';
+  const name = l.label ?? l.kind.replaceAll('_', ' ');
+  return `${l.label && l.group === 'weekly' ? 'weekly ' : ''}${name} limit`;
+}
+
 /** Its reset time has passed, so the percentage is from before: no number to show. */
 export const hasReset = (l: ClaudeLimit, now: number) =>
   l.resetsAt !== undefined && l.resetsAt <= now;

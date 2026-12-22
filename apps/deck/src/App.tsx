@@ -45,6 +45,7 @@ import { appKeyOf, createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
 import { ClaudePopup } from './ui/ClaudePopup';
+import { ClaudeAlerts } from './ui/ClaudeAlerts';
 import { replacePage } from './builder/layout';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
@@ -277,6 +278,7 @@ export function App() {
       <PromptSheet />
       <OutputSheet />
       <ClaudePopup />
+      <ClaudeAlerts settings={settings} />
     </div>
   );
 }

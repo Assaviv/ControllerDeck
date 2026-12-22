@@ -5,16 +5,13 @@ import type { Page, ServerMessage, Tile, TileAction } from '@controllerdeck/prot
 import { fakeSocket, tick } from '../state/status.fixture';
 
 // Which sound each thing on the deck plays, and what it says; the engines themselves are in
-// sound.test.ts and voice.test.ts.
+// sound.test.ts and voice.test.ts, and the alerts about Claude in ui/ClaudeAlerts.test.tsx.
 
 const played: string[] = [];
 let soundOn = true;
 vi.mock('./sound', () => ({
   ...Object.fromEntries(
-    ['press', 'shutter', 'error', 'claudeDone', 'claudeNeedsInput', 'pageTurn'].map((n) => [
-      n,
-      () => void played.push(n),
-    ]),
+    ['press', 'shutter', 'error', 'pageTurn'].map((n) => [n, () => void played.push(n)]),
   ),
   isOn: () => soundOn,
 }));
@@ -180,88 +177,7 @@ describe('announcements: actions', () => {
   });
 });
 
-describe('announcements: Claude', () => {
-  const PERMISSION = { kind: 'permission', tool: 'Bash', summary: 'rm -rf secret' };
-  const QUESTION = {
-    kind: 'question',
-    questions: [{ question: 'secret?', multiSelect: false, options: [] }],
-  };
-  const claude = (state: string, extra: object = {}) =>
-    act(() =>
-      fake.patch('claude', {
-        sessions: [{ sessionId: 's', project: 'Deck', state, message: 'secret', at: 1, ...extra }],
-      }),
-    );
-
-  it('says the event and the project, never the message or details; Esc says nothing', async () => {
-    show(tile('status', { props: { source: 'claude' } }));
-    await act(tick);
-    claude('working');
-    claude('done');
-    claude('working');
-    claude('needs-input', { detail: PERMISSION });
-    claude('working');
-    claude('needs-input', { detail: QUESTION });
-    claude('working');
-    claude('needs-input');
-    claude('idle');
-    claude('error');
-    claude('background');
-    claude('done', { project: '' });
-    expect(said()).toEqual([
-      'Claude is done in Deck.',
-      'Claude needs your permission in Deck.',
-      'Claude has a question in Deck.',
-      'Claude needs your input in Deck.',
-      'Claude is done.',
-    ]);
-    expect(say.mock.calls.every((c) => c[0] === 'claude:s')).toBe(true);
-  });
-
-  it('is not repeated after a reload or a reconnect', async () => {
-    show(tile('status', { props: { source: 'claude' } }));
-    await act(tick);
-    claude('done');
-    await act(async () => {
-      fake.drop();
-      fake.reopen();
-      fake.helloOk();
-      await tick();
-    });
-    claude('done');
-    expect(say).not.toHaveBeenCalled();
-  });
-});
-
-describe('sounds: Claude and pages', () => {
-  const claude = (state: string) =>
-    act(() =>
-      fake.patch('claude', {
-        sessions: [{ sessionId: 's', project: 'p', state, message: '', at: 1 }],
-      }),
-    );
-
-  it('Claude sounds on a change only, not for the first value or after a reconnect', async () => {
-    show(tile('status', { props: { source: 'claude' } }));
-    await act(tick);
-    claude('done');
-    expect(played).toEqual([]);
-    claude('working');
-    claude('needs-input');
-    claude('background');
-    claude('done');
-    claude('done');
-    expect(played).toEqual(['claudeNeedsInput', 'claudeDone']);
-    await act(async () => {
-      fake.drop();
-      fake.reopen();
-      fake.helloOk();
-      await tick();
-    });
-    claude('done');
-    expect(played).toHaveLength(2);
-  });
-
+describe('sounds: pages', () => {
   it('ticks when another page is shown, not on load or when pages are added before it', () => {
     const deck = (ids: string[], index: number) => (
       <PageDeck

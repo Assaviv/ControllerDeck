@@ -180,6 +180,9 @@ export function useStateKey(key: StateKey | null): unknown {
   return useStore(s?.values ?? NO_STORE, (st) => (live && key ? st.values[key] : undefined));
 }
 
+/** The PC's time now, for a single look (09/04). */
+export const pcNow = () => Date.now() + (sync?.values.getState().clockOffset ?? 0);
+
 const everySecond = (fn: () => void) => {
   const timer = setInterval(fn, 1000);
   return () => clearInterval(timer);

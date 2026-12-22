@@ -5,6 +5,7 @@ import type { Settings } from '../device/settings';
 import * as sound from '../device/sound';
 import { englishVoices, watchVoices } from '../device/voice';
 import type { ConnState } from '../net/socket';
+import { ClaudeAlertsSection } from './ClaudeAlertsSection';
 import { ConnectionBadge } from './ConnectionBadge';
 import { ConnectionSection } from './ConnectionSection';
 import { isPcBrowser } from './PairingScreen';
@@ -214,6 +215,7 @@ export function SettingsSheet(props: {
             }}
           />
         )}
+        <ClaudeAlertsSection settings={settings} update={update} />
         <Toggle
           label="Keep screen awake"
           checked={settings.keepAwake}

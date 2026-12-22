@@ -284,6 +284,11 @@ describe('Settings → Add-ons', () => {
           autoSwitch: true,
           focusPopup: true,
           connection: 'auto',
+          alertDone: true,
+          alertNeedsInput: true,
+          alertLimit: true,
+          alertSubagent: true,
+          alertError: true,
         }}
         update={() => {}}
         onClose={() => {}}

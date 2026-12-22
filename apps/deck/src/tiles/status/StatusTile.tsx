@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CirclePause, CirclePlay, CircleStop, GitBranch } from 'lucide-react';
 import {
   STATUS_SOURCES,
@@ -18,9 +18,6 @@ import {
 import { tileSurface } from '../../ui/colors';
 import { shortAppName, useFocus } from '../../state/focus';
 import { useStateKey } from '../../state/status';
-import * as announce from '../../device/announce';
-import * as haptics from '../../device/haptics';
-import * as sound from '../../device/sound';
 import { useTilePress } from '../usePress';
 import { isEditing } from '../../state/config';
 import { claudePopupStore } from '../../state/claudePopup';
@@ -304,35 +301,6 @@ function ClaudeBody({ label, v }: { label?: string; v: unknown }) {
 }
 
 /**
- * Vibrates, plays a sound and says it when the newest Claude session changes to needs-input or done.
- * Only a change counts: the first value after mounting or reconnecting (`undefined` before it)
- * is just remembered, so opening the app or a reconnect never buzzes, chimes or speaks.
- * `background` is silent: "done" comes when the work is really finished.
- */
-export function useClaudeAlerts(value: unknown): void {
-  const last = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (value === undefined) {
-      last.current = undefined;
-      return;
-    }
-    const s = (value as ClaudeValue).sessions[0];
-    const now = s ? `${s.sessionId}\n${s.state}` : '';
-    const prev = last.current;
-    last.current = now;
-    if (prev === undefined || prev === now || !s) return;
-    if (s.state === 'needs-input') {
-      haptics.needsInput();
-      sound.claudeNeedsInput();
-    } else if (s.state === 'done') {
-      haptics.done();
-      sound.claudeDone();
-    }
-    announce.claude(s);
-  }, [value]);
-}
-
-/**
  * What the tile shows for `props`, given the key's value (ignored by deck-local sources).
  * `now`: a preview's fixed time; the live tile counts by itself.
  */
@@ -419,7 +387,6 @@ export function StatusTile({ tile, host, disabled, onNavigate }: TileRenderProps
   const { flash, flashCls, press } = useTilePress(tile, onNavigate);
   const { props, valid } = readProps(tile);
   const value = useStateKey(valid ? stateKeyOf(props) : null);
-  useClaudeAlerts(props.source === 'claude' ? value : undefined);
   const surface = tileSurface(tile);
   const act = !!tile.action;
   const openClaude = () => {
