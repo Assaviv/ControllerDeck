@@ -12,5 +12,6 @@ export default defineConfig({
   test: {
     include: ['packages/*/src/**/*.test.ts', 'apps/*/src/**/*.test.{ts,tsx}'],
     environment: 'node',
+    globalSetup: './vitest.tmp.ts',
   },
 });
