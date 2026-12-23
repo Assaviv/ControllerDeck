@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # What ControllerDeck needs from the distribution, and what those packages are called there
-# (07/02). Sourced by install.sh. Every name was installed from in a container of Fedora 44,
+# (07/02). Sourced by install.sh. Every name was installed in a container of Fedora 44,
 # Ubuntu 24.04 and 26.04, Debian 13 and Arch.
 
 # For the script tests: a folder in place of /.
@@ -8,6 +8,7 @@ ROOT="${CONTROLLERDECK_TEST_ROOT:-}"
 
 # what it is for | what to look for | dnf | apt-get | pacman
 # `python:` stands for the two Python packages, which have no command.
+# shellcheck disable=SC2034 # used by install.sh
 NEEDS=(
   'Keys and trackpad|ydotool ydotoold|ydotool|ydotool|ydotool'
   'Cable|adb|android-tools|adb android-sdk-platform-tools-common|android-tools android-udev'

@@ -55,6 +55,7 @@ async function pc({ manager, has = ALL, offers = '1.0.4-3', lists = true }: Pc) 
   await tool('sudo', `${LOG}\n"$@"`);
   await tool('modprobe', 'exit 0');
   await tool('udevadm', 'exit 0');
+  await tool('sleep', 'exit 0');
   // The user's services: a file per service that is on.
   await tool(
     'systemctl',

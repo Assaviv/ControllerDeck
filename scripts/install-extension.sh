@@ -37,7 +37,7 @@ if command -v gnome-shell >/dev/null; then
         echo "warning: not made for GNOME $major, so GNOME won't load it: $(grep -o '"shell-version".*\]' "$SRC/metadata.json")" >&2
     fi
 fi
-if gnome-extensions list --enabled 2>/dev/null | grep -qx "$UUID"; then
+if grep -qx "$UUID" <<<"$(gnome-extensions list --enabled 2>/dev/null)"; then
     echo "Already enabled"
     exit 0
 fi

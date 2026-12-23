@@ -85,8 +85,8 @@ ydotool_not_offered() {
 ydotool_help() {
   echo "Keys and the trackpad won't work: $1."
   if [[ -r ${ROOT}/etc/os-release ]] && grep -qx 'ID=debian' "${ROOT}/etc/os-release"; then
-    echo "  Debian 13 has it in backports: turn them on (https://backports.debian.org/Instructions/)"
-    echo "  and run this again. Or build it: ${YDOTOOL_BUILD}"
+    echo "  Debian 13 has it in backports: turn them on (https://backports.debian.org/Instructions/),"
+    echo "  then run: sudo apt-get update, and this script again. Or build it: ${YDOTOOL_BUILD}"
   else
     echo "  Build it (${YDOTOOL_BUILD}) and run this again."
   fi
@@ -216,7 +216,7 @@ fi
 if [[ ${INPUT} -eq 1 ]]; then
   if ! command -v getfacl >/dev/null; then
     echo "getfacl not found: access not checked"
-  elif getfacl -p "${ROOT}/dev/uinput" 2>/dev/null | grep -q "^user:$(id -un):rw"; then
+  elif grep -q "^user:$(id -un):rw" <<<"$(getfacl -p "${ROOT}/dev/uinput" 2>/dev/null)"; then
     echo "you already have access"
   else
     note "No access to /dev/uinput yet. Log out and back in once; the user at the screen gets it then."
@@ -245,6 +245,7 @@ else
     systemctl --user enable ydotoold.service
     # Without access it can't start; it is tried again until the next login brings it.
     systemctl --user restart ydotoold.service || true
+    sleep 1 # it says "active" for a moment before it finds that it has no access
     echo "installed: $(systemctl --user is-active ydotoold.service || true)"
   fi
   # The distribution's own service. It stays as it is; two of them get in each other's way.
