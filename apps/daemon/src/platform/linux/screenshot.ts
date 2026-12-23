@@ -1,6 +1,10 @@
+import { access, mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { CANCELLED, ConnectorError } from '../../connectors/define.js';
 import type { LinuxDeps } from './index.js';
 import { interactiveScreenshot } from './portal.js';
+import { execTool } from './tools.js';
 import { sendCombo } from './ydotool.js';
 
 /** The deck waits 130 s for this connector. */
@@ -19,6 +23,26 @@ async function wholeScreen({ exec, log }: LinuxDeps): Promise<boolean> {
   } catch (err) {
     log.info({ err }, 'screenshot over D-Bus failed, trying the Print key');
     return false;
+  }
+}
+
+/** The whole screen with KDE's Spectacle, which has the permission. The file says if it worked. */
+async function withSpectacle(deps: LinuxDeps): Promise<void> {
+  const dir = await deps.exec('xdg-user-dir', ['PICTURES']).then(
+    ({ stdout }) => stdout.trim(),
+    () => '',
+  );
+  const pictures = dir || join(homedir(), 'Pictures');
+  await mkdir(pictures, { recursive: true });
+  const file = join(pictures, `ControllerDeck-${Date.now()}.png`);
+  const args = ['--background', '--nonotify', '--fullscreen', '--output', file];
+  try {
+    await execTool(deps, 'spectacle', args);
+    await access(file);
+  } catch (err) {
+    if (err instanceof ConnectorError) throw err;
+    deps.log.warn({ err }, 'Spectacle took no screenshot');
+    throw new ConnectorError('Spectacle could not take a screenshot');
   }
 }
 
@@ -45,6 +69,7 @@ async function withTool(deps: LinuxDeps): Promise<void> {
 
 export async function screenshot(deps: LinuxDeps, mode: 'interactive' | 'screen'): Promise<void> {
   if (mode === 'interactive') return withTool(deps);
+  if (deps.desktop === 'kde') return withSpectacle(deps);
   // GNOME: Shift+Print captures the full screen.
   if (!(await wholeScreen(deps))) await sendCombo(deps, 'Shift+Print');
 }

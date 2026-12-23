@@ -9,6 +9,7 @@ import { AnswerSetting } from './AnswerSetting';
 import { ClaudeAlertsSection } from './ClaudeAlertsSection';
 import { ConnectionBadge } from './ConnectionBadge';
 import { ConnectionSection } from './ConnectionSection';
+import { NoFocusReason } from './NoFocusReason';
 import { isPcBrowser } from './PairingScreen';
 import { shortAppName, useFocus } from '../state/focus';
 import { appKeyOf } from '../state/rules';
@@ -22,7 +23,11 @@ function FocusedWindow(props: { onAddRule?: () => void }) {
   if (!ctx) return null;
   const w = ctx.window;
   if (!ctx.shellAvailable)
-    return <p className="text-sm text-slate-500">GNOME extension not available</p>;
+    return (
+      <p className="text-sm text-slate-500">
+        <NoFocusReason />
+      </p>
+    );
   if (!w) return <p className="text-sm text-slate-500">No focused window</p>;
   return (
     <div className="text-sm" data-testid="focused-window">

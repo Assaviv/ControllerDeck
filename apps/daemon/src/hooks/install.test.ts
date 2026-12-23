@@ -238,6 +238,22 @@ describe('install.sh', () => {
     ).toContain('controllerdeck@local');
   });
 
+  it('installs nothing for the desktop on KDE, and says when Plasma is too old', async () => {
+    const p = await pc({ manager: 'dnf' });
+    const env = {
+      XDG_CURRENT_DESKTOP: 'KDE',
+      KDE_SESSION_VERSION: '6',
+      XDG_SESSION_TYPE: 'wayland',
+    };
+    const good = await p.run(['--yes'], env);
+    expect(good.code).toBe(0);
+    expect(good.out).toContain('KDE Plasma needs nothing installed');
+    expect(good.out).not.toContain('Plasma 6 on Wayland');
+    const old = await p.run(['--yes'], { ...env, KDE_SESSION_VERSION: '5' });
+    expect(old.code).toBe(0);
+    expect(old.out).toContain('Plasma 6 on Wayland');
+  });
+
   it('refuses unknown arguments', async () => {
     const p = await pc({});
     const r = await p.run(['--force']);

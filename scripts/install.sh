@@ -6,7 +6,7 @@
 #     so no other program gets to read /dev/input/* keyboards)
 #   - installs + enables the ydotoold systemd *user* unit
 #   - adds the ControllerDeck hook to Claude Code (~/.claude/settings.json, backed up first)
-#   - on GNOME: links the GNOME Shell extension
+#   - on GNOME: links the GNOME Shell extension (KDE Plasma needs nothing)
 # Run as your normal user; it calls sudo only for the packages and the udev rule, after showing
 # the list and asking once.
 #
@@ -273,6 +273,11 @@ fi
 step "GNOME extension"
 if [[ :${XDG_CURRENT_DESKTOP:-}: == *:GNOME:* ]]; then
   "${REPO_DIR}/scripts/install-extension.sh"
+elif [[ :${XDG_CURRENT_DESKTOP:-}: == *:KDE:* ]]; then
+  echo "skipped: KDE Plasma needs nothing installed for window actions"
+  if [[ ${KDE_SESSION_VERSION:-} != 6 || ${XDG_SESSION_TYPE:-} != wayland ]]; then
+    note "Window actions and switching pages by app need Plasma 6 on Wayland."
+  fi
 else
   echo "skipped: this isn't GNOME"
 fi
