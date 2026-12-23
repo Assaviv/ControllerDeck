@@ -88,8 +88,8 @@ export const GitValue = z.union([
   z.strictObject({ error: z.string().max(200) }),
 ]);
 
-/** `background`: the turn ended, but a background task still runs ("done" comes later).
- * `idle`: stopped by the user (Esc). `error`: the turn ended on an API error. */
+/** `background`: the turn ended, but Claude's own work goes on, such as a subagent ("done" comes
+ * later). `idle`: stopped by the user (Esc). `error`: the turn ended on an API error. */
 export const CLAUDE_STATES = [
   'working',
   'needs-input',

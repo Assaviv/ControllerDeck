@@ -248,12 +248,12 @@ describe('background work', () => {
     send('UserPromptSubmit');
     send('Stop', {
       background_tasks: [
-        { id: 't', type: 'shell', status: 'running', description: 'Build', command: 'SECRET' },
+        { id: 't', type: 'subagent', status: 'running', description: 'Build', command: 'SECRET' },
       ],
     });
     expect(s()).toMatchObject({
       state: 'background',
-      background: { tasks: [{ type: 'shell', description: 'Build' }] },
+      background: { tasks: [{ type: 'subagent', description: 'Build' }] },
     });
     expect(JSON.stringify(c.value())).not.toContain('SECRET');
     // The terminal's reminder is about the prompt, not about the task.
@@ -264,6 +264,19 @@ describe('background work', () => {
     send('Stop', { background_tasks: [] });
     expect(s().state).toBe('done');
     expect(s().background).toBeUndefined();
+  });
+
+  it('a dev server or a watcher that keeps running does not keep the session from "done"', () => {
+    const server = { id: 't', type: 'shell', status: 'running', description: 'Dev server' };
+    const watcher = { id: 'm', type: 'monitor', status: 'running', description: 'Log' };
+    send('UserPromptSubmit');
+    send('Stop', { background_tasks: [server, watcher] });
+    expect(s().state).toBe('done');
+    expect(s().background!.tasks).toHaveLength(2); // still shown in the sheet
+    // Next to a subagent it is still Claude's work.
+    send('UserPromptSubmit');
+    send('Stop', { background_tasks: [server, { id: 'a', type: 'subagent', description: 'x' }] });
+    expect(s().state).toBe('background');
   });
 
   it('wake-ups alone keep "done", with the next one until it has passed', () => {

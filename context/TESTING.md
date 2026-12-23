@@ -507,7 +507,8 @@ Setup: `corepack pnpm -r build`, restart the daemon, reload the app over the cab
 Setup: `corepack pnpm -r build`, **restart the daemon**, then reload the app on the phone **over the cable** (an older deck refuses the new fields, and its Claude tile stops updating). Then run `scripts/hooks/install-claude-hooks.sh` (part of `scripts/install.sh`; it needs no sudo) and restart open Claude Code sessions, in VS Code with **Developer: Reload Window**. The deck only shows the state so far; the tiles for the rest come in 09/03.
 - [ ] `jq .hooks ~/.claude/settings.json`: `PreToolUse` has two entries of ours, one with `"matcher": "AskUserQuestion"` and one with `"async": true`. Your other hooks are unchanged. Run the installer again → "already set".
 - [ ] The Claude tile, its vibration, sound, voice and popup work as before (05/03).
-- [ ] Ask Claude to run `sleep 60` in the background and end its turn → "Working in the background", without vibration, sound or voice. When it is finished and Claude has answered → "Done" with all three.
+- [ ] Ask Claude for a background subagent and to end its turn → "Working in the background", without vibration, sound or voice. When it is finished and Claude has answered → "Done" with all three.
+- [ ] Ask Claude to start a dev server in the background and end its turn → "Done" at once, with vibration, sound and voice. The sheet still lists the server.
 - [ ] Ask for two subagents at once, one of which needs a permission → "Needs input", and the message names the subagent's type. It stays while the other one goes on working, and goes back to "Working…" after you answer.
 - [ ] While a background subagent works, let Claude ask you a question → it stays "Needs input" until you answer.
 - [ ] Turn off the network and send a prompt → after Claude's retries, "Stopped on an error". The next prompt → "Working…".

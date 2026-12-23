@@ -20,7 +20,7 @@ The daemon knows, for every running Claude Code session: its subagents, how full
 2. **Body limit:** 64 KiB drops events for large files today ("Known" in 05/03). Raise it to 1 MiB. The token is still checked before the body is read.
 3. **Whose event is it?** (Built here completely; [06](06-session-list.md) relies on it.) Events inside a subagent carry the session's id plus `agent_id`. They must not change the main session's state. Before this, a subagent's `PostToolUse` turned "Needs input" back into "Working" while a question is still open.
    - A permission request from a subagent does set "Needs input", with the subagent's type. Only an event with the same `agent_id` clears it.
-4. **"Done" while work goes on:** `Stop` lists `background_tasks` and `session_crons`. If a task is running, the state is a new one, `background` ("Working in the background"), instead of `done`. Scheduled wake-ups alone keep "Done", with the next one shown.
+4. **"Done" while work goes on:** `Stop` lists `background_tasks` and `session_crons`. If one is running that isn't a shell task or monitor, the state is a new one, `background` ("Working in the background"), instead of `done`. Scheduled wake-ups alone keep "Done", with the next one shown.
 5. **Subagents:** `{ id, type, description?, state: running|done, startedAt, endedAt? }`.
    - The description comes from the `Agent` call (`PreToolUse`). That event has no `agent_id`, so calls and starts of the same type are paired in order. `background_tasks` corrects it where it has the same subagent.
    - `SubagentStop` with an empty `agent_type`, or for an id that never started, is one of Claude Code's own helpers: ignore it.
@@ -84,4 +84,4 @@ The daemon knows, for every running Claude Code session: its subagents, how full
 - All 71 transcripts on this PC (up to 40 MB): the context equals a full parse of the file for every one. First read at most 18 ms, later ones under 1 ms. In the test with 50 MB and 100 KB added each time: under 50 ms.
 
 ### To know
-- **A dev server or monitor that keeps running in the background keeps the session on "Working in the background",** so "Done" never comes while it runs. That is what step 4 asks for; [04](04-alerts.md) should decide whether it is wanted.
+- **A shell task or monitor doesn't hold back "Done"** (changed on 2026-12-23). At first any background task gave "Working in the background", so a session with a dev server never became "Done" and never alerted. Now only Claude's own work does, such as a subagent. With a long build in the background, "Done" comes when the turn ends; Claude starts working again by itself when the build is finished.
