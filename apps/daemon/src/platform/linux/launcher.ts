@@ -55,7 +55,8 @@ export function createLauncher(deps: LinuxDeps): LinuxLauncher {
       await execTool(deps, 'systemd-run', [
         ...['--user', '--collect', '--quiet', '--property=ExitType=cgroup'],
         ...(cwd ? [`--working-directory=${cwd}`] : []),
-        ...['--', file, ...args],
+        // systemd puts variables in the arguments of a service (not of a scope); `$$` is one `$`.
+        ...['--', file, ...args.map((a) => a.replaceAll('$', () => '$$'))],
       ]);
     },
   };

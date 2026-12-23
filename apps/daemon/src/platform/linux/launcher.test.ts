@@ -57,4 +57,18 @@ describe('starting programs outside the daemon', () => {
     await s.l.start('/x', []);
     expect(s.run.mock.calls).toEqual([['systemd-run', ['--version']]]);
   });
+
+  it('lets systemd put no variables in the arguments', async () => {
+    const odd = ['${HOME}', '$(x) $1'];
+    const now = setup('systemd 259');
+    await now.l.start('/x', odd);
+    expect(now.exec.mock.calls).toEqual([
+      ['systemd-run', [...SERVICE, '--', '/x', '$${HOME}', '$$(x) $$1'], undefined],
+    ]);
+    const old = setup('systemd 249'); // a scope takes them as they are
+    await old.l.start('/x', odd);
+    expect(old.launch).toHaveBeenCalledWith('systemd-run', [...SCOPE, '--', '/x', ...odd], {
+      cwd: undefined,
+    });
+  });
 });
