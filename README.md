@@ -11,7 +11,8 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 
 > **Status:** alpha, a personal project under active development. It targets
 > **GNOME on Wayland** and **Android (Chrome)**. Fedora is what it is used on every day; see
-> [Supported distributions](#supported-distributions) for the others.
+> [Supported distributions](#supported-distributions) for the others, and
+> [Sway and Hyprland](#sway-and-hyprland).
 
 ---
 
@@ -81,7 +82,7 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 ## Requirements
 
 - A Linux distribution with **systemd** and **GNOME Shell 46 to 51 on Wayland**, see
-  [below](#supported-distributions)
+  [below](#supported-distributions), or [Sway or Hyprland](#sway-and-hyprland)
 - **Node.js 22+** and **pnpm** (via `corepack`)
 - An Android phone with USB debugging enabled
 - Optional, for Bluetooth: Chrome 138+ on the phone and a Bluetooth adapter in the PC
@@ -105,6 +106,35 @@ The setup script installs the rest: `ydotool` 1.x (keys and trackpad), `adb`, `p
 the terminals. Not tested there: a real login, real key presses, sound, Bluetooth and a phone.
 
 On another distribution the setup script lists the commands that are missing, and sets up the rest.
+
+### Sway and Hyprland
+
+| Desktop              | Tested (December 2026)                                                       |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Sway 1.12            | In a container only, without a screen: windows, lock, screenshots, pairing   |
+| Hyprland 0.54 – 0.57 | **Not run yet.** Written from its source, and tested with an imitation of it |
+
+Window actions and switching pages by the active app work without an extension. These desktops have
+no minimize and maximize, so such buttons are dimmed. They also leave some things to other programs:
+
+- **Screenshots:** `grim` and `slurp`. The setup script offers them.
+- **Lock:** `swaylock`, or on Hyprland also `hyprlock` (it needs a config file of its own). With both
+  installed, choose one in **Settings → Devices, backup and status → Lock command**.
+- **Pairing codes:** a notification service such as `mako`. Without one, start ControllerDeck in a
+  terminal: the code appears there. It is never written to the log, so a daemon that was started in
+  another way can't show it.
+
+To start ControllerDeck with **Sway**, add this to `~/.config/sway/config`, with your own path. The
+first line tells systemd about the screen, for the notification service and the apps you start:
+
+```
+exec systemctl --user import-environment WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
+exec node ~/Repositories/Controller/ControllerDeck/apps/daemon/dist/main.js
+```
+
+With **Hyprland**, which passes those variables on by itself, start the same `node` command from its
+config. The service under [Run at login](#run-at-login-optional) works only if your setup starts
+`graphical-session.target`, which plain Sway and Hyprland don't.
 
 ## Getting started
 
@@ -131,7 +161,8 @@ Then connect the phone:
 1. Plug in the phone over USB and accept the "Allow USB debugging?" prompt. The daemon sets up
    `adb reverse tcp:7420 tcp:7420` automatically.
 2. Open **`http://localhost:7420`** in Chrome on the phone.
-3. Enter the 6-digit pairing code shown in the desktop notification.
+3. Enter the 6-digit pairing code shown in the desktop notification (or in the terminal, if the PC
+   shows no notifications).
 4. Optional: _Add to Home screen_ to install it as a full-screen app.
 
 The first run creates a starter **Dev** profile: Back/Forward, terminal, Claude Code, search,

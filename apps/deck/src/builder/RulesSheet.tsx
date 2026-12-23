@@ -301,7 +301,7 @@ export function RulesSheet(props: {
         {!ctx
           ? '…'
           : !ctx.shellAvailable
-            ? 'the PC doesn’t say'
+            ? 'GNOME extension not available'
             : win
               ? `${shortAppName(win)} (${appKeyOf(win) || 'no app id'})`
               : 'no window'}
