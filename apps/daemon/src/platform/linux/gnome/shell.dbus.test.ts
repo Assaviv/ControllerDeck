@@ -5,6 +5,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import dbus from 'dbus-next';
 import { ContextStore } from '../../../context/store.js';
+import { sendBroken } from '../../../test/broken-message.js';
 import { testContext as createContext, testPlatform } from '../../../test/platform.js';
 import {
   focusApp,
@@ -130,6 +131,38 @@ describe.skipIf(!hasDbusDaemon)('ShellClient on a private bus', () => {
       '{"id":6,"wmClass":"firefox","appId":"firefox.desktop","title":"t","workspace":0}';
     await svcBus.requestName(SHELL_NAME, 0);
     await waitFor(() => store.message().window?.wmClass === 'firefox');
+
+    client.stop();
+    svcBus.disconnect();
+  });
+
+  it('a message that the library cannot read does not end the daemon', async () => {
+    const svcBus = dbus.sessionBus({ busAddress: address });
+    const mock = new MockShell(SHELL_IFACE);
+    mock.active =
+      '{"id":6,"wmClass":"firefox","appId":"firefox.desktop","title":"t","workspace":0}';
+    svcBus.export(SHELL_PATH, mock);
+    await svcBus.requestName(SHELL_NAME, 0);
+    const buses: dbus.MessageBus[] = [];
+    const store = new ContextStore();
+    const client = new ShellClient({
+      store,
+      log,
+      transport: () => {
+        buses.push(dbus.sessionBus({ busAddress: address }));
+        return createDbusTransport(buses.at(-1));
+      },
+    });
+    await client.start();
+    expect(store.available).toBe(true);
+
+    await sendBroken(svcBus, (buses[0] as unknown as { name: string }).name);
+    await waitFor(() => !store.available);
+    // It connects again by itself, and follows the focused window as before.
+    await waitFor(() => store.available, 4000);
+    expect(buses).toHaveLength(2);
+    mock.ActiveWindowChanged('null');
+    await waitFor(() => store.message().window === null);
 
     client.stop();
     svcBus.disconnect();

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import dbus from 'dbus-next';
+import { guardStream } from './bus-guard.js';
 
 // Screenshots through the desktop portal, the way sandboxed apps take them. GNOME Shell refuses
 // its own screenshot API to other programs, but answers the portal, which also says how it ended.
@@ -21,6 +22,7 @@ export async function interactiveScreenshot(
     return await new Promise<ScreenshotResult>((resolve, reject) => {
       // Also keeps an 'error' on the bus from crashing the daemon.
       bus.on('error', reject);
+      guardStream(bus, () => reject(new Error('session bus closed')));
       timer = setTimeout(() => resolve('cancelled'), timeoutMs);
       ask(bus, resolve).catch(reject);
     });

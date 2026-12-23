@@ -5,10 +5,10 @@ import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Duplex } from 'node:stream';
 import dbus from 'dbus-next';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WindowInfo } from '@controllerdeck/protocol';
+import { sendBroken } from '../../../test/broken-message.js';
 import { FakeKWin, privateBus } from '../../../test/fake-kwin.js';
 import type { Part, Windows } from '../../platform.js';
 import { DesktopEntryIndex } from '../desktop-entries.js';
@@ -265,31 +265,7 @@ describe.skipIf(!hasDbusDaemon)('KDE Plasma on a private bus', () => {
   it('a message that the library cannot read does not end the daemon', async () => {
     const { heard, part } = await setup();
     const bus = connect();
-    await bus.call(
-      new dbus.Message({
-        destination: 'org.freedesktop.DBus',
-        path: '/',
-        interface: 'org.freedesktop.DBus',
-        member: 'GetId',
-      }),
-    );
-    const { stream } = (bus as unknown as { _connection: { stream: Duplex } })._connection;
-    const write = stream.write.bind(stream) as (data: Buffer) => boolean;
-    // Says that it has a file handle, and has none.
-    stream.write = ((data: Buffer) =>
-      write(
-        Buffer.from(data.toString('latin1').replace('g\0\x01u', 'g\0\x01h'), 'latin1'),
-      )) as never;
-    bus.send(
-      new dbus.Message({
-        destination: DAEMON_NAME,
-        path: '/',
-        interface: 'a.b',
-        member: 'C',
-        signature: 'u',
-        body: [0],
-      }),
-    );
+    await sendBroken(bus, DAEMON_NAME);
     await until(() => heard.at(-1)![0] === false);
     expect(part()).toEqual({ ok: false, reason: 'KWin does not answer' });
     await until(() => part().ok);

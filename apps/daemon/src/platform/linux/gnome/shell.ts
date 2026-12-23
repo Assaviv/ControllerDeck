@@ -2,6 +2,7 @@ import dbus from 'dbus-next';
 import type { FastifyBaseLogger } from 'fastify';
 import { WindowInfo } from '@controllerdeck/protocol';
 import type { WindowActionName, Windows } from '../../platform.js';
+import { guardStream } from '../bus-guard.js';
 
 export const SHELL_NAME = 'org.controllerdeck.Shell';
 export const SHELL_PATH = '/org/controllerdeck/Shell';
@@ -79,6 +80,8 @@ export interface ShellTransport {
 }
 
 const MAX_TITLE = 1024;
+const RETRY_MS = 1000;
+const MAX_RETRY_MS = 60_000;
 
 /**
  * Parses the extension's window JSON. Returns `null` for "no focus" (`null`
@@ -137,13 +140,17 @@ export interface ShellClientOptions {
 
 /**
  * Follows the GNOME extension over D-Bus and keeps `store` up to date.
- * Never throws: if the bus or the extension is missing, `shellAvailable` is false.
+ * Never throws: if the bus or the extension is missing, `shellAvailable` is false. A lost
+ * connection to the bus is made again.
  */
 export class ShellClient implements ShellApi {
   private transport: ShellTransport | null = null;
   private onBus = false;
   /** Bumped on every signal/owner change so a slow GetActiveWindow reply can't overwrite newer data. */
   private generation = 0;
+  private retry?: NodeJS.Timeout;
+  private retryMs = RETRY_MS;
+  private stopped = false;
 
   constructor(private readonly opts: ShellClientOptions) {}
 
@@ -151,30 +158,54 @@ export class ShellClient implements ShellApi {
     const { log } = this.opts;
     try {
       const t = await (this.opts.transport ?? createDbusTransport)();
+      if (this.stopped) return t.close();
       this.transport = t;
       t.onError((err) => {
-        log.warn({ err: err.message }, 'session bus error; shell context disabled');
-        this.setUnavailable();
+        if (this.transport !== t) return;
+        log.warn({ err: err.message }, 'session bus error; connecting again');
+        this.reconnect();
       });
       t.onActiveWindowChanged((json) => {
+        if (this.transport !== t) return;
         this.generation++;
         this.apply(json);
       });
       t.onOwnerChanged((hasOwner) => {
+        if (this.transport !== t) return;
         this.generation++;
         if (hasOwner) void this.refresh();
         else this.setUnavailable();
       });
       // Subscribed first, then checked, so an owner appearing in between isn't missed.
-      if (await t.hasOwner()) await this.refresh();
+      const hasOwner = await t.hasOwner();
+      if (this.transport !== t) return;
+      this.retryMs = RETRY_MS;
+      if (hasOwner) await this.refresh();
       else log.info('GNOME extension not on the bus; waiting for it');
     } catch (err) {
+      // `onError` may have started a new attempt already.
+      if (this.stopped || this.retry) return;
       log.warn({ err: (err as Error).message }, 'cannot connect to the session bus');
-      this.setUnavailable();
+      this.reconnect();
     }
   }
 
+  private reconnect(): void {
+    this.transport?.close();
+    this.transport = null;
+    this.generation++;
+    this.setUnavailable();
+    clearTimeout(this.retry);
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      void this.start();
+    }, this.retryMs).unref();
+    this.retryMs = Math.min(this.retryMs * 2, MAX_RETRY_MS);
+  }
+
   stop(): void {
+    this.stopped = true;
+    clearTimeout(this.retry);
     this.transport?.close();
     this.transport = null;
   }
@@ -273,27 +304,38 @@ export async function createDbusTransport(
   bus: dbus.MessageBus = dbus.sessionBus(),
 ): Promise<ShellTransport> {
   const errorCbs: ((err: Error) => void)[] = [];
+  /** Calls without an answer yet. The library leaves them waiting when the connection ends. */
+  const waiting = new Set<(err: Error) => void>();
+  const live = <T>(call: Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      waiting.add(reject);
+      void call.then(resolve, reject).finally(() => waiting.delete(reject));
+    });
+  const broken = (err = new Error('session bus closed')) => {
+    errorCbs.forEach((cb) => cb(err));
+    waiting.forEach((reject) => reject(err));
+  };
   // Attach before any await: an unhandled 'error' on the bus would crash the daemon.
-  bus.on('error', (err: Error) => errorCbs.forEach((cb) => cb(err)));
+  bus.on('error', broken);
+  guardStream(bus, broken);
   try {
-    const dbusObj = await bus.getProxyObject(
-      'org.freedesktop.DBus',
-      '/org/freedesktop/DBus',
-      DBUS_XML,
+    const dbusObj = await live(
+      bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus', DBUS_XML),
     );
     const daemon = dbusObj.getInterface<DBusProxy>('org.freedesktop.DBus');
-    const shellObj = await bus.getProxyObject(SHELL_NAME, SHELL_PATH, SHELL_XML);
+    const shellObj = await live(bus.getProxyObject(SHELL_NAME, SHELL_PATH, SHELL_XML));
     const shell = shellObj.getInterface<ShellProxy>(SHELL_IFACE);
     return {
       onOwnerChanged: (cb) =>
         daemon.on('NameOwnerChanged', (name: string, _old: string, owner: string) => {
           if (name === SHELL_NAME) cb(owner !== '');
         }),
-      hasOwner: () => daemon.NameHasOwner(SHELL_NAME),
+      hasOwner: () => live(daemon.NameHasOwner(SHELL_NAME)),
       onActiveWindowChanged: (cb) => shell.on('ActiveWindowChanged', cb),
-      getActiveWindow: () => shell.GetActiveWindow(),
-      listWindows: () => shell.ListWindows(),
-      call: (method, ...args) => (shell[method] as (...a: unknown[]) => Promise<boolean>)(...args),
+      getActiveWindow: () => live(shell.GetActiveWindow()),
+      listWindows: () => live(shell.ListWindows()),
+      call: (method, ...args) =>
+        live((shell[method] as (...a: unknown[]) => Promise<boolean>)(...args)),
       onError: (cb) => errorCbs.push(cb),
       close: () => bus.disconnect(),
     };
