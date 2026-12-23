@@ -6,7 +6,7 @@ ControllerDeck runs on Fedora with GNOME today. This feature makes it run on oth
 |---|---|---|---|---|---|
 | 01 | [Platform layer](01-platform-layer.md) | Daemon + Protocol + Deck | – | 🟨 Built on `feat/platform-layer`, check on the PC and phone pending | |
 | 02 | [Installer and other GNOME distributions](02-installer-and-distros.md) | Install + Daemon + Extension | 01 | 🟨 Built on `feat/installer-distros`, tested in containers. Check on the PC and on real installations pending | |
-| 03 | [KDE Plasma](03-kde-plasma.md) | Daemon + Install | 01, 02 | ⬜ Not started | |
+| 03 | [KDE Plasma](03-kde-plasma.md) | Daemon + Protocol + Deck + Install | 01, 02 | 🟨 Built on `feat/kde-plasma`, tested in containers with Plasma 6.8 and 6.3. Check on a real installation pending | |
 | 04 | [Sway and Hyprland](04-sway-hyprland.md) | Daemon + Install | 01, 02 | ⬜ Not started | |
 
 01 comes first; [08 Windows](../08-windows/STATUS.md) needs it too. 03 and 04 can run in parallel.
@@ -21,8 +21,8 @@ What each target should reach when this feature is done.
 | Cable, pairing, builder, links, scripts, sequences | ✅ | ✅ | ✅ | ✅ |
 | Keys, typing, trackpad | ✅ | ✅ | ✅ | ✅ |
 | Volume (PipeWire), media, CPU, memory, git | ✅ | ✅ | ✅ | ✅ |
-| Window actions, switching pages by app | ✅ | 03 | 04 | – |
-| Screenshot tool that reports the result | ✅ | 03 | 04, if the portal supports it | If the portal supports it |
+| Window actions, switching pages by app | ✅ | Built (03), containers only | 04 | – |
+| Screenshot tool that reports the result | ✅ | Built (03), taking a picture not tested | 04, if the portal supports it | If the portal supports it |
 | Bluetooth (BlueZ) | ✅ | ✅ | ✅ | ✅ |
 
 "Other desktops" (Cinnamon, XFCE, MATE…) get everything that needs no window control. Tiles that can't work say why.

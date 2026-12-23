@@ -11,7 +11,7 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 
 > **Status:** alpha, a personal project under active development. It targets
 > **GNOME on Wayland** and **Android (Chrome)**. Fedora is what it is used on every day; see
-> [Supported distributions](#supported-distributions) for the others.
+> [Supported distributions](#supported-distributions) for the others and for KDE Plasma.
 
 ---
 
@@ -81,7 +81,7 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 ## Requirements
 
 - A Linux distribution with **systemd** and **GNOME Shell 46 to 51 on Wayland**, see
-  [below](#supported-distributions)
+  [below](#supported-distributions). KDE Plasma 6 on Wayland is new and hardly tested
 - **Node.js 22+** and **pnpm** (via `corepack`)
 - An Android phone with USB debugging enabled
 - Optional, for Bluetooth: Chrome 138+ on the phone and a Bluetooth adapter in the PC
@@ -104,6 +104,11 @@ The setup script installs the rest: `ydotool` 1.x (keys and trackpad), `adb`, `p
 "In a container" means: the setup script, the window actions in GNOME Shell without a screen, and
 the terminals. Not tested there: a real login, real key presses, sound, Bluetooth and a phone.
 
+**KDE Plasma 6 on Wayland** works without an extension: the daemon controls windows through KWin.
+Tested in containers only (Plasma 6.8 on Fedora 44, 6.3 on Debian 13): window actions, the active
+app, clipboard, volume and locking. Taking a screenshot, keys and a phone were not tested there.
+Plasma 5 and X11 are not supported.
+
 On another distribution the setup script lists the commands that are missing, and sets up the rest.
 
 ## Getting started
@@ -119,7 +124,7 @@ corepack pnpm -r build
 #    It shows what it will install and asks once.
 ./scripts/install.sh
 
-# 3. Log out and back in, once, then switch the extension on
+# 3. GNOME only: log out and back in, once, then switch the extension on
 gnome-extensions enable controllerdeck@local
 
 # 4. Run the daemon

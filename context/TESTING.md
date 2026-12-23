@@ -626,6 +626,21 @@ On another distribution (a real installation or a virtual machine; the phone can
 - [ ] Ubuntu 26.04: the script says at the end that the distribution's own `ydotool.service` is on too, and how to turn it off. Its package also tells you to join the `input` group: don't, ControllerDeck doesn't need it and every program of yours could then read the keyboard.
 - [ ] A phone without permission for USB: "PC status" names the package with the rules.
 
+### 07/03 KDE Plasma
+On the GNOME PC, reload the deck over the cable first (window ids changed in the protocol):
+- [ ] Window buttons, "Focused now" and the context rules work as before.
+
+On Plasma 6 with Wayland (a real installation or a virtual machine; the phone can be a browser on it):
+- [ ] `scripts/install.sh` says "KDE Plasma needs nothing installed for window actions". Log out and in, then start the daemon.
+- [ ] The checklists of 02 and 04 above pass, without the parts about the GNOME extension.
+- [ ] Focus an app while another one is full screen: it comes to the front.
+- [ ] A rule made with the "Use current window" button turns the page.
+- [ ] `kwin_wayland --replace`: the window buttons dim, and the focused app is back within 5 seconds.
+- [ ] Lock the PC: the window buttons dim and say "The PC is locked". Unlock: they are back.
+- [ ] Screenshot, mode `screen`: a new `ControllerDeck-….png` is in Pictures, and the button is green only then. Screenshot, mode `interactive`: cancel it, and the phone stays silent.
+- [ ] Turn "Do not disturb" on and pair a phone: the code still appears, and stays.
+- [ ] `systemctl --user stop controllerdeck` (or Ctrl+C), then `busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s controllerdeck-watcher` answers `b false`.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
@@ -636,6 +651,8 @@ On another distribution (a real installation or a virtual machine; the phone can
 | `ydotool is too old (needs 1.x)` | Ubuntu 24.04 to 25.10 and Debian 12 only have 0.1.8. Build 1.x (https://github.com/ReimuNotMoe/ydotool#build), `sudo make install`, then `scripts/install.sh` again. |
 | "PC status" says `adb: no permission to use the phone` | Install the package it names (Debian, Ubuntu: `android-sdk-platform-tools-common`; Arch: `android-udev`) and plug the phone in again. |
 | Window tiles flash red, `GNOME extension not active`; the context line says "GNOME extension not available" | `gnome-extensions info controllerdeck@local`. If it's not listed: run `scripts/install-extension.sh` and **log out and back in**. If it's listed but disabled: `gnome-extensions enable controllerdeck@local`. Errors: `journalctl --user -b /usr/bin/gnome-shell \| grep -i controllerdeck`. |
+| On KDE, window tiles say `KWin does not answer` or `Window actions need Plasma 6` | `echo $XDG_SESSION_TYPE $KDE_SESSION_VERSION` must print `wayland 6`. Errors: `journalctl --user -b \| grep -i kwin`. |
+| On KDE, `Another ControllerDeck is running` | Two daemons run in this session. Stop one. |
 | Daemon won't start: `EADDRINUSE 127.0.0.1:7420` | Something already uses the port — usually another daemon (the systemd unit or an old terminal). `ss -ltnp 'sport = :7420'` shows the PID; stop it (`systemctl --user stop controllerdeck`, or Ctrl+C in the other terminal). |
 | Phone can't open `localhost:7420` | `adb devices` must show `device`. `adb reverse --list` must show 7420; if not, `adb reverse tcp:7420 tcp:7420` by hand and check the daemon log for adb errors. |
 | Bluetooth: Chrome's list says "No compatible devices found" | Force stop Chrome (phone Settings → Apps → Chrome) and open the deck again. Still empty: Bluetooth was turned on in ControllerDeck after pairing, or the pairing was dropped. Remove the phone on the PC and the PC on the phone, then pair again. |
