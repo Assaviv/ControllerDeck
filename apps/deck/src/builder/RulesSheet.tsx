@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Crosshair, Plus, Trash2 } from 'lucide-react';
 import { ContextRule, type Config, type Profile, type WindowInfo } from '@controllerdeck/protocol';
 import { Sheet } from './Sheet';
 import { inputCls } from './form/ui';
+import { NoFocusReason } from '../ui/NoFocusReason';
 import {
   addRule,
   deleteRule,
@@ -298,13 +299,15 @@ export function RulesSheet(props: {
       </p>
       <p className="mb-3 truncate text-sm" data-testid="rules-focused">
         <span className="text-slate-400">Focused now: </span>
-        {!ctx
-          ? '…'
-          : !ctx.shellAvailable
-            ? 'GNOME extension not available'
-            : win
-              ? `${shortAppName(win)} (${appKeyOf(win) || 'no app id'})`
-              : 'no window'}
+        {!ctx ? (
+          '…'
+        ) : !ctx.shellAvailable ? (
+          <NoFocusReason />
+        ) : win ? (
+          `${shortAppName(win)} (${appKeyOf(win) || 'no app id'})`
+        ) : (
+          'no window'
+        )}
       </p>
       {own.length === 0 ? (
         <p className="rounded-xl bg-slate-800/50 p-4 text-center text-slate-400">No rules yet.</p>

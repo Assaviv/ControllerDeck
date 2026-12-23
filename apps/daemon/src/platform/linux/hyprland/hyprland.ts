@@ -3,7 +3,9 @@ import { ask, openStream, ownSockets, pathsIn, workspaceIndex } from '../composi
 import type { Compositor, RawWindow } from '../compositor.js';
 
 // Hyprland's two sockets (https://wiki.hypr.land/IPC/), in a folder per session: one answers a
-// request and closes, the other one sends a line per event. Written from the source of 0.54 to 0.57.
+// request and closes, the other one sends a line per event. Written from the source of 0.54 to 0.57,
+// and tested only with fake sockets: Hyprland doesn't start without a GPU. The parser of 0.57.2 took
+// the Lua commands.
 
 const REQUESTS = '.socket.sock';
 const EVENTS = '.socket2.sock';
