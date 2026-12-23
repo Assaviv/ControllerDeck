@@ -1,4 +1,8 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Runner } from '../../exec.js';
 
 // Mock execa (which also carries every gdbus D-Bus call): nothing locks, notifies,
 // screenshots, changes brightness or reads the clipboard.
@@ -14,7 +18,7 @@ vi.mock('../../platform/linux/portal.js', () => ({ interactiveScreenshot: vi.fn(
 
 const { execa } = await import('execa');
 const { interactiveScreenshot } = await import('../../platform/linux/portal.js');
-const { testContext: createContext } = await import('../../test/platform.js');
+const { testContext: createContext, testPlatform } = await import('../../test/platform.js');
 const { systemLock, systemBrightness, systemNotify } = await import('./system.connector.js');
 const { systemScreenshot } = await import('./screenshot.connector.js');
 const { clipboardPaste } = await import('../clipboard/paste.connector.js');
@@ -112,6 +116,37 @@ describe('system.screenshot', () => {
     exitWith(1);
     await systemScreenshot.run({ mode: 'screen' }, ctx);
     expect(sendCombo).toHaveBeenCalledWith(expect.anything(), 'Shift+Print');
+  });
+
+  it('on KDE Spectacle takes a full screenshot, and only a file that is there counts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cd-shot-'));
+    const run = vi.fn<Runner>(async (cmd, args) => {
+      if (cmd === 'spectacle' && takes) await writeFile(args.at(-1)!, 'png');
+      return { stdout: cmd === 'xdg-user-dir' ? `${dir}\n` : '', exitCode: 0 };
+    });
+    let takes = true;
+    const log = { info: vi.fn(), warn: vi.fn() };
+    const kde = createContext({
+      log: log as never,
+      platform: testPlatform({ log, run, desktop: 'kde' }),
+    });
+    await systemScreenshot.run({ mode: 'screen' }, kde);
+    expect(run.mock.lastCall?.slice(0, 2)).toEqual([
+      'spectacle',
+      ['--background', '--nonotify', '--fullscreen', '--output', expect.stringContaining(dir)],
+    ]);
+    takes = false;
+    await expect(systemScreenshot.run({ mode: 'screen' }, kde)).rejects.toThrow(
+      'Spectacle could not take a screenshot',
+    );
+    run.mockRejectedValue(Object.assign(new Error('x'), { code: 'ENOENT' }));
+    vi.stubEnv('HOME', dir); // The folder when the PC doesn't say.
+    await expect(systemScreenshot.run({ mode: 'screen' }, kde)).rejects.toThrow(
+      'spectacle is not installed',
+    );
+    vi.unstubAllEnvs();
+    expect(sendCombo).not.toHaveBeenCalled();
+    await rm(dir, { recursive: true, force: true });
   });
 
   it('with the tool: succeeds only when a screenshot was taken', async () => {

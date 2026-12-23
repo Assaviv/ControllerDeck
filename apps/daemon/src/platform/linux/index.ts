@@ -21,6 +21,7 @@ import { createBrightness } from './brightness.js';
 import { createClipboard } from './clipboard.js';
 import { ShellClient, type ShellApi } from './gnome/shell.js';
 import { createWindows } from './gnome/windows.js';
+import { createKde } from './kde/index.js';
 import { createLauncher } from './launcher.js';
 import { createMedia } from './media.js';
 import { configDir, makePrivateDir } from './paths.js';
@@ -61,7 +62,25 @@ export interface LinuxDeps {
   /** Starts a program that stays in the foreground, without waiting for its end. */
   launch: Launch;
   log: LinuxOptions['log'];
+  /** As in `LinuxOptions`. */
+  desktop?: string;
 }
+
+/** Gets every change: the windows are there or not, and the focused one. */
+export type OnWindow = (available: boolean, window: WindowInfo | null) => void;
+
+/** What one desktop adds to the parts that are the same on all of them. */
+export interface Desktop {
+  windows(): Part<Windows>;
+  start(): Promise<void>;
+  close(): void | Promise<void>;
+}
+
+const NO_DESKTOP: Desktop = {
+  windows: () => ({ ok: false, reason: 'Window actions are not available on this desktop' }),
+  start: async () => {},
+  close: () => {},
+};
 
 export function createLinuxPlatform(opts: LinuxOptions): Platform {
   const { log } = opts;
@@ -73,6 +92,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     follow: opts.follow ?? defaultFollow,
     launch: opts.launch ?? defaultLaunch,
     log,
+    desktop: opts.desktop,
   };
 
   /** There while `tool` is on `PATH`, which is looked up on every use. */
@@ -89,19 +109,25 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     onError: (reason) => events.emit('pointerLost', reason),
   });
   const pointer = createPointer(sink, run);
-  // No desktop name at all (a bare systemd session) may still be GNOME: the client just waits.
-  const isGnome = opts.desktop === undefined || opts.desktop === 'gnome';
   let onBus = false;
-  const onWindow = (available: boolean, window: WindowInfo | null) => {
+  const onWindow: OnWindow = (available, window) => {
     events.emit('window', available, window);
     if (available === onBus) return;
     onBus = available;
     events.emit('parts');
   };
-  const client = new ShellClient({ store: { update: onWindow }, log: opts.shellLog ?? log });
-  const windows: () => Part<Windows> = isGnome
-    ? createWindows(opts.shell ?? client, log)
-    : () => ({ ok: false, reason: 'Window actions are not available on this desktop' });
+  const desktop = ((): Desktop => {
+    const shellLog = opts.shellLog ?? log;
+    if (opts.desktop === 'kde') return createKde(deps, shellLog, onWindow, apps);
+    // No desktop name at all (a bare systemd session) may still be GNOME: the client just waits.
+    if (opts.desktop !== undefined && opts.desktop !== 'gnome') return NO_DESKTOP;
+    const client = new ShellClient({ store: { update: onWindow }, log: shellLog });
+    return {
+      windows: createWindows(opts.shell ?? client, log),
+      start: () => client.start(),
+      close: () => client.stop(),
+    };
+  })();
   const audio = createAudio(deps);
   const media = createMedia(deps);
   const brightness = createBrightness(deps);
@@ -123,10 +149,13 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     },
     launcher: { ok: true, api: launcher },
     get terminal(): Part<Terminal> {
-      const api = createTerminal(launcher, (name) => find(name), opts.preferredTerminal?.());
+      const own = opts.desktop === 'kde' ? 'konsole' : undefined;
+      const which = (name: string) => find(name);
+      const api = createTerminal(launcher, which, opts.preferredTerminal?.(), own);
+      const install = own ?? 'ptyxis or gnome-terminal';
       return api
         ? { ok: true, api }
-        : { ok: false, reason: 'No terminal found (install ptyxis or gnome-terminal)' };
+        : { ok: false, reason: `No terminal found (install ${install})` };
     },
     get keys() {
       return keysPart(deps, find('ydotool'));
@@ -136,7 +165,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
       return problem ? { ok: false, reason: problem } : { ok: true, api: pointer };
     },
     get windows() {
-      return windows();
+      return desktop.windows();
     },
     get audio() {
       return withTool('wpctl', audio);
@@ -154,11 +183,11 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     events,
     start: async () => {
       await launcher.prepare();
-      if (isGnome) await client.start();
+      await desktop.start();
     },
     close: () => {
       sink.close();
-      client.stop();
+      return desktop.close();
     },
     session: { ok: true, api: createSession(deps) },
     bluetooth: { ok: true, api: createBluetooth(pipe) },

@@ -71,6 +71,15 @@ describe('scanApplications', () => {
     expect(m.get('kdeonly.desktop')?.visible).toBe(false);
     expect(m.has('link.desktop')).toBe(false);
 
+    // On another desktop, the lists in the files are read for that one.
+    await writeFile(join(sys, 'notkde.desktop'), entry('NotKde', 'NotShowIn=KDE;'));
+    const shown = (desktop?: string) =>
+      new DesktopEntryIndex({ dirs: [sys], watch: false, desktop }).list().map((e) => e.name);
+    expect(shown('kde')).toEqual(['Gone', 'Kay', 'KdeOnly', 'SysA']);
+    expect(shown('gnome')).toEqual(['Gone', 'Kay', 'NotKde', 'SysA']);
+    expect(shown()).toEqual(shown('gnome'));
+    await rm(join(sys, 'notkde.desktop'));
+
     const idx = new DesktopEntryIndex({ dirs: [user, sys], watch: false });
     expect(idx.list().map((e) => e.id)).toEqual(['kde4-k.desktop', 'a.desktop']);
     expect(idx.list({ includeHidden: true })).toHaveLength(4);

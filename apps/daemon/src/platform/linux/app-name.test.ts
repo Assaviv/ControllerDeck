@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DesktopEntry } from './desktop-entries.js';
-import { appNameFor } from './app-name.js';
+import { appNameFor, desktopIdFor } from './app-name.js';
 
 const entries: DesktopEntry[] = [
   {
@@ -36,4 +36,16 @@ describe('appNameFor', () => {
   it('returns null when nothing matches', () => {
     expect(appNameFor({ appId: null, wmClass: 'mystery' }, index)).toBeNull();
   });
+});
+
+describe('desktopIdFor', () => {
+  it.each([
+    [{ appId: 'org.gnome.Ptyxis', wmClass: null }, 'org.gnome.Ptyxis.desktop'],
+    [{ appId: 'org.gnome.ptyxis', wmClass: null }, 'org.gnome.Ptyxis.desktop'],
+    [{ appId: 'code.desktop', wmClass: 'x' }, 'code.desktop'],
+    [{ appId: null, wmClass: 'jetbrains-idea' }, 'jetbrains-idea.desktop'],
+    [{ appId: 'Code', wmClass: 'Code' }, 'code.desktop'],
+    [{ appId: 'mystery', wmClass: null }, null],
+    [{ appId: null, wmClass: null }, null],
+  ])('%j → %s', (w, id) => expect(desktopIdFor(w, index)).toBe(id));
 });

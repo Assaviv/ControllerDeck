@@ -213,7 +213,7 @@ export function platformInfo(platform: Platform): PlatformInfo {
 export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   /** `linux`, … */
   readonly id: string;
-  /** `gnome`, or the name of a desktop we have nothing special for. */
+  /** `gnome`, `kde`, or the name of a desktop we have nothing special for. */
   readonly desktop?: string;
   /** The package with the rules that let this user open a phone over USB, if we know it. */
   readonly usbRules?: string;
@@ -223,7 +223,7 @@ export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   /** Starts following the active window. Before it, the platform only answers. */
   start(): Promise<void>;
   /** Ends what the parts have running (helpers, bus connections). */
-  close(): void;
+  close(): void | Promise<void>;
 };
 
 export interface PlatformEvents {

@@ -15,6 +15,8 @@ describe('choosing the platform', () => {
     [{ XDG_CURRENT_DESKTOP: 'ubuntu:GNOME' }, 'gnome'],
     [{ XDG_CURRENT_DESKTOP: 'GNOME-Classic:GNOME' }, 'gnome'],
     [{ XDG_CURRENT_DESKTOP: 'KDE' }, 'kde'],
+    [{ XDG_CURRENT_DESKTOP: 'Fedora:KDE' }, 'kde'],
+    [{ XDG_CURRENT_DESKTOP: 'X-Cinnamon:Other' }, 'x-cinnamon'],
     [{ XDG_CURRENT_DESKTOP: 'KDE', CONTROLLERDECK_DESKTOP: 'gnome' }, 'gnome'],
     [{}, undefined],
   ])('%j → %s', (env, desktop) => {
@@ -23,9 +25,9 @@ describe('choosing the platform', () => {
 
   it('an unknown desktop gets the Linux parts without windows', async () => {
     const p = createPlatform({ log, find: () => '/usr/bin/x' }, 'linux', {
-      XDG_CURRENT_DESKTOP: 'KDE',
+      XDG_CURRENT_DESKTOP: 'XFCE',
     });
-    expect([p.id, p.desktop]).toEqual(['linux', 'kde']);
+    expect([p.id, p.desktop]).toEqual(['linux', 'xfce']);
     expect(p.windows).toEqual({
       ok: false,
       reason: 'Window actions are not available on this desktop',
@@ -38,6 +40,21 @@ describe('choosing the platform', () => {
   it('without a desktop name it still waits for the GNOME extension', () => {
     const p = createPlatform({ log }, 'linux', {});
     expect(p.windows).toEqual({ ok: false, reason: 'GNOME extension not active' });
+  });
+
+  it('KDE waits for KWin, and its own terminal comes first', () => {
+    const p = createPlatform({ log, find: (n) => `/usr/bin/${n}` }, 'linux', {
+      XDG_CURRENT_DESKTOP: 'KDE',
+    });
+    expect(p.windows).toEqual({ ok: false, reason: 'KWin is not running' });
+    expect(p.terminal.ok && p.terminal.api.installed.slice(0, 2)).toEqual(['konsole', 'ptyxis']);
+    const none = createPlatform({ log, find: () => undefined }, 'linux', {
+      XDG_CURRENT_DESKTOP: 'KDE',
+    });
+    expect(none.terminal).toEqual({
+      ok: false,
+      reason: 'No terminal found (install konsole)',
+    });
   });
 
   it('refuses a system without an implementation', () => {

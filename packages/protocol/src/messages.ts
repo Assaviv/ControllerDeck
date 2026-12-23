@@ -168,11 +168,11 @@ export const ConfigInvalid = z.strictObject({
 export const ConfigUpdated = z.strictObject({ type: z.literal('config.updated'), config: Config });
 
 /**
- * The focused window on the PC, as reported by the GNOME extension.
- * `id` is Mutter's uint64 window id as a decimal string (it can exceed 2^53).
+ * The focused window on the PC, as its desktop reports it.
+ * `id` is an opaque string: a decimal number on GNOME (uint64, it can exceed 2^53), a UUID on KDE.
  */
 export const WindowInfo = z.strictObject({
-  id: z.string().regex(/^\d{1,20}$/),
+  id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/),
   wmClass: z.string().max(256).nullable(),
   appId: z.string().max(256).nullable(),
   title: z.string().max(1024),

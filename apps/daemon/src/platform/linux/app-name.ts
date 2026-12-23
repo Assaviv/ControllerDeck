@@ -3,7 +3,7 @@ import type { DesktopEntryIndex } from './desktop-entries.js';
 
 /**
  * The friendly name of a window's app ("Visual Studio Code"), from the installed .desktop
- * files: by the app id GNOME reports, then by `StartupWMClass`, then `<wmClass>.desktop`.
+ * files: by the app id the desktop reports, then by `StartupWMClass`, then `<wmClass>.desktop`.
  * Null when nothing matches.
  */
 export function appNameFor(
@@ -24,4 +24,25 @@ export function appNameFor(
     if (e) return e.name;
   }
   return null;
+}
+
+/**
+ * The desktop id of a window's app (`org.kde.konsole.desktop`), for a desktop that reports only
+ * what the window calls itself: the same order as above, whatever the case of the letters. Null
+ * when no installed app matches.
+ */
+export function desktopIdFor(
+  w: Pick<WindowInfo, 'appId' | 'wmClass'>,
+  index: Pick<DesktopEntryIndex, 'get' | 'list'>,
+): string | null {
+  const names = [w.appId, w.wmClass].flatMap((n) => (n ? [n.replace(/\.desktop$/, '')] : []));
+  for (const name of names) {
+    const e = index.get(`${name}.desktop`);
+    if (e) return e.id;
+  }
+  const lower = names.map((n) => n.toLowerCase());
+  const all = lower.length ? index.list({ includeHidden: true }) : [];
+  const byClass = all.find((e) => lower.includes(e.startupWMClass?.toLowerCase() ?? ''));
+  const byId = () => all.find((e) => lower.includes(e.id.toLowerCase().replace(/\.desktop$/, '')));
+  return (byClass ?? byId())?.id ?? null;
 }

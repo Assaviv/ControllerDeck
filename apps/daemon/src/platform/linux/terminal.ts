@@ -32,13 +32,18 @@ export const terminalArgs = (
   command: readonly string[] = [],
 ): string[] => ARGS[name](cwd, command);
 
-/** The preferred terminal, else the first one installed, else undefined. */
+/**
+ * The preferred terminal, else the desktop's own (`own`), else the first one installed, else
+ * undefined.
+ */
 export function createTerminal(
   launcher: Launcher,
   which: (name: string) => string | undefined,
   preferred?: TerminalName,
+  own?: TerminalName,
 ): Terminal | undefined {
-  const found = TERMINALS.flatMap((name) => {
+  const names = own ? [own, ...TERMINALS.filter((name) => name !== own)] : TERMINALS;
+  const found = names.flatMap((name) => {
     const path = which(name);
     return path ? [{ name, path }] : [];
   });

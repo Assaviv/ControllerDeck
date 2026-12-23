@@ -35,13 +35,15 @@ export interface DesktopEntry {
   startupWMClass?: string;
   /** Declares it opens https links (`x-scheme-handler/https`): a web browser. */
   browser: boolean;
-  /** False for `NoDisplay`, or excluded from GNOME by `OnlyShowIn`/`NotShowIn`. */
+  /** False for `NoDisplay`, or excluded from this desktop by `OnlyShowIn`/`NotShowIn`. */
   visible: boolean;
   /** Absolute path of the file that won (earlier dirs take precedence). */
   path: string;
 }
 
-const DESKTOP = 'GNOME';
+/** Desktop names as we write them (`gnome`, `kde`) against `GNOME`, `KDE` in the files. */
+const names = (list: readonly string[], desktop: string) =>
+  list.some((d) => d.toLowerCase() === desktop.toLowerCase());
 
 function unescape(value: string): string {
   return value.replace(/\\(.)/g, (_, c: string) =>
@@ -109,7 +111,10 @@ function scanDir(dir: string): string[] {
 }
 
 /** Builds the id → entry map. Earlier dirs win; `Hidden` and non-apps mask later ones. */
-export function scanApplications(dirs: readonly string[]): Map<string, DesktopEntry> {
+export function scanApplications(
+  dirs: readonly string[],
+  desktop = 'gnome',
+): Map<string, DesktopEntry> {
   const seen = new Set<string>();
   const out = new Map<string, DesktopEntry>();
   for (const dir of dirs) {
@@ -127,8 +132,8 @@ export function scanApplications(dirs: readonly string[]): Map<string, DesktopEn
       if (parsed.hidden || parsed.type !== 'Application' || !parsed.name) continue;
       const shown =
         !parsed.noDisplay &&
-        (parsed.onlyShowIn.length === 0 || parsed.onlyShowIn.includes(DESKTOP)) &&
-        !parsed.notShowIn.includes(DESKTOP);
+        (parsed.onlyShowIn.length === 0 || names(parsed.onlyShowIn, desktop)) &&
+        !names(parsed.notShowIn, desktop);
       out.set(id, {
         id,
         name: parsed.name,
@@ -150,6 +155,8 @@ export interface DesktopEntryIndexOptions {
   watch?: boolean;
   /** Rescan at most this often even without a watch event (default 60s). */
   maxAgeMs?: number;
+  /** The desktop to show apps for (default `gnome`). */
+  desktop?: string;
 }
 
 /**
@@ -160,6 +167,7 @@ export class DesktopEntryIndex {
   private readonly dirs: readonly string[];
   private readonly watchEnabled: boolean;
   private readonly maxAgeMs: number;
+  private readonly desktop: string | undefined;
   private cache: Map<string, DesktopEntry> | undefined;
   private scannedAt = 0;
   private watchers: FSWatcher[] = [];
@@ -168,12 +176,13 @@ export class DesktopEntryIndex {
     this.dirs = opts.dirs ?? defaultApplicationDirs();
     this.watchEnabled = opts.watch ?? true;
     this.maxAgeMs = opts.maxAgeMs ?? 60_000;
+    this.desktop = opts.desktop;
   }
 
   private load(): Map<string, DesktopEntry> {
     if (!this.cache || Date.now() - this.scannedAt > this.maxAgeMs) {
       if (this.watchEnabled && this.watchers.length === 0) this.startWatching();
-      this.cache = scanApplications(this.dirs);
+      this.cache = scanApplications(this.dirs, this.desktop);
       this.scannedAt = Date.now();
     }
     return this.cache;
@@ -206,7 +215,7 @@ export class DesktopEntryIndex {
     return this.load().has(id);
   }
 
-  /** Apps sorted by name. Only those shown in GNOME's app grid unless `includeHidden`. */
+  /** Apps sorted by name. Only those the desktop shows in its menu unless `includeHidden`. */
   list(opts: { includeHidden?: boolean } = {}): DesktopEntry[] {
     return [...this.load().values()]
       .filter((e) => opts.includeHidden || e.visible)
@@ -222,9 +231,9 @@ export class DesktopEntryIndex {
 
 let shared: DesktopEntryIndex | undefined;
 
-/** The process-wide index over the default dirs. */
-export function desktopEntries(): DesktopEntryIndex {
-  return (shared ??= new DesktopEntryIndex());
+/** The process-wide index over the default dirs. There is one desktop, which the first call names. */
+export function desktopEntries(desktop?: string): DesktopEntryIndex {
+  return (shared ??= new DesktopEntryIndex({ desktop }));
 }
 
 /** Desktop ids are file names; this also rules out a leading `-` reaching argv. */
