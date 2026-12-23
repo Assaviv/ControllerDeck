@@ -122,6 +122,18 @@ export const PairOk = z.strictObject({
   token: z.string().min(1),
 });
 
+/**
+ * The code that `pair.request` or `claude.answers.request` asked for is in the terminal the daemon
+ * runs in, because the PC can't show notifications. Not sent for a notification, the usual case.
+ */
+export const CodeShown = z.strictObject({
+  type: z.literal('code.shown'),
+  where: z.literal('terminal'),
+});
+
+/** Where the PC shows a one-time code. */
+export type CodePlace = 'notification' | 'terminal';
+
 /** The `hello` token was missing or is not (or no longer) paired. The client should pair. */
 export const AuthFailed = z.strictObject({
   type: z.literal('auth.failed'),
@@ -196,6 +208,7 @@ export const Context = z.strictObject({
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
   PairOk,
+  CodeShown,
   AuthFailed,
   Result,
   ErrorMessage,

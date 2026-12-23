@@ -98,7 +98,7 @@ export function useCatalog<T>(selector: (s: CatalogState) => T): T {
 
 /** Why the PC can't run `action` now, as far as this phone knows. */
 export const whyUnavailable = (action: TileAction | undefined, s = catalogStore().getState()) =>
-  action && unavailableReason(action, (id) => s.byId(id)?.unavailable);
+  action && unavailableReason(action, s.byId);
 
 /** `whyUnavailable`, kept up to date: the PC sends the catalog again when a part comes or goes. */
 export const useUnavailable = (action: TileAction | undefined): string | undefined =>

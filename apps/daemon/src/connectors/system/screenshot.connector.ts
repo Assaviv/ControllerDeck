@@ -8,6 +8,10 @@ export const systemScreenshot = defineConnector({
   category: 'System',
   icon: 'camera',
   needs: ['session'],
+  limits: ({ session }) => {
+    const reason = session.ok ? session.api.noScreenshot : undefined;
+    return typeof reason === 'object' ? { mode: reason } : reason;
+  },
   description: 'Take a screenshot of the whole screen, or open the screenshot tool.',
   params: z.strictObject({
     mode: z.enum(['interactive', 'screen']).default('interactive').describe('Mode'),

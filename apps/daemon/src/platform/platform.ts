@@ -1,5 +1,12 @@
 import type { EventEmitter } from 'node:events';
-import type { MouseButton, PlatformInfo, TerminalName, WindowInfo } from '@controllerdeck/protocol';
+import type {
+  CodePlace,
+  LockerName,
+  MouseButton,
+  PlatformInfo,
+  TerminalName,
+  WindowInfo,
+} from '@controllerdeck/protocol';
 import type { PipeProcess } from '../exec.js';
 import { ConnectorError } from '../connectors/define.js';
 import type { StatusProvider } from '../status/hub.js';
@@ -129,6 +136,8 @@ export interface Windows {
   moveToWorkspace(id: string, ws: number): Promise<boolean>;
   switchWorkspace(ws: number): Promise<boolean>;
   windowAction(id: string, action: WindowActionName): Promise<boolean>;
+  /** Actions this desktop doesn't have, with the reason for the phone. Absent: it has them all. */
+  readonly unsupported?: Readonly<Partial<Record<WindowActionName, string>>>;
 }
 
 export interface Clipboard {
@@ -136,16 +145,27 @@ export interface Clipboard {
   write(text: string): Promise<void>;
 }
 
+export type ScreenshotMode = 'interactive' | 'screen';
+
 export interface Session {
   lock(): Promise<void>;
+  /** Installed lockers `settings.locker` can name, the default first. Absent: the desktop locks. */
+  readonly lockers?: readonly LockerName[];
+  /** Why it can't lock now, for the phone. */
+  readonly noLock?: string;
   notify(title: string, body: string): Promise<void>;
-  /** A notification that stays until it is read, for a one-time code. Never logged. */
-  showCode(title: string, body: string): Promise<void>;
+  /**
+   * A one-time code: a notification that stays until it is read. When nothing can show one, in the
+   * terminal that the daemon runs in. Says which it was. Never logged.
+   */
+  showCode(title: string, body: string): Promise<CodePlace>;
   /**
    * `interactive` opens the desktop's own tool. Throws `cancelled` when that was closed without
    * a screenshot, or is already open.
    */
-  screenshot(mode: 'interactive' | 'screen'): Promise<void>;
+  screenshot(mode: ScreenshotMode): Promise<void>;
+  /** Why it can't take one now, for the phone: at all, or in one of the ways. */
+  readonly noScreenshot?: string | Partial<Record<ScreenshotMode, string>>;
 }
 
 export interface Bluetooth {
@@ -197,11 +217,13 @@ export function platformInfo(platform: Platform): PlatformInfo {
     const p = platform[part];
     return p.ok ? [] : [{ part, reason: p.reason }];
   });
+  const lockers = platform.session.ok ? platform.session.api.lockers : undefined;
   return {
     id: platform.id,
     desktop: platform.desktop,
     missing,
     terminals: platform.terminal.ok ? [...platform.terminal.api.installed] : undefined,
+    lockers: lockers && [...lockers],
     usbRules: platform.usbRules,
   };
 }
@@ -213,7 +235,7 @@ export function platformInfo(platform: Platform): PlatformInfo {
 export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   /** `linux`, … */
   readonly id: string;
-  /** `gnome`, or the name of a desktop we have nothing special for. */
+  /** `gnome`, `sway`, `hyprland`, or the name of a desktop we have nothing special for. */
   readonly desktop?: string;
   /** The package with the rules that let this user open a phone over USB, if we know it. */
   readonly usbRules?: string;
@@ -223,7 +245,7 @@ export type Platform = { readonly [K in PartName]: Part<Parts[K]> } & {
   /** Starts following the active window. Before it, the platform only answers. */
   start(): Promise<void>;
   /** Ends what the parts have running (helpers, bus connections). */
-  close(): void;
+  close(): void | Promise<void>;
 };
 
 export interface PlatformEvents {

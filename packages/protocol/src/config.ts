@@ -257,6 +257,13 @@ export const TERMINALS = [
 ] as const;
 export const TerminalName = z.enum(TERMINALS);
 
+/**
+ * The screen lockers ControllerDeck can start on a desktop that has none of its own (Sway,
+ * Hyprland), in the order they are looked for. Like a terminal: a name, never a path or a command.
+ */
+export const LOCKERS = ['swaylock', 'hyprlock'] as const;
+export const LockerName = z.enum(LOCKERS);
+
 /** Config-wide settings (synced to every device; per-device ones live on the phone). */
 export const ConfigSettings = z.strictObject({
   /**
@@ -268,6 +275,8 @@ export const ConfigSettings = z.strictObject({
   bluetooth: z.boolean().optional(),
   /** The terminal to open (07/02). Absent, or not installed: the first one found. */
   terminal: TerminalName.optional(),
+  /** The screen locker to start (07/04). Absent, or not installed: the first one found. */
+  locker: LockerName.optional(),
 });
 
 export const Config = z
@@ -346,5 +355,6 @@ export type Profile = z.infer<typeof Profile>;
 export type ContextRule = z.infer<typeof ContextRule>;
 export type ContextFallback = z.infer<typeof ContextFallback>;
 export type TerminalName = z.infer<typeof TerminalName>;
+export type LockerName = z.infer<typeof LockerName>;
 export type ConfigSettings = z.infer<typeof ConfigSettings>;
 export type Config = z.infer<typeof Config>;

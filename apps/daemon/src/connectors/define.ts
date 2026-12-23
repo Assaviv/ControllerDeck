@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
-import type { OptionItem, Widget } from '@controllerdeck/protocol';
+import type { ChoiceReasons, OptionItem, Widget } from '@controllerdeck/protocol';
 import type { Exec } from '../exec.js';
 import type { PartName, Platform } from '../platform/platform.js';
 
@@ -70,6 +70,11 @@ export interface ConnectorDef<P extends z.ZodType = z.ZodType> {
    * catalog with the reason, and invoking it answers with that reason instead of running it.
    */
   needs?: readonly PartName[];
+  /**
+   * What it can't do although those parts are there: a reason for the whole action, or one per
+   * value of a field (`{ action: { minimize: 'Not available on Sway' } }`).
+   */
+  limits?: (platform: Platform) => string | ChoiceReasons | undefined;
   /** Use `z.strictObject`. `.describe()` = field label; `.meta({ widget })` = UI hint. */
   params: P;
   /** Picker data for fields, so the builder never asks for a raw path or id. */

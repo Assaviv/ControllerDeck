@@ -117,7 +117,11 @@ export function createInvoker(opts: InvokerOptions) {
   /** What each socket knows about the actions that can't run. */
   const known = new WeakMap<DeckSocket, string>();
   const reasons = (connectors: CatalogEntry[]) =>
-    JSON.stringify(connectors.flatMap((c) => (c.unavailable ? [[c.id, c.unavailable]] : [])));
+    JSON.stringify(
+      connectors.flatMap((c) =>
+        c.unavailable || c.unavailableChoices ? [[c.id, c.unavailable, c.unavailableChoices]] : [],
+      ),
+    );
 
   const catalog = (socket: DeckSocket): void => {
     const connectors = opts.registry.catalog(opts.platform);

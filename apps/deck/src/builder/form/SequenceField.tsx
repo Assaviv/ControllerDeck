@@ -21,7 +21,7 @@ function StepBody(props: {
   const { step, index, path, errors } = props;
   const byId = useCatalog((s) => s.byId);
   const unavailable = useUnavailable(
-    step.connector ? { connector: step.connector, params: {} } : undefined,
+    step.connector ? { connector: step.connector, params: step.params ?? {} } : undefined,
   );
 
   if ('delayMs' in step) {

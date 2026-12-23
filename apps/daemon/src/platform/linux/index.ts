@@ -12,8 +12,16 @@ import {
   type Piper,
   type Runner,
 } from '../../exec.js';
-import type { TerminalName, WindowInfo } from '@controllerdeck/protocol';
-import type { Part, Platform, PlatformEvents, Pointer, Terminal, Windows } from '../platform.js';
+import type { LockerName, TerminalName, WindowInfo } from '@controllerdeck/protocol';
+import type {
+  Part,
+  Platform,
+  PlatformEvents,
+  Pointer,
+  Session,
+  Terminal,
+  Windows,
+} from '../platform.js';
 import { createApps } from './apps.js';
 import { createAudio } from './audio.js';
 import { createBluetooth } from './bluetooth.js';
@@ -21,13 +29,16 @@ import { createBrightness } from './brightness.js';
 import { createClipboard } from './clipboard.js';
 import { ShellClient, type ShellApi } from './gnome/shell.js';
 import { createWindows } from './gnome/windows.js';
+import { createHyprlandIpc } from './hyprland/hyprland.js';
 import { createLauncher } from './launcher.js';
 import { createMedia } from './media.js';
 import { configDir, makePrivateDir } from './paths.js';
 import { createPointer } from './pointer.js';
 import { createSession } from './session.js';
 import { cpuProvider, memProvider } from './stats.js';
+import { createSwayIpc } from './sway/sway.js';
 import { createTerminal } from './terminal.js';
+import { createTiling, firstToAnswer } from './tiling.js';
 import { thisUsbRulesPackage } from './usb-rules.js';
 import { findOnPath, userBinDirs } from './which.js';
 import { YdotooldSink } from './ydotoold.js';
@@ -40,6 +51,8 @@ export interface LinuxOptions {
   desktop?: string;
   /** `settings.terminal`, read on every use. */
   preferredTerminal?: () => TerminalName | undefined;
+  /** `settings.locker`, read on every use. */
+  preferredLocker?: () => LockerName | undefined;
   // The rest is for tests, so that nothing touches the real desktop.
   run?: Runner;
   follow?: Follower;
@@ -49,6 +62,8 @@ export interface LinuxOptions {
   shell?: ShellApi;
   /** Finds a program on `PATH`, then in `extraDirs`. */
   find?: (name: string, extraDirs?: readonly string[]) => string | undefined;
+  /** In place of the daemon's own terminal. */
+  tty?: string;
 }
 
 /** What the parts are built from. */
@@ -61,7 +76,28 @@ export interface LinuxDeps {
   /** Starts a program that stays in the foreground, without waiting for its end. */
   launch: Launch;
   log: LinuxOptions['log'];
+  /** As in `LinuxOptions`. */
+  desktop?: string;
+  tty?: string;
 }
+
+/** Gets every change: the windows are there or not, and the focused one. */
+export type OnWindow = (available: boolean, window: WindowInfo | null) => void;
+
+/** What one desktop adds to the parts that are the same on all of them. */
+export interface Desktop {
+  windows(): Part<Windows>;
+  /** What it does in another way than `session.ts`. */
+  readonly session?: Partial<Session>;
+  start(): Promise<void>;
+  close(): void | Promise<void>;
+}
+
+const NO_DESKTOP: Desktop = {
+  windows: () => ({ ok: false, reason: 'Window actions are not available on this desktop' }),
+  start: async () => {},
+  close: () => {},
+};
 
 export function createLinuxPlatform(opts: LinuxOptions): Platform {
   const { log } = opts;
@@ -73,6 +109,8 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     follow: opts.follow ?? defaultFollow,
     launch: opts.launch ?? defaultLaunch,
     log,
+    desktop: opts.desktop,
+    tty: opts.tty,
   };
 
   /** There while `tool` is on `PATH`, which is looked up on every use. */
@@ -89,19 +127,36 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     onError: (reason) => events.emit('pointerLost', reason),
   });
   const pointer = createPointer(sink, run);
-  // No desktop name at all (a bare systemd session) may still be GNOME: the client just waits.
-  const isGnome = opts.desktop === undefined || opts.desktop === 'gnome';
   let onBus = false;
-  const onWindow = (available: boolean, window: WindowInfo | null) => {
+  const onWindow: OnWindow = (available, window) => {
     events.emit('window', available, window);
     if (available === onBus) return;
     onBus = available;
     events.emit('parts');
   };
-  const client = new ShellClient({ store: { update: onWindow }, log: opts.shellLog ?? log });
-  const windows: () => Part<Windows> = isGnome
-    ? createWindows(opts.shell ?? client, log)
-    : () => ({ ok: false, reason: 'Window actions are not available on this desktop' });
+  const shellLog = opts.shellLog ?? log;
+  const gnome = (report: OnWindow): Desktop => {
+    const client = new ShellClient({ store: { update: report }, log: shellLog });
+    return {
+      windows: createWindows(opts.shell ?? client, log),
+      start: () => client.start(),
+      close: () => client.stop(),
+    };
+  };
+  const tiling = { find: (name: string) => find(name), preferredLocker: opts.preferredLocker };
+  const sway = (report: OnWindow) =>
+    createTiling(createSwayIpc(), deps, shellLog, report, apps, tiling);
+  const hyprland = (report: OnWindow) =>
+    createTiling(createHyprlandIpc(), deps, shellLog, report, apps, tiling);
+  const desktop = ((): Desktop => {
+    if (opts.desktop === 'sway') return sway(onWindow);
+    if (opts.desktop === 'hyprland') return hyprland(onWindow);
+    // No desktop name at all (a bare systemd session) may still be GNOME: the client just waits.
+    if (opts.desktop === undefined) return firstToAnswer(onWindow, [gnome, sway, hyprland]);
+    if (opts.desktop !== 'gnome') return NO_DESKTOP;
+    return gnome(onWindow);
+  })();
+  const session = createSession(deps);
   const audio = createAudio(deps);
   const media = createMedia(deps);
   const brightness = createBrightness(deps);
@@ -136,7 +191,7 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
       return problem ? { ok: false, reason: problem } : { ok: true, api: pointer };
     },
     get windows() {
-      return windows();
+      return desktop.windows();
     },
     get audio() {
       return withTool('wpctl', audio);
@@ -151,16 +206,19 @@ export function createLinuxPlatform(opts: LinuxOptions): Platform {
     get clipboard() {
       return find('wl-copy') ? withTool('wl-paste', clipboard) : withTool('wl-copy', clipboard);
     },
+    get session(): Part<Session> {
+      // Its getters look at what is installed, so they are read again every time.
+      return { ok: true, api: desktop.session ? { ...session, ...desktop.session } : session };
+    },
     events,
     start: async () => {
       await launcher.prepare();
-      if (isGnome) await client.start();
+      await desktop.start();
     },
     close: () => {
       sink.close();
-      client.stop();
+      return desktop.close();
     },
-    session: { ok: true, api: createSession(deps) },
     bluetooth: { ok: true, api: createBluetooth(pipe) },
   };
 }

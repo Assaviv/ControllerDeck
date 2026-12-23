@@ -22,7 +22,7 @@ function FocusedWindow(props: { onAddRule?: () => void }) {
   if (!ctx) return null;
   const w = ctx.window;
   if (!ctx.shellAvailable)
-    return <p className="text-sm text-slate-500">GNOME extension not available</p>;
+    return <p className="text-sm text-slate-500">The PC doesn’t say which window is active</p>;
   if (!w) return <p className="text-sm text-slate-500">No focused window</p>;
   return (
     <div className="text-sm" data-testid="focused-window">

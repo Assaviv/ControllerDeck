@@ -36,14 +36,17 @@ function EnumField(props: {
   value: unknown;
   required: boolean;
   invalid: boolean;
+  /** Values the PC can't do. They are left out, except for the one that is set. */
+  unavailable?: Record<string, string>;
   onChange: (v: unknown) => void;
 }) {
   const { p, value } = props;
-  const options = p.enum ?? [];
+  const cannot = (o: unknown) => Object.hasOwn(props.unavailable ?? {}, String(o));
+  const options = (p.enum ?? []).filter((o) => o === value || !cannot(o));
+  const name = (o: unknown) => (cannot(o) ? `${humanize(o)} (not available)` : humanize(o));
   // Optional, no default: offer "None" so the field can be cleared again.
   const clearable = !props.required && p.default === undefined;
-  const segmented =
-    options.length <= SEGMENTED_MAX && options.every((o) => humanize(o).length <= 14);
+  const segmented = options.length <= SEGMENTED_MAX && options.every((o) => name(o).length <= 14);
   if (segmented) {
     const all = clearable ? [undefined, ...options] : options;
     return (
@@ -61,7 +64,7 @@ function EnumField(props: {
                 on ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-200'
               }`}
             >
-              {o === undefined ? 'None' : humanize(o)}
+              {o === undefined ? 'None' : name(o)}
             </button>
           );
         })}
@@ -82,7 +85,7 @@ function EnumField(props: {
       {(index < 0 || clearable) && <option value="">{clearable ? 'None' : 'Choose…'}</option>}
       {options.map((o, i) => (
         <option key={String(o)} value={String(i)}>
-          {humanize(o)}
+          {name(o)}
         </option>
       ))}
     </select>
@@ -177,6 +180,7 @@ function Field(props: {
           value={value}
           required={required}
           invalid={!!error}
+          unavailable={entry.unavailableChoices?.[name]}
           onChange={props.onChange}
         />
       </FieldShell>
