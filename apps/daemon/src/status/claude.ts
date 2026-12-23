@@ -110,7 +110,9 @@ export function stateForEvent(body: ClaudeHookBody, prev?: ClaudeState): ClaudeS
       : null;
   }
   if (body.hook_event_name === 'Stop')
-    return backgroundTasks(body.background_tasks)?.length ? 'background' : 'done';
+    return backgroundTasks(body.background_tasks)?.some((t) => !MAY_RUN_ON.has(t.type))
+      ? 'background'
+      : 'done';
   if (body.hook_event_name === 'Notification') {
     const type = body.notification_type;
     if (type === undefined || ASKS.has(type)) return 'needs-input';
@@ -264,6 +266,12 @@ interface Session {
   reading?: 'waiting' | 'running';
   again?: boolean;
 }
+
+/**
+ * Background tasks that don't keep a session from being done: a dev server or a watcher runs
+ * for as long as the user wants it. A build looks the same; Claude goes on by itself after it.
+ */
+const MAY_RUN_ON = new Set(['shell', 'monitor']);
 
 /** Task types that never run a subagent. Next to only these, none is running. */
 export const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
