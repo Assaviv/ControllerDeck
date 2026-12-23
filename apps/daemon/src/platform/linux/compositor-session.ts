@@ -17,8 +17,8 @@ export interface CompositorSessionDeps extends LinuxDeps {
   find: (name: string) => string | undefined;
   /** `settings.locker`, read on every use. */
   preferredLocker?: () => LockerName | undefined;
-  /** Is the screen locked? Undefined when the desktop can't tell. */
-  locked?: () => Promise<boolean | undefined>;
+  /** Is the screen locked? Absent when the desktop can't tell. */
+  locked?: () => Promise<boolean>;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -27,10 +27,14 @@ type CompositorSession = Required<Pick<Session, 'lockers' | 'lock' | 'screenshot
 
 export function createCompositorSession(deps: CompositorSessionDeps): CompositorSession {
   const { find, env = process.env } = deps;
-  const installed = () => LOCKERS.filter((name) => find(name));
+  // hyprlock doesn't say whether it locked the screen, so the desktop has to.
+  const usable = LOCKERS.filter((name) => name !== 'hyprlock' || deps.locked);
+  const installed = () => usable.filter((name) => find(name));
   /** The programs below draw on the screen, so they need its name. */
   const tooEarly = () =>
-    env.WAYLAND_DISPLAY ? undefined : 'Restart ControllerDeck: it started before the desktop';
+    env.WAYLAND_DISPLAY
+      ? undefined
+      : 'Start ControllerDeck again from the desktop (see its README)';
   let selecting = false;
 
   return {
@@ -40,7 +44,7 @@ export function createCompositorSession(deps: CompositorSessionDeps): Compositor
     get noLock() {
       return installed().length > 0
         ? tooEarly()
-        : `Install ${LOCKERS.join(' or ')} to lock the screen`;
+        : `Install ${usable.join(' or ')} to lock the screen`;
     },
     get noScreenshot() {
       if (!find('grim')) return 'Install grim and slurp for screenshots';
@@ -114,7 +118,6 @@ async function startLocker(
     (key) => (env[key] ? [`--setenv=${key}=${env[key]}`] : []),
   );
   // `swaylock -f` returns once the screen is locked, and with an error when it can't be.
-  // hyprlock has nothing like it.
   const forks = name === 'swaylock';
   try {
     await exec('systemd-run', [
@@ -126,10 +129,7 @@ async function startLocker(
     for (let waited = 0; waited < LOCK_MS; waited += LOCK_CHECK_MS) {
       await sleep(LOCK_CHECK_MS);
       if (!(await running())) break;
-      const answer = await locked?.();
-      if (answer) return;
-      // Nobody can tell: it ends within moments when it can't lock.
-      if (answer === undefined && waited >= LOCK_MS / 2) return;
+      if (await locked?.()) return;
     }
   } catch {
     // Said below, without the details, which are in the log of the service.

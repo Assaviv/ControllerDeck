@@ -38,5 +38,5 @@ export function createSession(deps: LinuxDeps): Session {
 async function findNotifications(deps: LinuxDeps): Promise<void> {
   const bus = ['org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus'];
   const start = ['StartServiceByName', 'su', 'org.freedesktop.Notifications', '0'];
-  await deps.run('busctl', ['--user', 'call', ...bus, ...start], { timeoutMs: 5000 });
+  await deps.run('busctl', ['--user', 'call', ...bus, ...start], { timeoutMs: 3000 });
 }

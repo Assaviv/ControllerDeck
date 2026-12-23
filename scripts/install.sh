@@ -277,6 +277,19 @@ else
   echo "skipped: this isn't GNOME"
 fi
 
+# Which program does these is a matter of taste, so none is installed.
+if is_tiling; then
+  if ! command -v swaylock >/dev/null && ! command -v hyprlock >/dev/null; then
+    note "To lock the screen from the phone, install swaylock (or, on Hyprland, hyprlock)."
+  fi
+  if ! busctl --user --timeout=5 call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+    StartServiceByName su org.freedesktop.Notifications 0 >/dev/null 2>&1; then
+    note "Nothing shows notifications here. Install a service for them, for example mako. Without one,
+  the pairing code is only shown when ControllerDeck runs in a terminal."
+  fi
+  note "How to start ControllerDeck with this desktop: see README.md, \"Sway and Hyprland\"."
+fi
+
 step "done"
 if ((${#NOTES[@]} > 0)); then
   for text in "${NOTES[@]}"; do printf -- '- %s\n' "${text}"; done

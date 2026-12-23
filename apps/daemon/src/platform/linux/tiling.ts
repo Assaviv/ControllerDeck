@@ -37,7 +37,7 @@ export function createTiling(
     session: createCompositorSession({
       ...deps,
       ...opts,
-      locked: async () => (client.socket ? desktop.locked?.(client.socket) : undefined),
+      locked: desktop.locked && (async () => !!client.socket && desktop.locked!(client.socket)),
     }),
     start: () => client.start(),
     close: () => client.stop(),

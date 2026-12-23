@@ -144,6 +144,45 @@ describe('on the deck', () => {
   });
 });
 
+describe('a choice that the PC does not have (07/04)', () => {
+  const NO = 'Not available on Sway';
+  const sway = () =>
+    deliver({
+      type: 'catalog',
+      connectors: (fixture as CatalogEntry[]).map((e) =>
+        e.id === 'window.action'
+          ? { ...e, unavailableChoices: { action: { minimize: NO, close: NO } } }
+          : e,
+      ),
+      tileTypes: tileTypeInfos(),
+    });
+
+  it('dims the tile that uses it, and no other', () => {
+    sway();
+    render(<Grid page={config.profiles[0]!.pages[0]!} />);
+    expect(screen.getByRole('button', { name: 'window' }).getAttribute('aria-description')).toBe(
+      NO,
+    );
+    expect(screen.getByRole('button', { name: 'lock' }).hasAttribute('data-unavailable')).toBe(
+      false,
+    );
+  });
+
+  it('is left out of the editor, except where it is set', () => {
+    deliver({ type: 'config', config });
+    sway();
+    act(() => store.getState().edit());
+    render(<EditableDeck canEdit>play</EditableDeck>);
+    fireEvent.click(screen.getByLabelText('Tile window'));
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit button' }));
+    expect(dialog.getByTestId('unavailable').textContent).toContain(NO);
+    const text = document.body.textContent;
+    expect(text).toContain('Close (not available)');
+    expect(text).not.toContain('Minimize');
+    expect(text).toContain('Fullscreen');
+  });
+});
+
 describe('in the editor', () => {
   const open = (id: string) => {
     deliver({

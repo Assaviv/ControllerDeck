@@ -153,7 +153,10 @@ export function createSwayIpc(env: NodeJS.ProcessEnv = process.env): Compositor 
   };
 }
 
-/** Everything but a new title in the background, which some programs change all the time. */
+/**
+ * Everything but a new title in the background, which some programs change all the time. Also the
+ * answer to `SUBSCRIBE`: from then on nothing is missed, so this is the time to look.
+ */
 function concernsFocus(m: SwayMessage): boolean {
   if (m.type !== EVENT_WINDOW) return true;
   const { change, container } = json(m) as { change?: unknown; container?: Node | null };
