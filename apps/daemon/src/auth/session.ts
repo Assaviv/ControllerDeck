@@ -64,6 +64,7 @@ export class Session {
       case 'pair.request': {
         const r = await this.ctx.pairing.request(msg.deviceName, this.socket);
         if (!r.ok) send(this.socket, { type: 'error', code: r.error });
+        else if (r.terminal) send(this.socket, { type: 'code.shown', where: 'terminal' });
         return false;
       }
       case 'pair.confirm': {

@@ -8,6 +8,7 @@ export const systemLock = defineConnector({
   category: 'System',
   icon: 'lock',
   needs: ['session'],
+  limits: ({ session }) => (session.ok ? session.api.noLock : undefined),
   description: 'Lock the desktop session.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {

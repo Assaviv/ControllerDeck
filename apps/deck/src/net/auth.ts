@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { del, get, set } from 'idb-keyval';
-import { PROTOCOL_VERSION } from '@controllerdeck/protocol';
+import { PROTOCOL_VERSION, type CodePlace } from '@controllerdeck/protocol';
 import { socket } from './socket';
 
 const TOKEN_KEY = 'controllerdeck.token';
@@ -13,7 +13,8 @@ const ERRORS: Record<string, string> = {
   pair_expired: 'The code expired. Request a new one.',
   pair_wrong_code: 'Wrong code.',
   pair_cancelled: 'Too many wrong codes. Request a new one.',
-  notify_failed: 'The PC could not show the code notification.',
+  notify_failed:
+    'The PC could not show the code. Install a notification service on it (mako, for example), or start ControllerDeck in a terminal.',
 };
 
 /** Sends `hello` on every (re)connect and drives the pairing screen. */
@@ -21,6 +22,7 @@ export function useAuth() {
   const [phase, setPhase] = useState<AuthPhase>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [codeRequested, setCodeRequested] = useState(false);
+  const [codePlace, setCodePlace] = useState<CodePlace>('notification');
 
   useEffect(() => {
     const hello = async () => {
@@ -47,6 +49,9 @@ export function useAuth() {
           void del(TOKEN_KEY);
           setPhase('pairing');
           break;
+        case 'code.shown':
+          setCodePlace(m.where);
+          break;
         case 'pair.ok':
           void set(TOKEN_KEY, m.token).then(() =>
             socket.send({ type: 'hello', v: PROTOCOL_VERSION, token: m.token }),
@@ -72,8 +77,10 @@ export function useAuth() {
     phase,
     error,
     codeRequested,
+    codePlace,
     requestCode: (deviceName: string) => {
       setError(null);
+      setCodePlace('notification');
       if (socket.send({ type: 'pair.request', deviceName })) setCodeRequested(true);
     },
     confirmCode: (code: string) => {

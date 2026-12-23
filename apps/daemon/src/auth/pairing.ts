@@ -1,4 +1,5 @@
 import { randomInt, timingSafeEqual } from 'node:crypto';
+import type { CodePlace } from '@controllerdeck/protocol';
 
 export type PairError =
   | 'pair_busy'
@@ -9,8 +10,8 @@ export type PairError =
   | 'notify_failed';
 
 export interface PairingOptions {
-  /** Shows the code to the user on the PC (a GNOME notification). */
-  notify: (code: string) => Promise<void>;
+  /** Shows the code to the user on the PC, and says where. */
+  notify: (code: string) => Promise<CodePlace | void>;
   now?: () => number;
   ttlMs?: number;
   maxAttempts?: number;
@@ -51,7 +52,7 @@ export class PairingManager {
   async request(
     deviceName: string,
     owner: object,
-  ): Promise<{ ok: true } | { ok: false; error: PairError }> {
+  ): Promise<{ ok: true; terminal?: true } | { ok: false; error: PairError }> {
     if (this.pending && this.now() >= this.pending.expiresAt) this.pending = null;
     if (this.pending && this.pending.owner !== owner) return { ok: false, error: 'pair_busy' };
     if (this.opts.limited?.(owner) && this.now() < this.limitedUntil)
@@ -60,7 +61,7 @@ export class PairingManager {
     const pending = { code, owner, deviceName, expiresAt: this.now() + this.ttlMs, attempts: 0 };
     this.pending = pending;
     try {
-      await this.opts.notify(code);
+      if ((await this.opts.notify(code)) === 'terminal') return { ok: true, terminal: true };
     } catch {
       if (this.pending === pending) this.pending = null;
       return { ok: false, error: 'notify_failed' };

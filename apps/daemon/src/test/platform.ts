@@ -18,6 +18,7 @@ export const testPlatform = (opts: Partial<LinuxOptions> = {}): Platform =>
     log: quiet,
     desktop: 'gnome',
     find: (name) => `/usr/bin/${name}`,
+    tty: '/nonexistent/tty',
     ...opts,
   });
 

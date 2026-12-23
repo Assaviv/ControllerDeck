@@ -6,7 +6,7 @@ export * from './platform.js';
 export type PlatformOptions = Omit<LinuxOptions, 'desktop'>;
 
 /** The desktops with something of their own in linux/. */
-const KNOWN = ['gnome', 'kde'];
+const KNOWN = ['gnome', 'kde', 'sway', 'hyprland'];
 
 /**
  * The desktop to build for: one we know, the first name on the list of another one, or undefined
@@ -17,6 +17,8 @@ export function desktopName(env: NodeJS.ProcessEnv = process.env): string | unde
     .toLowerCase()
     .split(':')
     .filter(Boolean);
+  // Not every way to start Sway sets the name; its programs get the socket.
+  if (names.length === 0 && env.SWAYSOCK) return 'sway';
   return KNOWN.find((d) => names.includes(d)) ?? names[0]?.slice(0, 64);
 }
 

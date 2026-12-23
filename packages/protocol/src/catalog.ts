@@ -26,6 +26,12 @@ const token = z
   .max(64)
   .regex(/^[a-z][a-z0-9.-]*$/);
 
+/** Per field, the values that the PC can't do, each with a short reason. */
+export const ChoiceReasons = z.record(
+  z.string().max(64),
+  z.record(z.string().max(64), z.string().min(1).max(200)),
+);
+
 export const CatalogEntry = z.strictObject({
   id: z.string().max(64),
   title: z.string().max(80),
@@ -42,6 +48,8 @@ export const CatalogEntry = z.strictObject({
    * layout. Absent when it can run.
    */
   unavailable: z.string().min(1).max(200).optional(),
+  /** The same for some values of a field only. They stay valid in a layout too. */
+  unavailableChoices: ChoiceReasons.optional(),
 });
 
 export const OptionItem = z.strictObject({
@@ -79,26 +87,40 @@ export const CatalogOptionsResult = z.strictObject({
   error: z.string().max(200).optional(),
 });
 
+type Limits = Pick<CatalogEntry, 'paramsSchema' | 'unavailable' | 'unavailableChoices'>;
+
+/** The reason of the first field whose value (or default) the PC can't do. */
+function choiceReason({ unavailableChoices, paramsSchema }: Limits, params: unknown) {
+  for (const [field, reasons] of Object.entries(unavailableChoices ?? {})) {
+    const fields = paramsSchema.properties as Record<string, { default?: unknown }> | undefined;
+    const value = (params as Record<string, unknown> | null)?.[field] ?? fields?.[field]?.default;
+    if (typeof value === 'string' && Object.hasOwn(reasons, value)) return reasons[value];
+  }
+  return undefined;
+}
+
 /**
- * Why the PC can't run this action now, from the reasons of the catalog (`reasonOf` a connector).
+ * Why the PC can't run this action now, from the entries of the catalog (`entryOf` a connector).
  * A sequence that stops at the first failed step can't run when one of its steps can't.
  */
 export function unavailableReason(
   action: { connector?: unknown; params?: unknown },
-  reasonOf: (connector: string) => string | undefined,
+  entryOf: (connector: string) => Limits | undefined,
 ): string | undefined {
   if (typeof action.connector !== 'string') return undefined;
-  const own = reasonOf(action.connector);
+  const entry = entryOf(action.connector);
+  const own = entry && (entry.unavailable ?? choiceReason(entry, action.params));
   if (own !== undefined || action.connector !== 'flow.sequence') return own;
   const { steps, stopOnError } = (action.params ?? {}) as Record<string, unknown>;
   if (!Array.isArray(steps) || stopOnError === false) return undefined;
   for (const [i, step] of steps.entries()) {
-    const reason = unavailableReason((step ?? {}) as typeof action, reasonOf);
+    const reason = unavailableReason((step ?? {}) as typeof action, entryOf);
     if (reason !== undefined) return `step ${i + 1}: ${reason}`;
   }
   return undefined;
 }
 
+export type ChoiceReasons = z.infer<typeof ChoiceReasons>;
 export type Widget = z.infer<typeof Widget>;
 export type CatalogEntry = z.infer<typeof CatalogEntry>;
 export type OptionItem = z.infer<typeof OptionItem>;

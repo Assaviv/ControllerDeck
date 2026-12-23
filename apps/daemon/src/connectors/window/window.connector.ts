@@ -89,6 +89,8 @@ export const windowAction = defineConnector({
   category: 'Windows',
   icon: 'maximize',
   needs: ['windows'],
+  limits: ({ windows }) =>
+    windows.ok && windows.api.unsupported ? { action: windows.api.unsupported } : undefined,
   description: 'Maximize, unmaximize, minimize, close or toggle fullscreen on the active window.',
   params: z.strictObject({ action: z.enum(ACTIONS).describe('Action') }),
   run: async ({ action }, ctx) => {

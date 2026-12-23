@@ -128,18 +128,26 @@ export class ConnectorRegistry {
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   };
 
-  /** The reason of the first part of the platform this connector needs and that is missing. */
-  private missing(id: string, platform: Platform): string | undefined {
-    for (const name of this.byId.get(id)?.needs ?? []) {
+  /** `entry` with what can't run on the PC now, and why. */
+  private limited(entry: CatalogEntryT, platform: Platform): CatalogEntryT {
+    const c = this.byId.get(entry.id);
+    for (const name of c?.needs ?? []) {
       const part = platform[name];
-      if (!part.ok) return part.reason;
+      if (!part.ok) return { ...entry, unavailable: part.reason };
     }
-    return undefined;
+    const limits = c?.limits?.(platform);
+    if (limits === undefined) return entry;
+    return typeof limits === 'string'
+      ? { ...entry, unavailable: limits }
+      : { ...entry, unavailableChoices: limits };
   }
 
   /** Why this action can't run on the PC now, or undefined when it can. */
   unavailable(connector: string, params: unknown, platform: Platform): string | undefined {
-    return unavailableReason({ connector, params }, (id) => this.missing(id, platform));
+    return unavailableReason({ connector, params }, (id) => {
+      const entry = this.entries.find((e) => e.id === id);
+      return entry && this.limited(entry, platform);
+    });
   }
 
   /**
@@ -147,11 +155,7 @@ export class ConnectorRegistry {
    * say why.
    */
   catalog(platform?: Platform): CatalogEntryT[] {
-    if (!platform) return this.entries;
-    return this.entries.map((e) => {
-      const unavailable = this.missing(e.id, platform);
-      return unavailable === undefined ? e : { ...e, unavailable };
-    });
+    return platform ? this.entries.map((e) => this.limited(e, platform)) : this.entries;
   }
 
   /**
@@ -182,7 +186,7 @@ export class ConnectorRegistry {
     const providers = (c.options ?? {}) as Record<string, unknown>;
     const provider = Object.hasOwn(providers, field) ? providers[field] : undefined;
     if (typeof provider !== 'function') return { ok: false, error: 'unknown_field' };
-    const missing = this.missing(connector, ctx.platform);
+    const missing = this.unavailable(connector, {}, ctx.platform);
     if (missing !== undefined) return { ok: false, error: missing };
     try {
       const items = z

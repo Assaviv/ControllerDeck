@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Config, TerminalName } from './config.js';
+import { Config, LockerName, TerminalName } from './config.js';
 
 // Management screens (03/07): paired devices, config history and the PC's health.
 // Every reply goes only to the socket that asked.
@@ -98,6 +98,8 @@ export const PlatformInfo = z.strictObject({
     .max(32),
   /** Installed terminals `settings.terminal` can name, the default first. */
   terminals: z.array(TerminalName).max(32).optional(),
+  /** Installed lockers `settings.locker` can name. Absent on a desktop that locks by itself. */
+  lockers: z.array(LockerName).max(32).optional(),
   /** The package that lets this user open a phone over USB, when we know its name. */
   usbRules: z.string().max(64).optional(),
 });

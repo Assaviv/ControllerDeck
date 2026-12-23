@@ -16,7 +16,7 @@ import { ConfigStore } from './config/store.js';
 import { starterConfig } from './config/starter.js';
 import { authenticatedSockets, createConfigSync } from './ws/config-sync.js';
 import { createAdmin } from './ws/admin.js';
-import type { AdbDeviceInfo, Config, ConfigSettings } from '@controllerdeck/protocol';
+import type { AdbDeviceInfo, CodePlace, Config, ConfigSettings } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
@@ -60,10 +60,10 @@ export interface ServerOptions {
   platform?: Platform;
   /** Defaults to `~/.config/controllerdeck`. */
   configDir?: string;
-  /** Defaults to a desktop notification. */
-  notify?: (code: string) => Promise<void>;
-  /** Shows the code that lets a phone answer Claude (09/05). Defaults to a desktop notification. */
-  notifyAnswers?: (code: string, deviceName: string) => Promise<void>;
+  /** Defaults to a desktop notification, or the daemon's terminal where there is none. */
+  notify?: (code: string) => Promise<CodePlace | void>;
+  /** Shows the code that lets a phone answer Claude (09/05). Defaults to the same. */
+  notifyAnswers?: (code: string, deviceName: string) => Promise<CodePlace | void>;
   logger?: FastifyServerOptions['logger'];
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
   registry?: ConnectorRegistry;
@@ -108,6 +108,7 @@ export async function buildServer(opts: ServerOptions) {
       log: connectorLog,
       shellLog: app.log.child({ module: 'shell' }),
       preferredTerminal: () => settings.terminal,
+      preferredLocker: () => settings.locker,
     });
   // Fastify runs these hooks last to first, so everything that uses the platform closes before it.
   app.addHook('onClose', async () => platform.close());

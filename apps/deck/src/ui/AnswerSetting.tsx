@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ClientMessage, ServerMessage } from '@controllerdeck/protocol';
+import type { ClientMessage, CodePlace, ServerMessage } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 
 interface Link {
@@ -13,7 +13,8 @@ const ERRORS: Record<string, string> = {
   answers_expired: 'The code expired. Ask for a new one.',
   answers_wrong_code: 'Wrong code.',
   answers_cancelled: 'Too many wrong codes. Try again in 2 minutes.',
-  answers_notify_failed: 'The PC could not show the code.',
+  answers_notify_failed:
+    'The PC could not show the code. Install a notification service on it (mako, for example), or start ControllerDeck in a terminal.',
 };
 
 /**
@@ -25,6 +26,7 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
   const [me, setMe] = useState<{ id: string; on: boolean } | null>(null);
   const [step, setStep] = useState<'closed' | 'explain' | 'code'>('closed');
   const [code, setCode] = useState('');
+  const [place, setPlace] = useState<CodePlace>('notification');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,6 +35,8 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
         const d = m.devices.find((x) => x.current);
         setMe(d ? { id: d.deviceId, on: d.claudeAnswers === true } : null);
         if (d?.claudeAnswers) setStep('closed');
+      } else if (m.type === 'code.shown') {
+        setPlace(m.where);
       } else if (m.type === 'error' && m.code in ERRORS) {
         setError([ERRORS[m.code], m.message].filter(Boolean).join(' '));
         setCode('');
@@ -75,6 +79,7 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
               onClick={() => {
                 setError(null);
                 setCode('');
+                setPlace('notification');
                 if (link.send({ type: 'claude.answers.request' })) setStep('code');
               }}
             >
@@ -107,6 +112,9 @@ export function AnswerSetting({ link = socket }: { link?: Link }) {
                 Turn on
               </button>
             </form>
+          )}
+          {step === 'code' && place === 'terminal' && (
+            <p>The code is in the terminal where ControllerDeck runs.</p>
           )}
           {error && (
             <p role="alert" className="text-rose-300">

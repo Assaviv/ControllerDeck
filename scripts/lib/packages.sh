@@ -25,6 +25,19 @@ NEEDS=(
   'Checking access to /dev/uinput|getfacl|acl|acl|acl'
 )
 
+# Sway and Hyprland leave screenshots to other programs (07/04). Not every way to start Sway sets
+# the name of the desktop.
+is_tiling() {
+  [[ -n ${SWAYSOCK:-} || :${XDG_CURRENT_DESKTOP:-}: == *:[Ss]way:* ||
+    :${XDG_CURRENT_DESKTOP:-}: == *:Hyprland:* ]]
+}
+if is_tiling; then
+  NEEDS+=(
+    'Screenshots|grim|grim|grim|grim'
+    'Screenshots of an area|slurp|slurp|slurp|slurp'
+  )
+fi
+
 # The package manager we know, or nothing.
 package_manager() {
   local manager

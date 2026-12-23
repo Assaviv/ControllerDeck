@@ -195,6 +195,22 @@ describe('ManageSheet (03/07)', () => {
     act(() => deliverConfig({ type: 'config.updated', config }));
   });
 
+  it('chooses the lock command where the desktop has none of its own', () => {
+    act(() => deliverConfig({ type: 'config.updated', config }));
+    const f = fakeLink();
+    render(<ManageSheet link={f.link} onClose={() => {}} />);
+    const base = { type: 'health' as const, adb: [], ydotoold: true, shellExtension: false };
+    f.deliver({ ...base, platform: { id: 'linux', desktop: 'gnome', missing: [] } });
+    expect(screen.queryByText('Lock command')).toBeNull();
+    const platform = { id: 'linux', desktop: 'hyprland', missing: [] };
+    f.deliver({ ...base, platform: { ...platform, lockers: ['swaylock', 'hyprlock'] } });
+    const select = screen.getByLabelText<HTMLSelectElement>('Program that locks the screen');
+    fireEvent.change(select, { target: { value: 'hyprlock' } });
+    expect(putSent.at(-1)).toMatchObject({ config: { settings: { locker: 'hyprlock' } } });
+    act(() => deliverConfig({ type: 'config.ok', rev: config.rev + 1 }));
+    act(() => deliverConfig({ type: 'config.updated', config }));
+  });
+
   it('lists devices and revokes one after a confirm; revoking itself warns it must pair again', () => {
     const f = fakeLink();
     render(<ManageSheet link={f.link} onClose={() => {}} />);

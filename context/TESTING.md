@@ -641,6 +641,23 @@ On Plasma 6 with Wayland (a real installation or a virtual machine; the phone ca
 - [ ] Turn "Do not disturb" on and pair a phone: the code still appears, and stays.
 - [ ] `systemctl --user stop controllerdeck` (or Ctrl+C), then `busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s controllerdeck-watcher` answers `b false`.
 
+### 07/04 Sway and Hyprland
+Reload the deck over the cable first: an old deck refuses the new catalog.
+
+On the Fedora PC with GNOME nothing should change:
+- [ ] Pairing and "Answer Claude from this phone" still show a notification, and the phone doesn't mention a terminal.
+- [ ] Maximize, minimize, lock and both kinds of screenshot work. There is no "Lock command" in Settings → Devices, backup and status.
+
+On a real installation or a virtual machine with Sway, and again with Hyprland (`hyprctl version`). The phone can be a browser on it. Install `foot`, `grim`, `slurp`, `swaylock` and `mako`, and start the daemon as the README says:
+- [ ] Focus another window: the phone follows within half a second, and a page rule for that app works.
+- [ ] Window buttons: focus an app, cycle, full screen, close, move to workspace 4, switch to workspace 4 (press it twice: it stays there).
+- [ ] A minimize button is dimmed, and a press says "Not available on Sway". The inspector shows "Minimize (not available)", and a new button doesn't offer it.
+- [ ] Restart the desktop while the daemon runs: the buttons dim and come back within a few seconds.
+- [ ] Screenshot of an area: select one, and it is saved in the pictures folder. Press Escape instead: no "saved". Remove `slurp`: the button is dimmed and says what to install.
+- [ ] Lock: the screen locks, and stays locked when you stop the daemon. Unlock. On Hyprland do it with `hyprlock` too (Settings → Devices, backup and status → Lock command), also without its config file: the phone must not say that it locked.
+- [ ] Stop and remove `mako`, start the daemon in a terminal and pair: the phone says to look at the terminal, and the code is there. The same for "Answer Claude from this phone".
+- [ ] Start the daemon without a terminal, still without `mako`: the phone says that the PC could not show the code, and what to do. `journalctl --user` doesn't have the code.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
@@ -661,7 +678,7 @@ On Plasma 6 with Wayland (a real installation or a virtual machine; the phone ca
 | Bluetooth: "two packages are missing" | `scripts/install.sh` installs them. The daemon notices within 30 s. |
 | "Bluetooth not connected" although the cable is in | The phone is set to Bluetooth only. Settings → Connection → Automatic. |
 | "Plug in the cable once to update the app" | The app on the phone is older than the daemon, and updates come only over the cable. Plug it in and wait a few seconds. |
-| No pairing notification | Check Do Not Disturb. The code is also in the daemon log. |
+| No pairing notification | Check Do Not Disturb. On a desktop without a notification service, install one (`mako`), or start the daemon in a terminal: the code appears there. It is never in the log. |
 | Media tiles flash red | `scripts/install.sh` installs `playerctl`. Make sure something is playing (`playerctl -l` lists players). |
 | Clipboard tiles flash red when running as a service | `systemctl --user show-environment \| grep WAYLAND_DISPLAY` must print a value; see section 2. |
 | Script tile: `script not found` / not executable | The file must be in `~/.config/controllerdeck/scripts/`, executable (`chmod +x`), and named exactly as in the tile. |
