@@ -150,7 +150,7 @@ describe('voice engine', () => {
     expect(speech.texts()).toEqual(['A1', 'A2']);
   });
 
-  it('the same phrase twice (two Claude tiles) is said once, without a restart', () => {
+  it('the same phrase twice is said once, without a restart', () => {
     unlock();
     voice.say('a', 'A', 400);
     voice.say('a', 'A', 400);
@@ -171,6 +171,18 @@ describe('voice engine', () => {
     expect(speech.texts()).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(speech.texts()).toEqual(['A2']);
+  });
+
+  it('drop: what waits about a subject is not said, what is being said goes on', () => {
+    unlock();
+    voice.say('a', 'A');
+    voice.say('b', 'B');
+    voice.say('c', 'C');
+    voice.drop('a');
+    voice.drop('b');
+    speech.end();
+    expect(speech.texts()).toEqual(['A', 'C']);
+    expect(speech.calls).not.toContain('cancel');
   });
 
   it('says nothing older than 30 s', () => {

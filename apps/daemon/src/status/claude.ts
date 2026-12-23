@@ -22,6 +22,7 @@ import {
   type BackgroundTask,
   type Input,
 } from './claudeDetails.js';
+import { isForgotten, isQuiet, keepMost, titleText } from './claudeList.js';
 import { claudeProjectsDir, TranscriptReader } from './claudeTranscript.js';
 import type { StatusProvider } from './hub.js';
 
@@ -29,8 +30,6 @@ import type { StatusProvider } from './hub.js';
 // hooks POST to `/hooks/claude`, which calls `ClaudeStatus.handle`. The sessions are kept
 // whether or not anyone is subscribed, so a deck that subscribes later sees the latest state.
 
-/** A session not heard from in this long is dropped at the next update. */
-export const CLAUDE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 /** A running subagent not heard from in this long is "no news", and later dropped. */
 export const SUBAGENT_QUIET_MS = 30 * 60 * 1000;
 export const SUBAGENT_DROP_MS = 2 * 60 * 60 * 1000;
@@ -73,6 +72,7 @@ export const ClaudeHookBody = z.looseObject({
   tool_response: z.unknown().optional(),
   background_tasks: z.unknown().optional(),
   session_crons: z.unknown().optional(),
+  session_title: z.unknown().optional(),
   error: z.unknown().optional(),
 });
 export type ClaudeHookBody = z.infer<typeof ClaudeHookBody>;
@@ -230,8 +230,18 @@ interface Session {
   main: { state: ClaudeState } & Ask;
   /** Permission requests by agent id. A closed one stays, with the time it was closed. */
   asks: Map<string, { sent: number; open?: Ask }>;
-  at: number;
+  /** The state the phone shows (`main`, or an open request), and since when. */
+  state: ClaudeState;
+  since: number;
+  startedAt: number;
+  /** The last event, whatever it was about. */
   heardAt: number;
+  /** The name the user gave it. */
+  givenTitle?: string;
+  /** The last title Claude wrote for it. */
+  aiTitle?: string;
+  /** Without a title: which one of its project it is. Kept while others come and go. */
+  nth?: { project: string; n: number };
   /** When the hook of the main conversation's last event started. */
   sentAt: number;
   subagents: Map<string, Subagent>;
@@ -256,7 +266,7 @@ interface Session {
 }
 
 /** Task types that never run a subagent. Next to only these, none is running. */
-const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
+export const NO_SUBAGENT = new Set(['shell', 'monitor', 'cloud session', 'MCP task']);
 
 /** The type an `Agent` call gets when it names none. */
 const DEFAULT_AGENT = 'general-purpose';
@@ -304,7 +314,7 @@ export class ClaudeStatus {
   handle(body: ClaudeHookBody, sent = Infinity): boolean {
     const now = this.now();
     sent = Math.min(sent, now);
-    const before = JSON.stringify(this.value());
+    const before = this.fingerprint();
     if (body.hook_event_name === 'SessionEnd') {
       this.ended.delete(body.session_id);
       this.ended.set(body.session_id, sent);
@@ -313,12 +323,54 @@ export class ClaudeStatus {
     } else if (sent > (this.ended.get(body.session_id) ?? -1)) {
       if (body.agent_id) this.fromSubagent(body, body.agent_id, sent, now);
       else this.fromMain(body, sent, now);
-      this.sessions = this.sessions.filter((s) => now - s.heardAt < CLAUDE_SESSION_TTL_MS);
-      this.sessions.length = Math.min(this.sessions.length, MAX_CLAUDE_SESSIONS);
+      const s = this.find(body.session_id);
+      if (s) this.settle(s, now);
+      this.sweep();
+      this.sessions = keepMost(this.sessions, MAX_CLAUDE_SESSIONS, now);
     }
-    if (JSON.stringify(this.value()) === before) return false;
+    if (this.fingerprint() === before) return false;
     this.publish();
     return true;
+  }
+
+  /** What the phone sees, without `at`: that moves with every event, and alone it isn't news. */
+  private fingerprint(): string {
+    return JSON.stringify(this.value(), (key, v: unknown) => (key === 'at' ? undefined : v));
+  }
+
+  /** Forgets sessions that have been silent for too long. */
+  private sweep(): void {
+    const now = this.now();
+    this.sessions = this.sessions.filter((s) => !isForgotten(s, now));
+  }
+
+  /** Brings what follows from an event up to date: the shown state's clock, and the name. */
+  private settle(s: Session, now: number): void {
+    const state = shownState(s);
+    if (state !== s.state) {
+      s.state = state;
+      s.since = now;
+    }
+    if (s.nth?.project === s.project) return;
+    const taken = this.sessions.flatMap((o) =>
+      o !== s && !titleOf(o) && o.nth?.project === s.project ? [o.nth.n] : [],
+    );
+    let n = 1;
+    while (taken.includes(n)) n++;
+    s.nth = { project: s.project, n };
+  }
+
+  /** A phone answered the open request (09/05). The tool can run for long before its next event. */
+  answered(sessionId: string, agentId?: string): void {
+    const s = this.find(sessionId);
+    const now = this.now();
+    if (!s) return;
+    if (agentId) this.closeAsk(s, agentId, now, now);
+    else if (s.main.state === 'needs-input') {
+      s.main = { state: 'working', message: '' };
+      this.touch(s, now);
+    }
+    this.publish();
   }
 
   private find(id: string): Session | undefined {
@@ -331,7 +383,9 @@ export class ClaudeStatus {
       project: body.cwd ? clip(basename(body.cwd), 256) : '',
       main: { state, message: '' },
       asks: new Map(),
-      at: now,
+      state,
+      since: now,
+      startedAt: now,
       heardAt: now,
       sentAt: 0,
       subagents: new Map(),
@@ -339,13 +393,13 @@ export class ClaudeStatus {
       readAt: -Infinity,
     };
     // Last: a session that has only started must not hide one that is doing something.
-    this.sessions = [...this.sessions.slice(0, MAX_CLAUDE_SESSIONS - 1), session];
+    this.sessions = [...this.sessions, session];
     return session;
   }
 
   /** The session's state was reported: it becomes the newest one. */
   private touch(s: Session, now: number): void {
-    s.at = now;
+    this.settle(s, now);
     this.sessions = [s, ...this.sessions.filter((o) => o !== s)];
   }
 
@@ -380,6 +434,7 @@ export class ClaudeStatus {
         break;
       case 'UserPromptSubmit':
         s.turnStartedAt = sent;
+        this.readTranscript(s);
         break;
       case 'PreToolUse':
       case 'PermissionRequest': {
@@ -446,8 +501,9 @@ export class ClaudeStatus {
     s.calls = [];
   }
 
-  /** Model, effort, mode, window size and transcript, from any event that has them. */
+  /** Title, model, effort, mode, window size and transcript, from any event that has them. */
   private readFacts(s: Session, body: ClaudeHookBody): void {
+    s.givenTitle = titleText(body.session_title, S.title) ?? s.givenTitle;
     const model = text(body.to_model ?? body.model, 1000);
     if (model && model !== s.model) {
       s.model = model;
@@ -594,6 +650,7 @@ export class ClaudeStatus {
       s.readAt = this.now();
       void s.transcript!.read().then(() => {
         s.reading = undefined;
+        s.aiTitle = titleText(s.transcript!.info.title, S.title) ?? s.aiTitle;
         if (!this.sessions.includes(s)) return;
         this.publish();
         if (!s.again) return;
@@ -634,9 +691,13 @@ export class ClaudeStatus {
       start: (_key, emit) => {
         this.emit = emit;
         this.emittedStates = '';
+        this.sweep();
         this.publish();
-        // "No news" comes from time passing, not from an event.
-        this.tick = setInterval(() => this.publish(), 60_000).unref();
+        // "No news" and forgotten sessions come from time passing, not from an event.
+        this.tick = setInterval(() => {
+          this.sweep();
+          this.publish();
+        }, 60_000).unref();
       },
       stop: () => {
         this.emit = null;
@@ -667,6 +728,18 @@ function askFrom(body: ClaudeHookBody, prev?: Ask, agent?: string): Ask {
 
 const openAsk = (s: Session): Ask | undefined =>
   [...s.asks.values()].filter((a) => a.open).sort((a, b) => b.sent - a.sent)[0]?.open;
+
+const shownState = (s: Session): ClaudeState => (openAsk(s) ? 'needs-input' : s.main.state);
+
+const titleOf = (s: Session) => s.givenTitle ?? s.aiTitle;
+
+/** Its title, or its project: two of one project are "Deck" and "Deck 2". */
+function nameOf(s: Session): string {
+  const title = titleOf(s);
+  if (title) return title;
+  const name = titleText(s.project, S.title - 8) ?? 'Claude';
+  return s.nth && s.nth.n > 1 ? `${name} ${s.nth.n}` : name;
+}
 
 function end(a: Subagent, at: number): void {
   if (a.state === 'done') return;
@@ -734,7 +807,11 @@ function toProtocol(s: Session, now: number): ClaudeSession {
     state,
     project: s.project,
     message,
-    at: s.at,
+    at: s.heardAt,
+    title: nameOf(s),
+    startedAt: s.startedAt,
+    since: s.since,
+    ...(isQuiet(s, now) ? { quiet: true as const } : {}),
     ...(detail ? { detail } : {}),
     ...(subagents.length ? { subagents } : {}),
     ...(Object.keys(context).length ? { context } : {}),

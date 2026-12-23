@@ -185,7 +185,7 @@ Every press vibrates once; a green flash means `ok`, red plus a longer vibration
 - [x] Chrome offers "Install app"; the installed app opens full-screen.
 - [x] With "keep awake" on, the screen stays on past the phone's screen timeout.
 - [x] Unplug the cable: the badge shows disconnected and the grid greys out. Replug: it reconnects in under 5s.
-- [ ] Pull the cable halfway or by its PC end while the app is idle: within about 10 s the badge stops saying connected (or Bluetooth takes over), also when Chrome doesn't report the lost connection.
+- [x] Pull the cable halfway or by its PC end while the app is idle: within about 10 s the badge stops saying connected (or Bluetooth takes over), also when Chrome doesn't report the lost connection.
 - [x] Security spot checks on the PC: `curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: evil.com' http://127.0.0.1:7420/` → `403`. `curl http://<your LAN IP>:7420/` → connection refused.
 
 ### 02/02 Keys (ydotool)
@@ -432,7 +432,7 @@ Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's *
 - [ ] Screenshot button → click, then a two-part shutter once the screenshot is taken. Cancel the screenshot → no shutter.
 - [ ] A failing button (e.g. a media button with no player) → click, then a low double buzz.
 - [ ] Keyboard tile: quick keys and Send click. Trackpad and slider drags make no sound.
-- [ ] Claude Code (needs a Claude tile on the page shown): finished → rising chime; needs input → three quick notes. You can tell them and the error tone apart without looking.
+- [ ] Claude Code (on any page): finished → rising chime; needs input → three quick notes. You can tell them and the error tone apart without looking.
 - [ ] Reload the app, or unplug/replug the cable, while Claude shows Done → no chime.
 - [ ] Swipe to another page → a very soft tick; a swipe that snaps back → none. A context rule switching the page ticks too. Opening the app doesn't.
 - [ ] Tap a button ten times fast → separate clicks, not louder and louder.
@@ -441,7 +441,7 @@ Setup: `corepack pnpm -r build`, reload the app on the phone. Turn the phone's *
 - [ ] Vibration off in Settings → the sounds still play.
 
 ### 05/08 Voice announcements
-Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Chrome allows speech only after a tap). Media volume up. The phone needs a text-to-speech engine with English installed (Android settings → Text-to-speech). Announcements about Claude need a Claude tile on the page shown.
+Setup: `corepack pnpm -r build`, reload the app on the phone and tap it once (Chrome allows speech only after a tap). Media volume up. The phone needs a text-to-speech engine with English installed (Android settings → Text-to-speech).
 - [ ] Settings → **Voice**: drag and let go → "Voice volume 40" once, at that loudness, in **English** (also with the phone in Hebrew). Nothing while dragging.
 - [ ] **Voice type** below it lists English voices only; picking one says "Voice volume N" in that accent. Both settings are remembered after a reload.
 - [ ] Drag to 0 → the icon shows muted, the picker disappears and speech stops at once; nothing below is spoken. Drag it up → the picker is back.
@@ -521,7 +521,7 @@ Setup: `corepack pnpm -r build`, **restart the daemon**, then reload the app on 
 
 ### 09/02 Plan usage (Claude Code)
 Setup: `corepack pnpm -r build` and **restart the daemon**. The tiles come with 09/03, so do these checks together with those.
-- [ ] The two percentages and reset times match `/usage` in VS Code at the same moment.
+- [x] The two percentages and reset times match `/usage` in VS Code at the same moment.
 - [ ] After a day of use: no extra session on the phone, in Claude Code's session list (`claude --resume`) or in VS Code.
 - [ ] Leave the tile open for several hours without using Claude: the percentages don't rise.
 - [ ] With the app closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes, so the daemon started no `claude`.
@@ -531,14 +531,76 @@ Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then
 
 Add Status tiles in edit mode and choose "Claude context", "Claude usage", "Claude agents", "Claude activity" and "Claude tokens".
 - [ ] The Claude Code tile you had looks as before, and its tap, vibration, sound, voice and popup work as before. With new Claude tiles on the same page it still vibrates only once.
-- [ ] The new tiles are easy to read at 1×1, with the phone sideways and upright.
+- [x] The new tiles are easy to read at 1×1, with the phone sideways and upright.
 - [ ] Ask Claude for two subagents → "2 working", then "1 working, 1 done", then "2 done". The times in the sheet count up.
 - [ ] Tap a new tile without an action → the sheet. With an action → only the action.
 - [ ] Open the sheet with a new tile while Claude asks something, and answer on the PC → it stays open. Open it with the Claude Code tile → it closes.
 - [ ] Two projects at once: one button for each, a dot on the one that needs input. Close one session while its sheet is open → "This session has ended."
 - [ ] Set a tile's Session to a project, then work in another one → the tile stays with its project.
-- [ ] Usage: the same numbers as `/usage` in VS Code (see 09/02).
+- [x] Usage: the same numbers as `/usage` in VS Code (see 09/02).
 - [ ] With TalkBack, a tile with a bar reads "Context, 62 percent".
+
+### 09/04 Alerts (Claude Code)
+Setup: `corepack pnpm -r build`, then reload the app on the phone. The daemon doesn't need a restart. Tap the deck once: before that, Chrome allows no vibration, sound or voice. Turn the phone's media volume up.
+
+**Test values through the hook route.** They make a session "Test" on the phone and don't touch Claude Code. In the repo folder on the PC:
+```bash
+t() { printf '{"session_id":"alert-test","cwd":"/x/Test","hook_event_name":"%s"%s}' "$1" "${2:-}" | scripts/hooks/claude-hook.sh; sleep "${3:-3}"; }
+t UserPromptSubmit                                      # nothing (the session appears)
+t Stop                                                  # done
+t UserPromptSubmit; t PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"ls"}'   # needs input
+t UserPromptSubmit; t StopFailure ',"error":"server_error"'                                   # error
+t UserPromptSubmit; t StopFailure ',"error":"rate_limit"'                                     # stopped by the plan limit
+t UserPromptSubmit
+for i in 1 2 3 4 5; do t SubagentStart ",\"agent_id\":\"a$i\",\"agent_type\":\"Explore\"" 0; done; sleep 1
+for i in 1 2 3 4 5; do t SubagentStop ",\"agent_id\":\"a$i\",\"agent_type\":\"Explore\"" 0; done; sleep 3   # one tick
+t SessionEnd                                            # removes the session
+```
+- [ ] Done: one long vibration, rising chime, "Claude is done in Test." Needs input: three pulses, three quick notes, "Claude needs your permission in Test." Both as before.
+- [ ] Error: two short pulses and a long one, low double buzz, "Claude stopped with an error in Test." With `rate_limit`: the same, but "Claude stopped. The plan limit is reached."
+- [ ] Five subagents: one very short vibration and one soft tick, about 2 s after the first one finished. No voice.
+- [ ] All of it also on a page without a Claude tile, and only once on a page with several.
+- [ ] Two real sessions: one waits for you while you work in the other → it still alerts.
+- [ ] Settings → **Claude alerts**: turn each switch off and send its test value → silent, while the others still alert. The switches are remembered after a reload.
+- [ ] In edit mode, and with another app in front: nothing, and nothing afterwards either.
+
+**The three limit alerts can't be sent this way:** 80%, 95% and "has reset" come from Claude Code's own `/usage`, not from a hook. They need the real limit.
+- [ ] A limit that is at 80% or more when you first open this version alerts once, after your first tap: two medium pulses, two soft falling notes, "Weekly limit at 80 percent." From 95%: two long pulses, the same fall twice and louder, "… at 95 percent."
+- [ ] Reload the app → it isn't repeated.
+- [ ] A 5 hour limit that is full, with the app open and in front when it resets → a short vibration, a soft tick, "The 5 hour limit has reset."
+- [ ] Turn off the plan limit switch, on a page without a usage tile and with the detail sheet closed: `for i in $(seq 600); do pgrep -af disableAllHooks; sleep 1; done` prints nothing for 10 minutes.
+
+### 09/05 Answering Claude from the phone
+**First, in VS Code** (5 minutes, no phone needed). It wasn't possible to try this without VS Code's window. Make an empty folder with these two files, open it in VS Code and trust it:
+- `hook.sh` (`chmod +x`): `#!/bin/bash`, then `cat >/dev/null; for i in $(seq 120); do [ -e allow ] && { rm allow; echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'; exit; }; sleep 1; done`
+- `.claude/settings.json`: `{"permissions":{"ask":["Bash"]},"hooks":{"PermissionRequest":[{"hooks":[{"type":"command","command":"\"$CLAUDE_PROJECT_DIR\"/hook.sh"}]}]}}`
+
+- [ ] Ask Claude: "Run with Bash: touch one.txt" → VS Code shows its prompt at once. Allow it there → Claude goes on at once.
+- [ ] "Run with Bash: touch two.txt", don't answer, and run `touch allow` in that folder → VS Code's prompt goes away and `two.txt` is there.
+
+If one of these fails, don't run the hook installer again (or remove `claude-ask.sh` from `~/.claude/settings.json`). Reading on the phone works without it.
+
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, reload the app on the phone over the cable (an old daemon closes the connection when the sheet asks for a request). Then run `scripts/hooks/install-claude-hooks.sh` and restart open Claude Code sessions, in VS Code with **Developer: Reload Window**.
+- [ ] Before turning it on: let Claude ask for a permission and open the sheet → the complete command, no buttons, "Answer on the PC".
+- [ ] Settings → "Answer Claude from this phone" → the PC shows a code and what it allows. A wrong code → "4 attempts left". The right one → on, and "May answer Claude" in Devices.
+- [ ] A permission, Allow from the phone: a short tap does nothing, holding it does → the prompt on the PC goes away and Claude goes on.
+- [ ] Deny from the phone → Claude says that it was denied.
+- [ ] A question with several choices, answered on the phone → Claude has the right answer.
+- [ ] A permission, answered on the PC with the sheet open → it goes away on the phone.
+- [ ] Pull out the cable while a request is open → the PC's prompt still works.
+- [ ] A request from a subagent → the sheet names it.
+- [ ] Turn it off on the phone → no code, and the buttons are gone from an open request.
+
+### 09/06 All Claude sessions in one list
+Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then at once reload the app on the phone **over the cable**. Until the reload, an older app refuses the new fields and its Claude tiles stand still. No hook has to be installed again. If "Claude sessions" is missing from "+", switch it on in Settings → Add-ons. After the restart a session appears with its next event, so send a prompt in each.
+
+- [ ] Two real sessions in VS Code in the same project: both are in the list with the names VS Code shows (a new one is "Controller" until Claude has named it), and a tap opens the right one.
+- [ ] Let one ask for permission while the other works: it moves to the top as "Needs input" and stays there. Both alert.
+- [ ] With two sessions, the voice says the title: "Claude is done: Fix login bug." Switch off Settings → Voice → **Say session titles** → "Claude is done in Controller."
+- [ ] Close VS Code while a session works → it leaves the list, or says "No news" after 30 minutes.
+- [ ] Swipe the page with a finger that starts on a row → the page turns and nothing opens. Hold a row → the tile is picked up as usual.
+- [ ] The tile at 2×1, 2×2 and 4×3, with the phone upright and turned: no row is cut in half.
+- [ ] With TalkBack, a row reads "Phone controller, needs input, 2 minutes".
 
 ## 6. Troubleshooting
 

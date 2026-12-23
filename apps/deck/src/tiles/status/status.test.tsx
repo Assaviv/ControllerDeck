@@ -189,11 +189,6 @@ describe('status tile: Claude Code', () => {
     ...extra,
   });
   const claude = (...sessions: unknown[]) => ({ sessions });
-  const vibrate = vi.fn();
-  beforeEach(() => {
-    vibrate.mockReset();
-    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
-  });
 
   it('shows the newest session: coloured state, project and message', async () => {
     await show([st('c', { source: 'claude' })]);
@@ -218,55 +213,13 @@ describe('status tile: Claude Code', () => {
     expect(text('c')).toBe('ControllerDeckWorking…');
   });
 
-  it('vibrates only when the state changes, not on the first value', async () => {
-    await show([st('c', { source: 'claude' })], { claude: claude(session('needs-input')) });
-    expect(vibrate).not.toHaveBeenCalled();
-    act(() => fake.patch('claude', claude(session('working'))));
-    expect(vibrate).not.toHaveBeenCalled();
-    act(() => fake.patch('claude', claude(session('needs-input'))));
-    expect(vibrate).toHaveBeenLastCalledWith([80, 80, 80]);
-    // Same state again (a later notification): no second buzz.
-    act(() => fake.patch('claude', claude(session('needs-input', { message: 'still', at: 2 }))));
-    expect(vibrate).toHaveBeenCalledTimes(1);
-    act(() => fake.patch('claude', claude(session('done'))));
-    expect(vibrate).toHaveBeenLastCalledWith(200);
-    // Another session becoming the newest with a new state counts as a change.
-    act(() =>
-      fake.patch('claude', claude(session('needs-input', { sessionId: 's2' }), session('done'))),
-    );
-    expect(vibrate).toHaveBeenCalledTimes(3);
-  });
-
-  it('background and error have their own text; only the later "done" vibrates', async () => {
-    await show([st('c', { source: 'claude' })], { claude: claude(session('working')) });
-    act(() => fake.patch('claude', claude(session('error', { error: 'rate_limit' }))));
+  it('background and error have their own text', async () => {
+    await show([st('c', { source: 'claude' })], {
+      claude: claude(session('error', { error: 'rate_limit' })),
+    });
     expect(text('c')).toBe('ControllerDeckStopped on an error');
     act(() => fake.patch('claude', claude(session('background'))));
     expect(text('c')).toBe('ControllerDeckWorking in the background');
-    expect(vibrate).not.toHaveBeenCalled();
-    act(() => fake.patch('claude', claude(session('done'))));
-    expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(vibrate).toHaveBeenLastCalledWith(200);
-  });
-
-  it('a reconnect does not vibrate for the state it finds', async () => {
-    await show([st('c', { source: 'claude' })], { claude: claude(session('working')) });
-    act(() => fake.drop());
-    expect(text('c')).toBe('Claude—');
-    act(() => {
-      fake.reopen();
-      fake.helloOk();
-    });
-    await act(tick);
-    act(() => fake.patch('claude', claude(session('done'))));
-    expect(text('c')).toBe('ControllerDeckDone');
-    expect(vibrate).not.toHaveBeenCalled();
-  });
-
-  it('other sources never vibrate', async () => {
-    await show([st('t', { source: 'sys.cpu' })], { 'sys.cpu': { percent: 1 } });
-    act(() => fake.patch('sys.cpu', { percent: 2 }));
-    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it('picking Claude Code in the editor prefills "focus the terminal" only without an action', () => {

@@ -128,8 +128,7 @@ export function setVoice(uri: string): void {
 
 /**
  * Says `text`, after `delayMs`. Dropped before the first gesture, in edit mode and while the
- * app is hidden. The same text about the same subject is not started again (two Claude tiles
- * report the same change), unless `restart`.
+ * app is hidden. The same text about the same subject is not started again, unless `restart`.
  */
 export function say(subject: string, text: string, delayMs = 0, restart = false): void {
   if (!unlocked || !supported() || !audible()) return;
@@ -143,6 +142,11 @@ export function say(subject: string, text: string, delayMs = 0, restart = false)
     { subject, text, at, from: at + delayMs },
   ].slice(-MAX_QUEUE);
   pump();
+}
+
+/** Drops what still waits about `subject`: it is no longer true. */
+export function drop(subject: string): void {
+  queue = queue.filter((i) => i.subject !== subject);
 }
 
 /** Says `text` at level `v` (and with voice `uri`), when a voice setting is changed. */

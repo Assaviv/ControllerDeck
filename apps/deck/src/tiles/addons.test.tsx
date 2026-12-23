@@ -94,16 +94,18 @@ describe('registry', () => {
 
   it('setAddonEnabled writes the full list; on again restores it', () => {
     const off = setAddonEnabled(configWith([]), 'button', false);
-    expect(off.settings).toEqual({ enabledAddons: ['status', 'slider', 'folder', 'page-link'] });
+    expect(off.settings).toEqual({
+      enabledAddons: ['status', 'claude-sessions', 'slider', 'folder', 'page-link'],
+    });
     expect(enabledTypes(off).has('button')).toBe(false);
     expect(setAddonEnabled(off, 'button', true).settings).toEqual({
-      enabledAddons: ['button', 'status', 'slider', 'folder', 'page-link'],
+      enabledAddons: ['button', 'status', 'claude-sessions', 'slider', 'folder', 'page-link'],
     });
   });
 
   it('addableTypes: only types that are on and that the PC accepts', () => {
     const on = enabledTypes(null);
-    const defaults = ['button', 'status', 'slider', 'folder', 'page-link'];
+    const defaults = ['button', 'status', 'claude-sessions', 'slider', 'folder', 'page-link'];
     expect(addableTypes(on, null).map((d) => d.type)).toEqual(defaults);
     expect(addableTypes(new Set(), null)).toEqual([]);
     expect(addableTypes(on, tileTypeInfos()).map((d) => d.type)).toEqual(defaults);
@@ -284,6 +286,12 @@ describe('Settings → Add-ons', () => {
           autoSwitch: true,
           focusPopup: true,
           connection: 'auto',
+          alertDone: true,
+          alertNeedsInput: true,
+          alertLimit: true,
+          alertSubagent: true,
+          alertError: true,
+          sayTitles: true,
         }}
         update={() => {}}
         onClose={() => {}}

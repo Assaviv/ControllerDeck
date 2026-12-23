@@ -32,6 +32,7 @@ import { initConfigSync, useConfig } from './state/config';
 import { initPromptSync } from './state/prompt';
 import { initCatalogSync, useCatalog } from './state/catalog';
 import { initStatusSync } from './state/status';
+import { initClaudeAskSync } from './state/claudeAsk';
 import { AddonsSheet } from './ui/AddonsSheet';
 import { ManageSheet } from './ui/manage/ManageSheet';
 import { enabledTypes, setAddonEnabled } from './tiles/registry';
@@ -44,7 +45,9 @@ import { focusStore, initFocusSync, useFocus } from './state/focus';
 import { appKeyOf, createAutoSwitch } from './state/rules';
 import { StatusTile } from './ui/StatusTile';
 import { FocusPopup } from './ui/FocusPopup';
+import { ClaudeListSheet } from './ui/ClaudeListSheet';
 import { ClaudePopup } from './ui/ClaudePopup';
+import { ClaudeAlerts } from './ui/ClaudeAlerts';
 import { replacePage } from './builder/layout';
 
 // Before the first render, so `useConfig` has a store and the cached config starts loading.
@@ -53,6 +56,7 @@ initPromptSync(socket);
 initCatalogSync(socket);
 initFocusSync(socket);
 initStatusSync(socket);
+initClaudeAskSync(socket);
 initSound();
 initVoice();
 // Discarding an edit puts back the page this device showed before editing.
@@ -276,7 +280,9 @@ export function App() {
       {settings.focusPopup && <FocusPopup />}
       <PromptSheet />
       <OutputSheet />
+      <ClaudeListSheet />
       <ClaudePopup />
+      <ClaudeAlerts settings={settings} />
     </div>
   );
 }

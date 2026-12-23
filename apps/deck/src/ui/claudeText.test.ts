@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { contextView, count, creditsText, duration, limitName, moment } from './claudeText';
+import type { ClaudeSession } from '@controllerdeck/protocol';
+import {
+  contextView,
+  count,
+  creditsText,
+  duration,
+  limitName,
+  moment,
+  sessionCounts,
+  sessionTabs,
+  setupLine,
+  spokenDuration,
+} from './claudeText';
 
 describe('Claude numbers', () => {
   it('count, without a rounding step to "1000k"', () => {
@@ -51,5 +63,60 @@ describe('Claude numbers', () => {
     expect(creditsText({ used: 320, currency: 'JPY' })).toBe('¥320 used');
     expect(creditsText({ used: 320, percent: 6.4, currency: 'credits' })).toBe('6% used');
     expect(creditsText({ used: 320 })).toBeUndefined();
+  });
+});
+
+describe('lists of sessions', () => {
+  const s = (sessionId: string, extra: Partial<ClaudeSession> = {}): ClaudeSession => ({
+    sessionId,
+    state: 'working',
+    project: 'Deck',
+    message: '',
+    at: 1,
+    ...extra,
+  });
+  const names = (...sessions: ClaudeSession[]) => sessionTabs(sessions).map((x) => x.name);
+
+  it('waiting first, longest on top; the others as they started', () => {
+    const wait = (id: string, since: number) =>
+      s(id, { title: id, state: 'needs-input', since, startedAt: 1 });
+    const other = (id: string, startedAt: number) => s(id, { title: id, startedAt, since: 99 });
+    expect(names(other('n', 9), wait('w2', 20), other('o', 3), wait('w1', 10))).toEqual([
+      'w1',
+      'w2',
+      'o',
+      'n',
+    ]);
+  });
+
+  it('an older PC sends no titles or times', () => {
+    expect(names(s('b'), s('a'), s('c', { project: '' }))).toEqual(['Claude', 'Deck', 'Deck 2']);
+  });
+
+  it('counts only what there is', () => {
+    expect(
+      sessionCounts([
+        s('a'),
+        s('b', { state: 'background' }),
+        s('c', { quiet: true }),
+        s('d', { state: 'needs-input' }),
+        s('e', { state: 'error' }),
+        s('f', { state: 'idle' }),
+      ]),
+    ).toEqual(['1 waiting', '2 working', '1 no news', '2 stopped']);
+  });
+
+  it('the project next to a title that does not name it', () => {
+    expect(setupLine(s('a', { title: 'Fix login', model: 'Opus 5.6' }))).toBe('Deck · Opus 5.6');
+    expect(setupLine(s('a', { title: 'Deck 2', model: 'Opus 5.6' }))).toBe('Opus 5.6');
+  });
+
+  it('times for a screen reader', () => {
+    expect(['0 s', '1 min', '1 h 5 min', '2 d'].map(spokenDuration)).toEqual([
+      '0 seconds',
+      '1 minute',
+      '1 hour 5 minutes',
+      '2 days',
+    ]);
   });
 });

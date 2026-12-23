@@ -3,10 +3,10 @@ import { open, realpath, type FileHandle } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, sep } from 'node:path';
 
-// Reads numbers out of a Claude Code session's transcript (09/01). The only module that knows
+// Reads numbers and the title out of a Claude Code session's transcript (09/01, 09/06). The only module that knows
 // the file's format, which is internal to Claude Code and can change: whatever isn't
 // recognised is skipped, and the field it would have given stays out. Lines hold the whole
-// conversation, so nothing but numbers leaves this file, and no line is ever logged.
+// conversation, so nothing but numbers and that title leaves this file, and no line is logged.
 
 /** How much of the end is read the first time (these files reach tens of MB). */
 export const FIRST_READ_BYTES = 1024 * 1024;
@@ -47,6 +47,8 @@ export interface TranscriptInfo {
   compacted?: true;
   tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number; since?: number };
   costUsd?: number;
+  /** The last name Claude Code gave the session, as written. */
+  title?: string;
 }
 
 type Obj = Record<string, unknown>;
@@ -125,7 +127,7 @@ export class TranscriptReader {
 
   private line(raw: Buffer): void {
     // Most lines (and all the large ones) are something else: don't parse those.
-    const wanted = ['"usage"', '"compact_boundary"', '"cost-state"'];
+    const wanted = ['"usage"', '"compact_boundary"', '"cost-state"', '"ai-title"'];
     if (!wanted.some((w) => raw.includes(w))) return;
     let o: unknown;
     try {
@@ -142,6 +144,8 @@ export class TranscriptReader {
       const usd = o.totalCostUSD;
       if (typeof usd === 'number' && usd >= 0 && o.hasUnknownModelCost !== true)
         this.info.costUsd = usd;
+    } else if (o.type === 'ai-title' && typeof o.aiTitle === 'string') {
+      this.info.title = o.aiTitle;
     }
   }
 

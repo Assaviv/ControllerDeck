@@ -186,14 +186,21 @@ describe('sound engine', () => {
     expect(heard()).toBeGreaterThan(0);
   });
 
-  it.each(['press', 'shutter', 'error', 'claudeDone', 'claudeNeedsInput', 'pageTurn'] as const)(
-    '%s lasts under 400 ms',
-    async (name) => {
-      await ready();
-      sound[name]();
-      const ends = FakeContext.all[0]!.sources.map((s) => s.end);
-      expect(ends.length).toBeGreaterThan(0);
-      expect(Math.max(...ends)).toBeLessThan(0.4);
-    },
-  );
+  it.each([
+    'press',
+    'shutter',
+    'error',
+    'claudeDone',
+    'claudeNeedsInput',
+    'limitHigh',
+    'limitFull',
+    'tick',
+    'pageTurn',
+  ] as const)('%s lasts under 400 ms', async (name) => {
+    await ready();
+    sound[name]();
+    const ends = FakeContext.all[0]!.sources.map((s) => s.end);
+    expect(ends.length).toBeGreaterThan(0);
+    expect(Math.max(...ends)).toBeLessThan(0.4);
+  });
 });

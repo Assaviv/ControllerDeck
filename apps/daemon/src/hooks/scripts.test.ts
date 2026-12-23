@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ import { freePort } from '../test/helpers.js';
 
 const HOOKS = fileURLToPath(new URL('../../../../scripts/hooks/', import.meta.url));
 const HOOK = join(HOOKS, 'claude-hook.sh');
+const ASK = join(HOOKS, 'claude-ask.sh');
 const INSTALL = join(HOOKS, 'install-claude-hooks.sh');
 
 const tmp = (p: string) => mkdtemp(join(tmpdir(), p));
@@ -110,8 +112,105 @@ describe('claude-hook.sh', () => {
   });
 });
 
+describe('claude-ask.sh (09/05)', () => {
+  const SILENT = { code: 0, stdout: '', stderr: '' };
+  const REQUEST = JSON.stringify({
+    hook_event_name: 'PermissionRequest',
+    session_id: 's1',
+    tool_name: 'Bash',
+    tool_input: { command: 'ls' },
+  });
+  const homeWithToken = async () => {
+    const home = await tmp('cd-home-');
+    await mkdir(join(home, '.config/controllerdeck'), { recursive: true });
+    await writeFile(join(home, '.config/controllerdeck/hook-token'), 'tok\n');
+    return home;
+  };
+  const ask = (home: string, port: number, entry = 'cli', extra = {}) =>
+    run(
+      ASK,
+      [],
+      { HOME: home, CONTROLLERDECK_PORT: String(port), CLAUDE_CODE_ENTRYPOINT: entry, ...extra },
+      REQUEST,
+    );
+  /** Something in the daemon's place. */
+  const server = async (answer: (req: IncomingMessage, res: ServerResponse) => void) => {
+    const s = createServer((req, res) => req.resume().on('end', () => answer(req, res)));
+    const port = await freePort();
+    await new Promise<void>((r) => s.listen(port, '127.0.0.1', r));
+    return { port, close: () => (s.closeAllConnections(), s.close()) };
+  };
+  const ALLOW =
+    '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}';
+
+  it('is silent without a daemon, and without a token', async () => {
+    expect(await ask(await homeWithToken(), await freePort())).toEqual(SILENT);
+    expect(await ask(await tmp('cd-home-'), await freePort())).toEqual(SILENT);
+  });
+
+  it('prints the daemon’s answer, and only that shape', async () => {
+    let status = 200;
+    let body = ALLOW;
+    let calls = 0;
+    const s = await server((_req, res) => {
+      calls++;
+      res.writeHead(status).end(body);
+    });
+    const home = await homeWithToken();
+    expect(await ask(home, s.port)).toEqual({ ...SILENT, stdout: `${ALLOW}\n` });
+    for (const bad of ['', 'allow', '{}', ALLOW.slice(0, -2), `x${ALLOW}`]) {
+      body = bad;
+      expect(await ask(home, s.port)).toEqual(SILENT);
+    }
+    body = ALLOW;
+    status = 500;
+    expect(await ask(home, s.port)).toEqual(SILENT);
+    // `claude -p` and other programs would be held up.
+    calls = 0;
+    expect(await ask(home, s.port, 'sdk-cli')).toEqual(SILENT);
+    expect(await ask(home, s.port, '')).toEqual(SILENT);
+    expect(calls).toBe(0);
+    s.close();
+  });
+
+  it('is silent when the daemon goes away in the middle', async () => {
+    const s = await server((req) => req.socket.destroy());
+    expect(await ask(await homeWithToken(), s.port)).toEqual(SILENT);
+    s.close();
+    const half = await server((_req, res) => {
+      res.writeHead(200, { 'content-length': '500' });
+      res.write(ALLOW, () => res.destroy());
+    });
+    expect(await ask(await homeWithToken(), half.port)).toEqual(SILENT);
+    half.close();
+  });
+
+  it('is over at once while no phone may answer', async () => {
+    const home = await tmp('cd-home-');
+    const deckDir = await tmp('cd-deck-');
+    await writeFile(join(deckDir, 'index.html'), '<!doctype html>');
+    const port = await freePort();
+    const app = await buildServer({
+      port,
+      deckDir,
+      configDir: join(home, '.config/controllerdeck'),
+      notify: async () => {},
+      statusProviders: [],
+    });
+    await app.listen({ host: '127.0.0.1', port });
+    try {
+      const before = Date.now();
+      expect(await ask(home, port)).toEqual(SILENT);
+      expect(Date.now() - before).toBeLessThan(1500);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('install-claude-hooks.sh', () => {
   const CMD = '/repo/scripts/hooks/claude-hook.sh';
+  const askOf = (cmd: string) => cmd.replace('claude-hook', 'claude-ask');
   const EVENTS = [
     'Notification',
     'Stop',
@@ -120,7 +219,6 @@ describe('install-claude-hooks.sh', () => {
     'SessionEnd',
     'PostToolUse',
     'PostToolUseFailure',
-    'PermissionRequest',
     'StopFailure',
     'SessionStart',
     'SubagentStart',
@@ -136,7 +234,7 @@ describe('install-claude-hooks.sh', () => {
     await mkdir(dir);
     const file = join(dir, 'settings.json');
     if (content !== undefined) await writeFile(file, content);
-    const install = (cmd = CMD) => run(INSTALL, [file, cmd], { HOME: home });
+    const install = (cmd = CMD) => run(INSTALL, [file, cmd, askOf(cmd)], { HOME: home });
     const read = async () => JSON.parse(await readFile(file, 'utf8'));
     const backups = async () =>
       (await readdir(dir)).filter((f) => f.startsWith('settings.json.controllerdeck-bak.'));
@@ -144,6 +242,7 @@ describe('install-claude-hooks.sh', () => {
   };
 
   const ours = (cmd = CMD) => ({ hooks: [{ type: 'command', command: cmd }] });
+  const permission = (cmd = CMD) => [ours(cmd), ours(askOf(cmd))];
   /** Both PreToolUse entries: the question, and every tool in the background. */
   const asks = (cmd = CMD) => [
     { matcher: 'AskUserQuestion', ...ours(cmd) },
@@ -186,6 +285,9 @@ describe('install-claude-hooks.sh', () => {
     for (const e of EVENTS)
       expect(after.hooks[e]).toEqual([ours('/moved/scripts/hooks/claude-hook.sh')]);
     expect(after.hooks.PreToolUse).toEqual(asks('/moved/scripts/hooks/claude-hook.sh'));
+    expect(after.hooks.PermissionRequest).toEqual(
+      permission('/moved/scripts/hooks/claude-hook.sh'),
+    );
   });
 
   it('fixes the matcher of an existing PreToolUse entry of ours instead of adding one', async () => {
@@ -194,11 +296,21 @@ describe('install-claude-hooks.sh', () => {
     expect((await s.read()).hooks.PreToolUse).toEqual(asks());
   });
 
+  it('adds the waiting hook to an installation from before 09/05', async () => {
+    const s = await setup(JSON.stringify({ hooks: { PermissionRequest: [ours()] } }));
+    expect((await s.install()).stdout).toContain('Until then it does nothing');
+    expect((await s.read()).hooks.PermissionRequest).toEqual(permission());
+  });
+
   it('creates a missing settings file without a backup', async () => {
     const s = await setup();
     expect((await s.install()).code).toBe(0);
     expect(await s.read()).toEqual({
-      hooks: { ...Object.fromEntries(EVENTS.map((e) => [e, [ours()]])), PreToolUse: asks() },
+      hooks: {
+        ...Object.fromEntries(EVENTS.map((e) => [e, [ours()]])),
+        PreToolUse: asks(),
+        PermissionRequest: permission(),
+      },
     });
     expect(await s.backups()).toEqual([]);
   });

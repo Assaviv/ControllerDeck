@@ -170,6 +170,7 @@ function via(d: DeviceEntry): string {
 function DevicesPanel(props: {
   devices: DeviceEntry[] | null;
   onRevoke: (deviceId: string) => void;
+  onAnswersOff: (deviceId: string) => void;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   return (
@@ -196,6 +197,18 @@ function DevicesPanel(props: {
                 <div className="text-xs text-slate-400">
                   {via(d)}Paired {when(d.createdAt)} · last seen {when(d.lastSeen)}
                 </div>
+                {d.claudeAnswers && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-amber-300">
+                    May answer Claude
+                    <button
+                      aria-label={`Stop ${d.name} answering Claude`}
+                      className="rounded-lg bg-slate-700 px-3 py-1.5 text-slate-100"
+                      onClick={() => props.onAnswersOff(d.deviceId)}
+                    >
+                      Turn off
+                    </button>
+                  </div>
+                )}
               </div>
               {confirming === d.deviceId ? (
                 <div className="flex items-center gap-2">
@@ -408,6 +421,7 @@ export function ManageSheet(props: {
         <DevicesPanel
           devices={devices}
           onRevoke={(deviceId) => link.send({ type: 'devices.revoke', deviceId })}
+          onAnswersOff={(deviceId) => link.send({ type: 'claude.answers.off', deviceId })}
         />
         <Section title="Backup">
           <div className="flex flex-wrap gap-2">

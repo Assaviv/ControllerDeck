@@ -180,12 +180,29 @@ export function useStateKey(key: StateKey | null): unknown {
   return useStore(s?.values ?? NO_STORE, (st) => (live && key ? st.values[key] : undefined));
 }
 
+/** The PC's time now, for a single look (09/04). */
+export const pcNow = () => Date.now() + (sync?.values.getState().clockOffset ?? 0);
+
 const everySecond = (fn: () => void) => {
   const timer = setInterval(fn, 1000);
   return () => clearInterval(timer);
 };
 const never = () => () => {};
 const second = () => Math.floor(Date.now() / 1000);
+
+/**
+ * A text made from the PC's time. It is looked at every second while on screen, but only
+ * rendered when it changes: "3 min" once a minute (09/06). `fixed`: a preview's own time.
+ */
+export function usePcText(make: (now: number) => string, fixed?: number): string {
+  const pageVisible = useContext(PageVisible);
+  const appVisible = useDocumentVisible();
+  const live = fixed === undefined && pageVisible && appVisible;
+  const offset = useStore(sync?.values ?? NO_STORE, (st) => st.clockOffset);
+  return useSyncExternalStore(live ? everySecond : never, () =>
+    make(fixed ?? second() * 1000 + offset),
+  );
+}
 
 /**
  * The PC's time now, moving on once a second while on screen (for running times). `fixed`:

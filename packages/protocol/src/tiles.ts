@@ -50,6 +50,13 @@ export const TILE_TYPES = {
     propsSchema: StatusProps,
     defaultEnabled: true,
   },
+  'claude-sessions': {
+    title: 'Claude sessions',
+    description:
+      'Every Claude Code session on this PC with its state, the ones that wait for you on top. Tap one for its details.',
+    propsSchema: z.strictObject({}),
+    defaultEnabled: true,
+  },
   slider: {
     title: 'Slider',
     description:

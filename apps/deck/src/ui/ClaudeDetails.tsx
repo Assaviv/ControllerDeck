@@ -13,6 +13,7 @@ import {
   moment,
   RESET_TEXT,
   resetText,
+  sessionLook,
   staleText,
   totalTokens,
   USAGE_STATES,
@@ -60,11 +61,13 @@ export function Meter(props: { name: string; percent: number; detail?: string })
 }
 
 function State({ s, now }: { s: ClaudeSession; now: number }) {
-  const look = CLAUDE_LOOK[s.state];
+  const look = s.quiet ? sessionLook(s) : CLAUDE_LOOK[s.state];
   const working = s.state === 'working';
+  // The whole turn while it works, else the time in this state.
+  const since = working && !s.quiet ? s.turnStartedAt : s.since && sessionLook(s).since;
   return (
     <section>
-      <Row right={working && s.turnStartedAt !== undefined && duration(now - s.turnStartedAt)}>
+      <Row right={since !== undefined && duration(now - since)}>
         <span className="flex items-center gap-2 font-semibold">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${look.dot}`} />
           {look.text}

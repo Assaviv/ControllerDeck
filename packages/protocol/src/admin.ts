@@ -34,6 +34,8 @@ export const DeviceEntry = z.strictObject({
   current: z.boolean(),
   /** Connected over Bluetooth. Absent otherwise, because an older deck refuses new fields. */
   bluetooth: z.literal(true).optional(),
+  /** May answer Claude's requests (09/05). Absent otherwise, for the same reason. */
+  claudeAnswers: z.literal(true).optional(),
 });
 
 /** Reply to `devices.list`, and to `devices.revoke` (the list after the revoke). */

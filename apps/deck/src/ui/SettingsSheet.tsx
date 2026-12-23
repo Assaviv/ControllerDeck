@@ -5,6 +5,8 @@ import type { Settings } from '../device/settings';
 import * as sound from '../device/sound';
 import { englishVoices, watchVoices } from '../device/voice';
 import type { ConnState } from '../net/socket';
+import { AnswerSetting } from './AnswerSetting';
+import { ClaudeAlertsSection } from './ClaudeAlertsSection';
 import { ConnectionBadge } from './ConnectionBadge';
 import { ConnectionSection } from './ConnectionSection';
 import { isPcBrowser } from './PairingScreen';
@@ -206,14 +208,23 @@ export function SettingsSheet(props: {
           preview={(v) => announce.preview(v)}
         />
         {settings.voiceVolume > 0 && (
-          <VoicePicker
-            value={settings.voiceURI}
-            onChange={(uri) => {
-              update({ voiceURI: uri });
-              announce.preview(settings.voiceVolume, uri);
-            }}
-          />
+          <>
+            <VoicePicker
+              value={settings.voiceURI}
+              onChange={(uri) => {
+                update({ voiceURI: uri });
+                announce.preview(settings.voiceVolume, uri);
+              }}
+            />
+            {/* Claude writes them from the conversation, and others in the room can hear them. */}
+            <Toggle
+              label="Say session titles"
+              checked={settings.sayTitles}
+              onChange={(v) => update({ sayTitles: v })}
+            />
+          </>
         )}
+        <ClaudeAlertsSection settings={settings} update={update} />
         <Toggle
           label="Keep screen awake"
           checked={settings.keepAwake}
@@ -229,6 +240,7 @@ export function SettingsSheet(props: {
           checked={settings.focusPopup}
           onChange={(v) => update({ focusPopup: v })}
         />
+        {props.onManage && <AnswerSetting />}
         <button className="mt-2 w-full rounded-xl bg-slate-800 py-3" onClick={toggleFullscreen}>
           Toggle full screen
         </button>

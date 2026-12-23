@@ -62,6 +62,10 @@ const SOUNDS = {
   error: [tone('sawtooth', 170, 0, 0.12, 0.5), tone('sawtooth', 150, 0.16, 0.16, 0.5)],
   claudeDone: [tone('sine', 660, 0, 0.18, 0.7), tone('sine', 990, 0.14, 0.25, 0.7)],
   claudeNeedsInput: [0, 0.12, 0.24].map((at) => tone('triangle', 1175, at, 0.09, 0.8)),
+  // Falling, where "done" rises; the stronger warning falls twice and is louder.
+  limitHigh: [tone('sine', 880, 0, 0.16, 0.45), tone('sine', 587, 0.13, 0.24, 0.45)],
+  limitFull: [880, 587, 880, 587].map((f, i) => tone('triangle', f, i * 0.09, 0.1, 0.8)),
+  tick: [tone('sine', 1760, 0, 0.06, 0.25)],
   pageTurn: [tone('sine', 700, 0, 0.03, 0.2)],
 } satisfies Record<string, Synth[]>;
 
@@ -135,12 +139,18 @@ function play(name: SoundName): void {
 export const press = () => play('press');
 /** Camera shutter: a screenshot was taken. */
 export const shutter = () => play('shutter');
-/** Low double buzz: an action failed. */
+/** Low double buzz: an action failed, or Claude Code stopped on an error. */
 export const error = () => play('error');
 /** Rising chime: Claude Code finished its turn. */
 export const claudeDone = () => play('claudeDone');
 /** Three quick notes: Claude Code is waiting for an answer. */
 export const claudeNeedsInput = () => play('claudeNeedsInput');
+/** Two soft falling notes: a Claude plan limit reached 80%. */
+export const limitHigh = () => play('limitHigh');
+/** Falling twice, louder: a Claude plan limit reached 95%. */
+export const limitFull = () => play('limitFull');
+/** Soft high tick: a subagent finished, or a full plan limit has reset. */
+export const tick = () => play('tick');
 /** Very soft tick: another page is shown. */
 export const pageTurn = () => play('pageTurn');
 

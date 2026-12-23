@@ -11,12 +11,21 @@ export interface Settings {
   voiceVolume: number;
   /** The `voiceURI` of the voice that speaks them; '' = the phone's default English voice. */
   voiceURI: string;
+  /** Say a Claude session's title, not only its project (09/06). */
+  sayTitles: boolean;
   keepAwake: boolean;
   /** Follow the PC's focus with context rules (per device: a second phone may not want it). */
   autoSwitch: boolean;
   /** Show the small popup with the window's details when focus changes on the PC. */
   focusPopup: boolean;
   connection: ConnectionMode;
+  // Claude alerts (09/04): vibration, sound and voice of each kind, on or off.
+  alertDone: boolean;
+  alertNeedsInput: boolean;
+  /** Also decides whether the PC is asked for the plan usage without a usage tile. */
+  alertLimit: boolean;
+  alertSubagent: boolean;
+  alertError: boolean;
 }
 
 const KEY = 'controllerdeck.settings';
@@ -25,10 +34,16 @@ const DEFAULTS: Settings = {
   effectsVolume: 50,
   voiceVolume: 70,
   voiceURI: '',
+  sayTitles: true,
   keepAwake: true,
   autoSwitch: true,
   focusPopup: true,
   connection: 'auto',
+  alertDone: true,
+  alertNeedsInput: true,
+  alertLimit: true,
+  alertSubagent: true,
+  alertError: true,
 };
 
 export function loadSettings(): Settings {

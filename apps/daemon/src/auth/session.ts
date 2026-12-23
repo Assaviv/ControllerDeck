@@ -11,6 +11,8 @@ export interface AuthContext {
   /** Live sockets per device, so revoking closes them. */
   sockets: Map<string, Set<DeckSocket>>;
   log: FastifyBaseLogger;
+  /** A device lost or got the right to answer Claude (09/05). */
+  answersChanged?: () => void;
 }
 
 /**
@@ -42,6 +44,11 @@ export class Session {
         msg.type === 'history.list' ||
         msg.type === 'history.get' ||
         msg.type === 'health.get' ||
+        msg.type === 'claude.watch' ||
+        msg.type === 'claude.answer' ||
+        msg.type === 'claude.answers.request' ||
+        msg.type === 'claude.answers.confirm' ||
+        msg.type === 'claude.answers.off' ||
         isInputMessage(msg)
       ) {
         return true;
@@ -113,5 +120,6 @@ export async function revokeDevice(ctx: AuthContext, deviceId: string): Promise<
   const removed = await ctx.devices.revoke(deviceId);
   for (const s of ctx.sockets.get(deviceId) ?? []) s.close(CLOSE_UNAUTHORIZED, 'revoked');
   ctx.sockets.delete(deviceId);
+  ctx.answersChanged?.();
   return removed;
 }

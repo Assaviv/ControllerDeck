@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ClaudeDetail, ClaudeValue, MAX_CLAUDE_SESSIONS } from '@controllerdeck/protocol';
-import { CLAUDE_SESSION_TTL_MS, ClaudeStatus, detailFor, stateForEvent } from './claude.js';
+import { SESSION_TTL_MS } from './claudeList.js';
+import { ClaudeStatus, detailFor, stateForEvent } from './claude.js';
 
 const ev = (hook_event_name: string, extra: Record<string, unknown> = {}) => ({
   hook_event_name,
@@ -59,6 +60,9 @@ describe('ClaudeStatus', () => {
         project: 'ControllerDeck',
         message: 'Claude needs your permission to use Bash',
         at: 3000,
+        title: 'ControllerDeck',
+        startedAt: 1000,
+        since: 3000,
         turnStartedAt: 1000,
       },
       {
@@ -67,6 +71,9 @@ describe('ClaudeStatus', () => {
         project: 'other',
         message: '',
         at: 2000,
+        title: 'other',
+        startedAt: 2000,
+        since: 2000,
         turnStartedAt: 2000,
       },
     ]);
@@ -83,7 +90,7 @@ describe('ClaudeStatus', () => {
     }
     expect(c.value().sessions).toHaveLength(MAX_CLAUDE_SESSIONS);
     expect(c.value().sessions[0]!.sessionId).toBe(`s${MAX_CLAUDE_SESSIONS + 2}`);
-    now = CLAUDE_SESSION_TTL_MS + 100;
+    now = SESSION_TTL_MS + 100;
     c.handle(ev('Stop', { session_id: 'fresh' }));
     expect(c.value().sessions.map((s) => s.sessionId)).toEqual(['fresh']);
   });

@@ -18,3 +18,13 @@ export const error = () => vibrate([40, 60, 40]);
 export const needsInput = () => vibrate([80, 80, 80]);
 /** Claude Code finished its turn (05/03). */
 export const done = () => vibrate(200);
+/** Claude Code stopped on an error (09/04). */
+export const claudeError = () => vibrate([80, 80, 200]);
+/** A Claude plan limit reached 80% (09/04). */
+export const limitHigh = () => vibrate([80, 60, 80]);
+/** A Claude plan limit reached 95% (09/04). */
+export const limitFull = () => vibrate([200, 80, 200]);
+/** A full Claude plan limit has reset (09/04). */
+export const limitReset = () => vibrate(60);
+/** A Claude subagent finished: the softest of them (09/04). */
+export const subagentDone = () => vibrate(30);

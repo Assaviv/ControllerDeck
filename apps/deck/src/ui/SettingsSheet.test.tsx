@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { focusStore } from '../state/focus';
 import { connectionStore } from '../net/connection';
 import { FakePort, fakeSerial, removeSerial } from '../net/serial.fixture';
@@ -34,6 +34,12 @@ const settings = {
   autoSwitch: true,
   focusPopup: true,
   connection: 'auto' as const,
+  alertDone: true,
+  alertNeedsInput: true,
+  alertLimit: true,
+  alertSubagent: true,
+  alertError: true,
+  sayTitles: true,
 };
 const sheet = (onAddRule?: () => void, update: (p: object) => void = () => {}) => (
   <SettingsSheet
@@ -98,6 +104,22 @@ describe('SettingsSheet', () => {
     expect(preview).toHaveBeenCalledExactlyOnceWith(80);
   });
 
+  it('Claude alerts: a switch for each kind', () => {
+    const update = vi.fn();
+    render(sheet(undefined, update));
+    const section = within(screen.getByRole('region', { name: 'Claude alerts' }));
+    const boxes = section.getAllByRole('checkbox') as HTMLInputElement[];
+    expect(boxes.every((b) => b.checked)).toBe(true);
+    boxes.forEach((b) => fireEvent.click(b));
+    expect(update.mock.calls.map(([patch]) => patch as object)).toEqual([
+      { alertDone: false },
+      { alertNeedsInput: false },
+      { alertError: false },
+      { alertSubagent: false },
+      { alertLimit: false },
+    ]);
+  });
+
   const voiceSheet = (patch: object, update: (p: object) => void = () => {}) => (
     <SettingsSheet
       conn="open"
@@ -139,6 +161,18 @@ describe('SettingsSheet', () => {
     expect(screen.queryByLabelText('Voice type')).toBeNull();
     expect(speech.watched).not.toHaveBeenCalled();
     speech.voices = [];
+  });
+
+  it('"Say session titles" is there while the voice is on', () => {
+    const update = vi.fn();
+    const props = { conn: 'open' as const, profiles: [], update, onClose: () => {} };
+    const { rerender } = render(<SettingsSheet {...props} settings={settings} />);
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Say session titles' });
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(update).toHaveBeenCalledWith({ sayTitles: false });
+    rerender(<SettingsSheet {...props} settings={{ ...settings, voiceVolume: 0 }} />);
+    expect(screen.queryByRole('checkbox', { name: 'Say session titles' })).toBeNull();
   });
 
   it('offers "Devices, backup and status" only when paired and online', () => {
