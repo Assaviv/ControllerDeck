@@ -11,8 +11,8 @@
       "properties": {
         "app": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 255,
-          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
           "description": "App",
           "x-widget": "app-picker"
         }
@@ -285,7 +285,7 @@
     "title": "Media control",
     "category": "Media",
     "icon": "play",
-    "description": "Play/pause, next, previous or stop the current media player (playerctl).",
+    "description": "Play/pause, next, previous or stop the current media player.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -312,7 +312,7 @@
     "title": "Mute microphone",
     "category": "Media",
     "icon": "mic-off",
-    "description": "Toggle mute on the default microphone (wpctl).",
+    "description": "Toggle mute on the default microphone.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -326,7 +326,7 @@
     "title": "Volume",
     "category": "Media",
     "icon": "volume-2",
-    "description": "Raise, lower, set or mute the system volume (wpctl).",
+    "description": "Raise, lower, set or mute the system volume.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -383,7 +383,7 @@
     "title": "Brightness",
     "category": "System",
     "icon": "sun",
-    "description": "Raise, lower or set the screen brightness (brightnessctl; laptops/backlights only).",
+    "description": "Raise, lower or set the screen brightness (laptops/backlights only).",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -452,7 +452,7 @@
     "title": "Screenshot",
     "category": "System",
     "icon": "camera",
-    "description": "Take a screenshot of the whole screen, or open the GNOME screenshot tool.",
+    "description": "Take a screenshot of the whole screen, or open the screenshot tool.",
     "paramsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -509,8 +509,8 @@
         "browser": {
           "description": "Browser (empty: the default browser)",
           "type": "string",
+          "minLength": 1,
           "maxLength": 255,
-          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
           "x-widget": "app-picker"
         }
       },
@@ -543,8 +543,8 @@
         "browser": {
           "description": "Browser (empty: the default browser)",
           "type": "string",
+          "minLength": 1,
           "maxLength": 255,
-          "pattern": "^[A-Za-z0-9_][A-Za-z0-9._+-]*\\.desktop$",
           "x-widget": "app-picker"
         }
       },
@@ -566,7 +566,6 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[A-Za-z0-9._-]+$",
           "description": "App",
           "x-widget": "app-picker"
         }
@@ -617,7 +616,6 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 256,
-          "pattern": "^[A-Za-z0-9._-]+$",
           "description": "App",
           "x-widget": "app-picker"
         }

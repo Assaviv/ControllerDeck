@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createContext } from '../context.js';
+import { testContext as createContext } from '../../test/platform.js';
 import { listScripts, resolveScript } from './resolve.js';
 import { scriptsRun } from './run.connector.js';
 

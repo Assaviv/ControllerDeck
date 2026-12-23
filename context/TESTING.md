@@ -13,19 +13,14 @@ Work in the main checkout: `cd ~/Repositories/Controller/ControllerDeck` (branch
 # Build everything (Node 22 comes from mise; pnpm via corepack — don't install pnpm globally)
 corepack pnpm install && corepack pnpm -r build
 
-# Media keys (needed for Play/Pause, Next, Prev). brightnessctl is optional (brightness tiles only).
-sudo dnf install playerctl
-sudo dnf install brightnessctl      # optional
-
-# ydotool for key combos / typing / paste: installs ydotool, a udev "uaccess" rule that lets
-# only the user at the screen write /dev/uinput (no group membership), and starts the ydotoold
-# user unit. Safe to re-run.
+# Packages (it shows the list and asks once), a udev "uaccess" rule that lets only the user at
+# the screen write /dev/uinput (no group membership), the ydotoold user unit, the Claude Code
+# hooks and the GNOME extension. Safe to re-run.
 scripts/install.sh
 # → then check: systemctl --user status ydotoold   (should be active)
 
-# GNOME extension (window connectors + active-window context)
-scripts/install-extension.sh
-# → log out and back in (Wayland can't reload GNOME Shell), then:
+# → log out and back in (Wayland can't reload GNOME Shell), then switch on the extension
+#   (window connectors + active-window context):
 gnome-extensions enable controllerdeck@local
 gnome-extensions info controllerdeck@local        # State: ACTIVE
 ```
@@ -603,24 +598,89 @@ Setup, **in this order**: `corepack pnpm -r build`, **restart the daemon**, then
 - [ ] The tile at 2×1, 2×2 and 4×3, with the phone upright and turned: no row is cut in half.
 - [ ] With TalkBack, a row reads "Phone controller, needs input, 2 minutes".
 
+### 07/01 Platform layer
+Nothing should look or work differently, except for actions the PC can't do. Reload the deck over the cable first: an old deck refuses the new catalog. A phone that uses Bluetooth needs the cable once.
+
+- [ ] The checklists of 02 and 04 above still pass, and the trackpad, the sliders, the status tiles and Bluetooth work.
+- [ ] `gnome-extensions disable controllerdeck@local`: within about a second the window buttons on the phone are dimmed. Pressing one shows "GNOME extension not active". `gnome-extensions enable controllerdeck@local`: they are back, without a reload.
+- [ ] Locking the PC dims the window buttons too (GNOME switches extensions off on the lock screen); unlocking brings them back.
+- [ ] `systemctl --user stop ydotoold` (with a unit from before 07/02, also `rm "$XDG_RUNTIME_DIR/.ydotool_socket"`): within about 5 seconds the key buttons are dimmed, and a sequence with a key step starts nothing. `systemctl --user start ydotoold` brings them back.
+- [ ] Edit layout → a dimmed button: the inspector says why, and the button can be changed, moved and saved. In the action picker such actions are last in their group and can't be picked.
+- [ ] Settings → Devices, backup and status: "PC status" lists what is missing, for example "Brightness: brightnessctl is not installed".
+- [ ] Restart the daemon while something is missing: the layout is still there, and there is no new `config.invalid…` file in `~/.config/controllerdeck`.
+
+### 07/02 Installer and other GNOME distributions
+Reload the deck over the cable first: the settings and the "PC status" list have new fields.
+
+On the Fedora PC:
+- [ ] `scripts/install.sh` lists only what is missing (`brightnessctl`, if you never installed it) and asks once. Answer `n`: it says that nothing was changed. `--no-packages` skips the packages.
+- [ ] Answer `y`. It ends without an error, and `systemctl --user status ydotoold` is active. The first run updates that unit and restarts it once.
+- [ ] Run it again: only "already …" lines, no question and no sudo password.
+- [ ] Keys and the trackpad work. After `systemctl --user stop ydotoold` the file `$XDG_RUNTIME_DIR/.ydotool_socket` is gone, and the key buttons dim. Start it again.
+- [ ] After the next login: maximize, press again to restore, minimize, full screen, close, and moving to a workspace.
+- [ ] Settings → Devices, backup and status → Terminal: it offers the installed terminals. Pick another one, press a terminal button and a Claude button: they open in it, in the right folder. Set it back to Automatic.
+- [ ] Press a VS Code button 10 times, closing VS Code each time: the folder opens every time.
+
+On another distribution (a real installation or a virtual machine; the phone can be a browser on it):
+- [ ] `scripts/install.sh`, log out and in, `gnome-extensions enable controllerdeck@local`, then the checklists of 01, 02 and 04.
+- [ ] Ubuntu 24.04: key and trackpad buttons are dimmed and say why; everything else works.
+- [ ] Ubuntu 26.04: the script says at the end that the distribution's own `ydotool.service` is on too, and how to turn it off. Its package also tells you to join the `input` group: don't, ControllerDeck doesn't need it and every program of yours could then read the keyboard.
+- [ ] A phone without permission for USB: "PC status" names the package with the rules.
+
+### 07/03 KDE Plasma
+On the GNOME PC, reload the deck over the cable first (window ids changed in the protocol):
+- [ ] Window buttons, "Focused now" and the context rules work as before.
+
+On Plasma 6 with Wayland (a real installation or a virtual machine; the phone can be a browser on it):
+- [ ] `scripts/install.sh` says "KDE Plasma needs nothing installed for window actions". Log out and in, then start the daemon.
+- [ ] The checklists of 02 and 04 above pass, without the parts about the GNOME extension.
+- [ ] Focus an app while another one is full screen: it comes to the front.
+- [ ] A rule made with the "Use current window" button turns the page.
+- [ ] `kwin_wayland --replace`: the window buttons dim, and the focused app is back within 5 seconds.
+- [ ] Lock the PC: the window buttons dim and say "The PC is locked". Unlock: they are back.
+- [ ] Screenshot, mode `screen`: a new `ControllerDeck-….png` is in Pictures, and the button is green only then. Screenshot, mode `interactive`: cancel it, and the phone stays silent.
+- [ ] Turn "Do not disturb" on and pair a phone: the code still appears, and stays.
+- [ ] `systemctl --user stop controllerdeck` (or Ctrl+C), then `busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptLoaded s controllerdeck-watcher` answers `b false`.
+
+### 07/04 Sway and Hyprland
+Reload the deck over the cable first: an old deck refuses the new catalog.
+
+On the Fedora PC with GNOME nothing should change:
+- [ ] Pairing and "Answer Claude from this phone" still show a notification, and the phone doesn't mention a terminal.
+- [ ] Maximize, minimize, lock and both kinds of screenshot work. There is no "Lock command" in Settings → Devices, backup and status.
+
+On a real installation or a virtual machine with Sway, and again with Hyprland (`hyprctl version`). The phone can be a browser on it. Install `foot`, `grim`, `slurp`, `swaylock` and `mako`, and start the daemon as the README says:
+- [ ] Focus another window: the phone follows within half a second, and a page rule for that app works.
+- [ ] Window buttons: focus an app, cycle, full screen, close, move to workspace 4, switch to workspace 4 (press it twice: it stays there).
+- [ ] A minimize button is dimmed, and a press says "Not available on Sway". The inspector shows "Minimize (not available)", and a new button doesn't offer it.
+- [ ] Restart the desktop while the daemon runs: the buttons dim and come back within a few seconds.
+- [ ] Screenshot of an area: select one, and it is saved in the pictures folder. Press Escape instead: no "saved". Remove `slurp`: the button is dimmed and says what to install.
+- [ ] Lock: the screen locks, and stays locked when you stop the daemon. Unlock. On Hyprland do it with `hyprlock` too (Settings → Devices, backup and status → Lock command), also without its config file: the phone must not say that it locked.
+- [ ] Stop and remove `mako`, start the daemon in a terminal and pair: the phone says to look at the terminal, and the code is there. The same for "Answer Claude from this phone".
+- [ ] Start the daemon without a terminal, still without `mako`: the phone says that the PC could not show the code, and what to do. `journalctl --user` doesn't have the code.
+
 ## 6. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | `pnpm: command not found` | Use `corepack pnpm …` (corepack ships with Node 22). Don't install pnpm globally. |
 | Key tiles (Back/Forward/Sequence/Paste sig) flash red, log says `ydotoold not running` | `systemctl --user status ydotoold`. If it's inactive: `systemctl --user enable --now ydotoold`. If it fails with permission denied on `/dev/uinput`, check `getfacl /dev/uinput` lists `user:<you>:rw`. If not, re-run `scripts/install.sh`; if it still isn't there, log out and back in once (the ACL is applied to the user at the active seat). |
-| Log says `ydotool not installed` | `scripts/install.sh` (it runs `sudo dnf install ydotool`). |
+| Log says `ydotool not installed` | `scripts/install.sh`. |
+| `ydotool is too old (needs 1.x)` | Ubuntu 24.04 to 25.10 and Debian 12 only have 0.1.8. Build 1.x (https://github.com/ReimuNotMoe/ydotool#build), `sudo make install`, then `scripts/install.sh` again. |
+| "PC status" says `adb: no permission to use the phone` | Install the package it names (Debian, Ubuntu: `android-sdk-platform-tools-common`; Arch: `android-udev`) and plug the phone in again. |
 | Window tiles flash red, `GNOME extension not active`; the context line says "GNOME extension not available" | `gnome-extensions info controllerdeck@local`. If it's not listed: run `scripts/install-extension.sh` and **log out and back in**. If it's listed but disabled: `gnome-extensions enable controllerdeck@local`. Errors: `journalctl --user -b /usr/bin/gnome-shell \| grep -i controllerdeck`. |
+| On KDE, window tiles say `KWin does not answer` or `Window actions need Plasma 6` | `echo $XDG_SESSION_TYPE $KDE_SESSION_VERSION` must print `wayland 6`. Errors: `journalctl --user -b \| grep -i kwin`. |
+| On KDE, `Another ControllerDeck is running` | Two daemons run in this session. Stop one. |
 | Daemon won't start: `EADDRINUSE 127.0.0.1:7420` | Something already uses the port — usually another daemon (the systemd unit or an old terminal). `ss -ltnp 'sport = :7420'` shows the PID; stop it (`systemctl --user stop controllerdeck`, or Ctrl+C in the other terminal). |
 | Phone can't open `localhost:7420` | `adb devices` must show `device`. `adb reverse --list` must show 7420; if not, `adb reverse tcp:7420 tcp:7420` by hand and check the daemon log for adb errors. |
 | Bluetooth: Chrome's list says "No compatible devices found" | Force stop Chrome (phone Settings → Apps → Chrome) and open the deck again. Still empty: Bluetooth was turned on in ControllerDeck after pairing, or the pairing was dropped. Remove the phone on the PC and the PC on the phone, then pair again. |
 | Bluetooth: the PC disappears from the phone's paired devices right after pairing | Both sides started a pairing. Remove the phone on the PC, then pair again, starting on the phone only. |
 | The phone's sound plays from the PC | Phone → Bluetooth settings → gear next to the PC's name → turn off Audio and Calls. Don't unpair. |
-| Bluetooth: "two packages are missing" | `sudo dnf install python3-dbus python3-gobject`. The daemon notices within 30 s. |
+| Bluetooth: "two packages are missing" | `scripts/install.sh` installs them. The daemon notices within 30 s. |
 | "Bluetooth not connected" although the cable is in | The phone is set to Bluetooth only. Settings → Connection → Automatic. |
 | "Plug in the cable once to update the app" | The app on the phone is older than the daemon, and updates come only over the cable. Plug it in and wait a few seconds. |
-| No pairing notification | Check Do Not Disturb. The code is also in the daemon log. |
-| Media tiles flash red | `sudo dnf install playerctl`, and make sure something is playing (`playerctl -l` lists players). |
+| No pairing notification | Check Do Not Disturb. On a desktop without a notification service, install one (`mako`), or start the daemon in a terminal: the code appears there. It is never in the log. |
+| Media tiles flash red | `scripts/install.sh` installs `playerctl`. Make sure something is playing (`playerctl -l` lists players). |
 | Clipboard tiles flash red when running as a service | `systemctl --user show-environment \| grep WAYLAND_DISPLAY` must print a value; see section 2. |
 | Script tile: `script not found` / not executable | The file must be in `~/.config/controllerdeck/scripts/`, executable (`chmod +x`), and named exactly as in the tile. |
 | My config edit didn't show up | The daemon log says `ignoring invalid external config edit` with the reason (bad JSON, overlap, unknown connector, missing folder…). |

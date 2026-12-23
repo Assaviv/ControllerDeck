@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CodePlace } from '@controllerdeck/protocol';
 
 /** What a desktop browser is called unless the user types another name. */
 export const PC_BROWSER = 'PC browser';
@@ -11,6 +12,7 @@ export function isPcBrowser(ua = navigator.userAgent): boolean {
 export function PairingScreen(props: {
   error: string | null;
   codeRequested: boolean;
+  codePlace: CodePlace;
   connected: boolean;
   requestCode: (deviceName: string) => void;
   confirmCode: (code: string) => void;
@@ -23,7 +25,9 @@ export function PairingScreen(props: {
     <div className="mx-auto flex max-w-sm flex-col gap-4 p-6">
       <h1 className="text-2xl font-semibold">Pair this {pc ? 'browser' : 'phone'}</h1>
       <p className="text-slate-400">
-        A 6-digit code will appear as a notification on your PC. Type it here.
+        {props.codeRequested && props.codePlace === 'terminal'
+          ? 'Your PC can’t show notifications. The 6-digit code is in the terminal where ControllerDeck runs. Type it here.'
+          : 'A 6-digit code will appear as a notification on your PC. Type it here.'}
       </p>
       <label className="flex flex-col gap-1">
         <span className="text-sm text-slate-400">Device name</span>

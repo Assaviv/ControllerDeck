@@ -4,7 +4,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { hostOriginGuard } from './security/host-origin.js';
-import { configDir as defaultConfigDir, defaultDeckDir, ensureConfigDir } from './paths.js';
+import { defaultDeckDir } from './paths.js';
 import { handleConnection, type ConnectionContext } from './ws/connection.js';
 import { DeviceStore } from './auth/devices.js';
 import { PairingManager } from './auth/pairing.js';
@@ -13,13 +13,13 @@ import { revokeDevice } from './auth/session.js';
 import { createInvoker } from './invoke.js';
 import { createContext, loadRegistry, type ConnectorRegistry } from './connectors/index.js';
 import { ConfigStore } from './config/store.js';
-import { createConfigSync } from './ws/config-sync.js';
+import { starterConfig } from './config/starter.js';
+import { authenticatedSockets, createConfigSync } from './ws/config-sync.js';
 import { createAdmin } from './ws/admin.js';
-import type { AdbDeviceInfo } from '@controllerdeck/protocol';
+import type { AdbDeviceInfo, CodePlace, Config, ConfigSettings } from '@controllerdeck/protocol';
 import { createPromptBroker, type PromptBroker } from './ws/prompts.js';
 import { send } from './ws/send.js';
 import { ContextStore } from './context/store.js';
-import type { ShellApi } from './dbus/shell.js';
 import { gitDirsInConfig } from '@controllerdeck/protocol';
 import { defaultStatusProviders, StatusHub, type StatusProvider } from './status/index.js';
 import { ClaudeStatus } from './status/claude.js';
@@ -27,18 +27,16 @@ import { ClaudeAsks } from './claude/asks.js';
 import { createAnswerRight } from './claude/right.js';
 import { claudeProjectsDir } from './status/claudeTranscript.js';
 import { ClaudeUsage } from './status/claudeUsage.js';
-import { findClaude } from './connectors/claude/open.connector.js';
 import { loadHookToken, registerClaudeHook } from './hooks/claude.js';
 import { createSliderService, type SliderServiceOptions } from './sliders/service.js';
 import { InputService } from './input/service.js';
-import { YdotooldSink, type InputSink } from './input/ydotoold.js';
-import { typeText } from './connectors/keys/ydotool.js';
 import { BluetoothService } from './bluetooth/service.js';
 import { BluetoothSocket } from './bluetooth/socket.js';
-import type { Piper } from './exec.js';
+import { createPlatform, need, type Platform } from './platform/index.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
+    platform: Platform;
     deck: ConnectionContext & {
       revokeDevice: (deviceId: string) => Promise<boolean>;
       registry: ConnectorRegistry;
@@ -58,37 +56,32 @@ declare module 'fastify' {
 export interface ServerOptions {
   port: number;
   deckDir?: string;
+  /** What this PC can do (07/01). Defaults to the one for this system; tests pass a fake. */
+  platform?: Platform;
   /** Defaults to `~/.config/controllerdeck`. */
   configDir?: string;
-  /** Defaults to a `notify-send` notification. */
-  notify?: (code: string) => Promise<void>;
-  /** Shows the code that lets a phone answer Claude (09/05). Defaults to `notify-send`. */
-  notifyAnswers?: (code: string, deviceName: string) => Promise<void>;
+  /** Defaults to a desktop notification, or the daemon's terminal where there is none. */
+  notify?: (code: string) => Promise<CodePlace | void>;
+  /** Shows the code that lets a phone answer Claude (09/05). Defaults to the same. */
+  notifyAnswers?: (code: string, deviceName: string) => Promise<CodePlace | void>;
   logger?: FastifyServerOptions['logger'];
   /** Defaults to every `*.connector.ts` under `src/connectors/`. */
   registry?: ConnectorRegistry;
   /** Prompt-on-phone timeout; defaults to 60s. */
   promptTimeoutMs?: number;
-  /** Active-window context (fed by the GNOME extension). Defaults to an empty store. */
-  context?: ContextStore;
-  /** The GNOME extension client, handed to connectors as `ctx.shell`. */
-  shell?: ShellApi;
-  /** Status-tile providers (05/02). Defaults to /proc, playerctl, wpctl and git. The
+  /** Status-tile providers (05/02). Defaults to the platform's and git. The
    * `claude` (fed by the hook route) and `claude.usage` providers are always added in front. */
   statusProviders?: StatusProvider[];
   /** Finds the `claude` command for the plan usage (09/02); tests pass a fake one. */
   findClaude?: () => string | undefined;
   /** Phones the adb watcher sees, for the status panel (03/07). main.ts wires the watcher. */
   adbDevices?: () => AdbDeviceInfo[] | undefined;
-  /** ydotoold health for the status panel; defaults to checking its socket exists. */
-  ydotoold?: () => Promise<boolean>;
-  /** Slider commands (05/04): tests swap in fakes so nothing touches the real desktop. */
-  sliders?: Pick<SliderServiceOptions, 'run' | 'wheel' | 'scroll'>;
-  /** Where trackpad events go (05/05). Defaults to ydotoold's socket; tests pass a fake. */
-  inputSink?: InputSink;
-  /** Starts the Bluetooth helper (06/02); tests pass a fake, so BlueZ is never touched. */
-  bluetoothPipe?: Piper;
+  /** Slider timing (05/04), for tests. */
+  sliders?: Pick<SliderServiceOptions, 'scroll'>;
 }
+
+const PARTS_SETTLE_MS = 1000;
+const PARTS_CHECK_MS = 5000;
 
 const NO_CACHE = new Set(['index.html', 'sw.js', 'manifest.webmanifest', 'registerSW.js']);
 
@@ -106,33 +99,77 @@ export async function buildServer(opts: ServerOptions) {
     reply.header('Content-Security-Policy', "frame-ancestors 'none'");
   });
 
-  const context = opts.context ?? new ContextStore();
-  const cfgDir = await ensureConfigDir(opts.configDir ?? defaultConfigDir());
+  // The config's, once it is loaded: loading it already asks the platform what is there.
+  let settings: ConfigSettings = {};
+  const connectorLog = app.log.child({ module: 'connectors' });
+  const platform =
+    opts.platform ??
+    createPlatform({
+      log: connectorLog,
+      shellLog: app.log.child({ module: 'shell' }),
+      preferredTerminal: () => settings.terminal,
+      preferredLocker: () => settings.locker,
+    });
+  // Fastify runs these hooks last to first, so everything that uses the platform closes before it.
+  app.addHook('onClose', async () => platform.close());
+  const context = new ContextStore((w) => (platform.apps.ok ? platform.apps.api.nameFor(w) : null));
+  const onWindow = context.update.bind(context);
+  platform.events.on('window', onWindow);
+  app.addHook('onClose', async () => {
+    platform.events.off('window', onWindow);
+  });
+  const cfgDir = opts.configDir ?? platform.paths.configDir();
+  await platform.paths.makePrivateDir(cfgDir);
   const registry = opts.registry ?? (await loadRegistry());
   const config = new ConfigStore({
     dir: cfgDir,
     validateAction: registry.validateAction,
+    defaults: () =>
+      starterConfig(
+        undefined,
+        (a) => registry.unavailable(a.connector, a.params, platform) === undefined,
+      ),
     log: app.log.child({ module: 'config' }),
   });
-  await config.load();
+  settings = (await config.load()).settings;
+  config.on('change', (c: Config) => (settings = c.settings));
   await config.watch();
   app.decorate('config', config);
   app.addHook('onClose', () => config.close());
 
-  const connectorLog = app.log.child({ module: 'connectors' });
   const prompts = createPromptBroker({ timeoutMs: opts.promptTimeoutMs });
   const invoker = createInvoker({
     registry,
+    platform,
     makeCtx: (socket) =>
       createContext({
         log: connectorLog,
-        shell: opts.shell,
+        platform,
         promptOnPhone: (title, o) => prompts.ask(socket, title, o?.placeholder),
       }),
     resolveTile: (tileId) => config.resolveTileAction(tileId),
   });
 
   const sockets: ConnectionContext['sockets'] = new Map();
+  // A part came or went. Waiting a moment lets an extension that restarts pass unnoticed, and
+  // keeps one that flaps to one catalog per second. Not every part can tell (a tool that was
+  // installed, ydotoold that started), so what the phones know is also checked now and then.
+  const refreshCatalog = () => invoker.refreshCatalog(authenticatedSockets(sockets));
+  let settling: NodeJS.Timeout | undefined;
+  const onParts = () => {
+    settling ??= setTimeout(() => {
+      settling = undefined;
+      refreshCatalog();
+    }, PARTS_SETTLE_MS);
+  };
+  platform.events.on('parts', onParts);
+  const partsCheck = setInterval(refreshCatalog, PARTS_CHECK_MS);
+  partsCheck.unref();
+  app.addHook('onClose', async () => {
+    platform.events.off('parts', onParts);
+    clearTimeout(settling);
+    clearInterval(partsCheck);
+  });
   const configSync = createConfigSync(config, sockets);
   app.addHook('onClose', async () => configSync.close());
   const statusLog = app.log.child({ module: 'status' });
@@ -152,7 +189,7 @@ export async function buildServer(opts: ServerOptions) {
   app.addHook('preClose', async () => claudeAsks.close());
   registerClaudeHook(app, await loadHookToken(cfgDir), claude, claudeAsks);
   const claudeUsage = new ClaudeUsage({
-    findClaude: opts.findClaude ?? findClaude,
+    findClaude: opts.findClaude ?? (() => platform.paths.findProgram('claude')),
     cwd: join(cfgDir, 'claude-usage'),
     isActive: () => claude.isActive(),
     log: statusLog,
@@ -162,7 +199,7 @@ export async function buildServer(opts: ServerOptions) {
     providers: [
       claude.provider(),
       claudeUsage.provider(),
-      ...(opts.statusProviders ?? defaultStatusProviders(statusLog)),
+      ...(opts.statusProviders ?? defaultStatusProviders(platform, statusLog)),
     ],
     allowedGitDirs: () => gitDirsInConfig(config.get()),
     log: statusLog,
@@ -178,24 +215,28 @@ export async function buildServer(opts: ServerOptions) {
   const sliders = createSliderService({
     findTile: (tileId) => config.findTile(tileId),
     settings: () => config.get().settings,
+    platform,
     refresh: (key) => status.refresh(key),
     log: app.log.child({ module: 'sliders' }),
     ...opts.sliders,
   });
   app.addHook('onClose', async () => sliders.close());
   const inputLog = app.log.child({ module: 'input' });
-  const input: InputService = new InputService({
-    sink:
-      opts.inputSink ??
-      new YdotooldSink({ log: inputLog, onError: (reason) => input.reportUnavailable(reason) }),
-    typeText: (text) => typeText(createContext({ log: inputLog }), text),
+  const input = new InputService({
+    pointer: () => platform.pointer,
+    typeText: async (text) => need(platform.keys).type(text),
     log: inputLog,
   });
-  app.addHook('onClose', async () => input.close());
+  const pointerLost = (reason: string) => void input.reportUnavailable(reason);
+  platform.events.on('pointerLost', pointerLost);
+  app.addHook('onClose', async () => {
+    platform.events.off('pointerLost', pointerLost);
+    input.close();
+  });
   const ctx: ConnectionContext = {
     devices,
     pairing: new PairingManager({
-      notify: opts.notify ?? notifyPairingCode,
+      notify: opts.notify ?? ((code) => notifyPairingCode(platform, code)),
       limited: (owner) => owner instanceof BluetoothSocket,
     }),
     sockets,
@@ -219,7 +260,7 @@ export async function buildServer(opts: ServerOptions) {
     connect: (socket) => handleConnection(socket, ctx),
     isPairing: (socket) => ctx.pairing.isPending(socket),
     log: app.log.child({ module: 'bluetooth' }),
-    pipe: opts.bluetoothPipe,
+    bluetooth: () => platform.bluetooth,
   });
   const applyBluetooth = () => bluetooth.setEnabled(config.get().settings.bluetooth === true);
   // Only once the port is ours: a second daemon that fails to start never registers anything.
@@ -236,14 +277,14 @@ export async function buildServer(opts: ServerOptions) {
     config,
     shellAvailable: () => context.available,
     adbDevices: opts.adbDevices,
-    ydotoold: opts.ydotoold,
+    platform,
     bluetooth: () => bluetooth.state,
   });
 
   const admin = ctx.admin;
   ctx.answerRight = createAnswerRight({
     auth: ctx,
-    notify: opts.notifyAnswers ?? notifyAnswersCode,
+    notify: opts.notifyAnswers ?? ((code, name) => notifyAnswersCode(platform, code, name)),
     reply: (socket, deviceId) => admin.devicesList(socket, deviceId),
   });
 
@@ -256,6 +297,7 @@ export async function buildServer(opts: ServerOptions) {
     context.off('change', broadcastContext);
   });
 
+  app.decorate('platform', platform);
   app.decorate('deck', {
     ...ctx,
     registry,

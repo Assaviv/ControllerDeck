@@ -6,6 +6,7 @@ import {
   CatalogEntry,
   ConnectorId,
   OptionItem,
+  unavailableReason,
   type CatalogEntry as CatalogEntryT,
   type OptionItem as OptionItemT,
 } from '@controllerdeck/protocol';
@@ -16,6 +17,7 @@ import {
   type ConnectorContext,
   type OptionsProvider,
 } from './define.js';
+import type { Platform } from '../platform/platform.js';
 import { listHomeSubfolders } from './files/home-folder.js';
 
 /** Same shape as the config store's `ActionValidator` (03/01). */
@@ -112,6 +114,8 @@ export class ConnectorRegistry {
       runStep: async (id, params) => {
         const r = this.parse(id, params);
         if (!r.ok) throw new ConnectorError(r.error);
+        const missing = this.unavailable(id, r.params, ctx.platform);
+        if (missing !== undefined) throw new ConnectorError(missing);
         await r.connector.run(r.params, bound);
       },
     };
@@ -124,9 +128,34 @@ export class ConnectorRegistry {
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   };
 
-  /** Catalog entries, sorted by category then title. */
-  catalog(): CatalogEntryT[] {
-    return this.entries;
+  /** `entry` with what can't run on the PC now, and why. */
+  private limited(entry: CatalogEntryT, platform: Platform): CatalogEntryT {
+    const c = this.byId.get(entry.id);
+    for (const name of c?.needs ?? []) {
+      const part = platform[name];
+      if (!part.ok) return { ...entry, unavailable: part.reason };
+    }
+    const limits = c?.limits?.(platform);
+    if (limits === undefined) return entry;
+    return typeof limits === 'string'
+      ? { ...entry, unavailable: limits }
+      : { ...entry, unavailableChoices: limits };
+  }
+
+  /** Why this action can't run on the PC now, or undefined when it can. */
+  unavailable(connector: string, params: unknown, platform: Platform): string | undefined {
+    return unavailableReason({ connector, params }, (id) => {
+      const entry = this.entries.find((e) => e.id === id);
+      return entry && this.limited(entry, platform);
+    });
+  }
+
+  /**
+   * Catalog entries, sorted by category then title. With `platform`, those that can't run now
+   * say why.
+   */
+  catalog(platform?: Platform): CatalogEntryT[] {
+    return platform ? this.entries.map((e) => this.limited(e, platform)) : this.entries;
   }
 
   /**
@@ -157,6 +186,8 @@ export class ConnectorRegistry {
     const providers = (c.options ?? {}) as Record<string, unknown>;
     const provider = Object.hasOwn(providers, field) ? providers[field] : undefined;
     if (typeof provider !== 'function') return { ok: false, error: 'unknown_field' };
+    const missing = this.unavailable(connector, {}, ctx.platform);
+    if (missing !== undefined) return { ok: false, error: missing };
     try {
       const items = z
         .array(OptionItem)

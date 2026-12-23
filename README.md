@@ -9,8 +9,10 @@ Claude Code in a project, search the web, control media, paste snippets, move wi
 workspaces, and more. The phone connects over a USB cable, and the deck follows what you are
 doing: focus Spotify and it switches to your media page, go back to your editor and it returns.
 
-> **Status:** alpha, a personal project under active development. It targets **Fedora with
-> GNOME on Wayland** and **Android (Chrome)**. Other setups are untested.
+> **Status:** alpha, a personal project under active development. It targets
+> **GNOME on Wayland** and **Android (Chrome)**. Fedora is what it is used on every day; see
+> [Supported distributions](#supported-distributions) for the others and for KDE Plasma, and
+> [Sway and Hyprland](#sway-and-hyprland).
 
 ---
 
@@ -75,17 +77,70 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 | `apps/daemon`       | Fastify server: auth and pairing, adb watcher, config store, connectors, D-Bus client |
 | `apps/deck`         | React 19 + Vite + Tailwind PWA: the deck and the on-phone builder                     |
 | `gnome-extension`   | GJS extension exposing `org.controllerdeck.Shell` over D-Bus                          |
-| `scripts`           | Installer (udev rule, `ydotoold` user unit), extension installer, systemd units       |
+| `scripts`           | Installer (packages, udev rule, `ydotoold` user unit, extension), systemd units       |
 
 ## Requirements
 
-- Fedora (tested on 44) with **GNOME Shell on Wayland** (tested on 50)
+- A Linux distribution with **systemd** and **GNOME Shell 46 to 51 on Wayland**, see
+  [below](#supported-distributions). KDE Plasma 6 on Wayland and [Sway or Hyprland](#sway-and-hyprland)
+  are new and hardly tested
 - **Node.js 22+** and **pnpm** (via `corepack`)
-- **adb** (Android platform tools), and an Android phone with USB debugging enabled
-- Optional, for Bluetooth: Chrome 138+ on the phone, a Bluetooth adapter in the PC, and
-  `python3-dbus` and `python3-gobject`
-- Optional, per action: `ydotool` (keys, installed by the setup script), `playerctl`, `wpctl`,
-  `wl-clipboard`, `brightnessctl`, `ptyxis`, `code`, `claude`
+- An Android phone with USB debugging enabled
+- Optional, for Bluetooth: Chrome 138+ on the phone and a Bluetooth adapter in the PC
+- Optional, per action: VS Code (`code`), Claude Code (`claude`), and a terminal: Ptyxis, GNOME
+  Terminal, GNOME Console, Konsole, Alacritty, kitty, foot, Ghostty or xterm
+
+The setup script installs the rest: `ydotool` 1.x (keys and trackpad), `adb`, `playerctl`, `wpctl`,
+`brightnessctl`, `wl-clipboard`, `notify-send`, `jq`, `curl` and two Python packages for Bluetooth.
+
+### Supported distributions
+
+| Distribution | GNOME | Keys and trackpad                                | Tested (December 2026)   |
+| ------------ | ----- | ------------------------------------------------ | ------------------------ |
+| Fedora 44    | 50    | Yes                                              | On a real PC and a phone |
+| Ubuntu 26.04 | 50    | Yes                                              | In a container only      |
+| Ubuntu 24.04 | 46    | No: its `ydotool` is too old, build 1.x yourself | In a container only      |
+| Debian 13    | 48    | With backports turned on                         | In a container only      |
+| Arch         | 51    | Yes                                              | In a container only      |
+
+"In a container" means: the setup script, the window actions in GNOME Shell without a screen, and
+the terminals. Not tested there: a real login, real key presses, sound, Bluetooth and a phone.
+
+**KDE Plasma 6 on Wayland** works without an extension: the daemon controls windows through KWin.
+Tested in containers only (Plasma 6.8 on Fedora 44, 6.3 on Debian 13): window actions, the active
+app, clipboard, volume and locking. Taking a screenshot, keys and a phone were not tested there.
+Plasma 5 and X11 are not supported.
+
+On another distribution the setup script lists the commands that are missing, and sets up the rest.
+
+### Sway and Hyprland
+
+| Desktop              | Tested (December 2026)                                                       |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Sway 1.12            | In a container only, without a screen: windows, lock, screenshots, pairing   |
+| Hyprland 0.54 – 0.57 | **Not run yet.** Written from its source, and tested with an imitation of it |
+
+Window actions and switching pages by the active app work without an extension. These desktops have
+no minimize and maximize, so such buttons are dimmed. They also leave some things to other programs:
+
+- **Screenshots:** `grim` and `slurp`. The setup script offers them.
+- **Lock:** `swaylock`, or on Hyprland also `hyprlock` (it needs a config file of its own). With both
+  installed, choose one in **Settings → Devices, backup and status → Lock command**.
+- **Pairing codes:** a notification service such as `mako`. Without one, start ControllerDeck in a
+  terminal: the code appears there. It is never written to the log, so a daemon that was started in
+  another way can't show it.
+
+To start ControllerDeck with **Sway**, add this to `~/.config/sway/config`, with your own path. The
+first line tells systemd about the screen, for the notification service and the apps you start:
+
+```
+exec systemctl --user import-environment WAYLAND_DISPLAY DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
+exec node ~/Repositories/Controller/ControllerDeck/apps/daemon/dist/main.js
+```
+
+With **Hyprland**, which passes those variables on by itself, start the same `node` command from its
+config. The service under [Run at login](#run-at-login-optional) works only if your setup starts
+`graphical-session.target`, which plain Sway and Hyprland don't.
 
 ## Getting started
 
@@ -96,11 +151,11 @@ cd ControllerDeck
 corepack pnpm install
 corepack pnpm -r build
 
-# 2. System setup: ydotool, uinput udev rule (uaccess), ydotoold user service
+# 2. System setup: packages, uinput udev rule (uaccess), ydotoold user service, GNOME extension.
+#    It shows what it will install and asks once.
 ./scripts/install.sh
 
-# 3. GNOME extension (then log out and back in, once)
-./scripts/install-extension.sh
+# 3. GNOME only: log out and back in, once, then switch the extension on
 gnome-extensions enable controllerdeck@local
 
 # 4. Run the daemon
@@ -112,7 +167,8 @@ Then connect the phone:
 1. Plug in the phone over USB and accept the "Allow USB debugging?" prompt. The daemon sets up
    `adb reverse tcp:7420 tcp:7420` automatically.
 2. Open **`http://localhost:7420`** in Chrome on the phone.
-3. Enter the 6-digit pairing code shown in the desktop notification.
+3. Enter the 6-digit pairing code shown in the desktop notification (or in the terminal, if the PC
+   shows no notifications).
 4. Optional: _Add to Home screen_ to install it as a full-screen app.
 
 The first run creates a starter **Dev** profile: Back/Forward, terminal, Claude Code, search,

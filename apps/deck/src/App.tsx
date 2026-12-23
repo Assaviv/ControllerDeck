@@ -37,6 +37,7 @@ import { AddonsSheet } from './ui/AddonsSheet';
 import { ManageSheet } from './ui/manage/ManageSheet';
 import { enabledTypes, setAddonEnabled } from './tiles/registry';
 import { PromptSheet } from './ui/PromptSheet';
+import { Notice } from './ui/Notice';
 import { OutputSheet } from './ui/OutputSheet';
 import { EditableDeck, type RulesRequest } from './builder/EditableDeck';
 import { addRule, ruleForWindow } from './builder/contextRules';
@@ -280,6 +281,7 @@ export function App() {
       {settings.focusPopup && <FocusPopup />}
       <PromptSheet />
       <OutputSheet />
+      <Notice />
       <ClaudeListSheet />
       <ClaudePopup />
       <ClaudeAlerts settings={settings} />

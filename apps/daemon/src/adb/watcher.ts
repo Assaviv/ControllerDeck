@@ -2,7 +2,7 @@ import type { Readable } from 'node:stream';
 import { execa } from 'execa';
 import type { FastifyBaseLogger } from 'fastify';
 import { run as defaultRun, type Runner } from '../exec.js';
-import { TrackDevicesParser, type AdbDevice } from './parser.js';
+import { NO_PERMISSIONS, TrackDevicesParser, type AdbDevice } from './parser.js';
 
 export interface AdbDeviceState {
   serial: string;
@@ -134,7 +134,8 @@ export class AdbWatcher {
     const seen = new Set<string>();
     const work: Promise<void>[] = [];
     for (const dev of snapshot) {
-      if (!SAFE_SERIAL.test(dev.serial)) continue;
+      // Without permission adb may not know the serial (`????????????`); it is only shown then.
+      if (!SAFE_SERIAL.test(dev.serial) && dev.state !== NO_PERMISSIONS) continue;
       seen.add(dev.serial);
       const prev = this.devices.get(dev.serial);
       const next: AdbDeviceState = {
@@ -151,7 +152,9 @@ export class AdbWatcher {
           { serial: dev.serial, state: dev.state },
           dev.state === 'unauthorized'
             ? 'phone not authorized: accept the USB debugging prompt on the phone'
-            : 'phone not ready',
+            : dev.state === NO_PERMISSIONS
+              ? 'no permission to use the phone: a udev rule is missing'
+              : 'phone not ready',
         );
       }
     }

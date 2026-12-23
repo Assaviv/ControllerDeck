@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { WindowInfo } from '@controllerdeck/protocol';
-import { createContext } from '../context.js';
+import { testContext as createContext, testPlatform } from '../../test/platform.js';
+import { SHELL_INACTIVE } from '../../platform/linux/gnome/windows.js';
 import { ConnectorError } from '../define.js';
 import { loadRegistry } from '../registry.js';
-import type { ShellApi } from '../../dbus/shell.js';
+import type { ShellApi } from '../../platform/linux/gnome/shell.js';
 import {
   appLabel,
   cycleApp,
   focusApp,
   moveToWorkspace,
-  SHELL_INACTIVE,
   switchWorkspace,
   windowAction,
 } from './window.connector.js';
@@ -38,7 +38,10 @@ function fakeShell(over: Partial<ShellApi> = {}) {
     windowAction: vi.fn(async () => true),
     ...over,
   };
-  const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never, shell });
+  const ctx = createContext({
+    log: { info: vi.fn(), warn: vi.fn() } as never,
+    platform: testPlatform({ shell }),
+  });
   return { shell, ctx };
 }
 
@@ -54,10 +57,13 @@ describe('without the extension', () => {
     [switchWorkspace, { workspace: 2 }],
   ] as const;
 
-  it.each(connectors)('%s fails with a clear error when ctx.shell is missing', async (c, p) => {
-    const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never });
-    await rejects((c.run as (p: unknown, c: unknown) => Promise<void>)(p, ctx), SHELL_INACTIVE);
-  });
+  it.each(connectors)(
+    '%s fails with a clear error before the extension was ever seen',
+    async (c, p) => {
+      const ctx = createContext({ log: { info: vi.fn(), warn: vi.fn() } as never });
+      await rejects((c.run as (p: unknown, c: unknown) => Promise<void>)(p, ctx), SHELL_INACTIVE);
+    },
+  );
 
   it.each(connectors)('%s fails when the extension is off the bus', async (c, p) => {
     const { shell, ctx } = fakeShell({ available: false });
@@ -90,8 +96,17 @@ describe('window.focus-app / window.cycle-app', () => {
     await rejects(focusApp.run({ app: 'nope.desktop' }, ctx), 'App not found: nope.desktop');
   });
 
-  it.each(['', 'a b', '../x', 'x;rm', 'a'.repeat(257)])('rejects app %j', (app) => {
+  it.each(['', 'a\nb', 'a'.repeat(257)])('rejects app %j', (app) => {
     expect(focusApp.params.safeParse({ app }).success).toBe(false);
+  });
+
+  it.each(['a b', '../x', 'x;rm'])('keeps app %j in a layout, but never sends it', async (app) => {
+    expect(focusApp.params.safeParse({ app }).success).toBe(true);
+    const { shell, ctx } = fakeShell();
+    await rejects(focusApp.run({ app }, ctx), `App not found: ${app}`);
+    await rejects(cycleApp.run({ app }, ctx), `App not found: ${app}`);
+    expect(shell.focusApp).not.toHaveBeenCalled();
+    expect(shell.cycleApp).not.toHaveBeenCalled();
   });
 
   it('offers one option per open app, labelled and sorted', async () => {

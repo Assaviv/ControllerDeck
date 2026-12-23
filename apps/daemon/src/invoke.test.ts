@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import { ConnectorError, defineConnector } from './connectors/define.js';
-import { createContext } from './connectors/context.js';
+import { testContext as createContext } from './test/platform.js';
 import { ConnectorRegistry } from './connectors/registry.js';
 import { webOpen } from './connectors/web-open.connector.js';
 import { createInvoker } from './invoke.js';

@@ -22,7 +22,7 @@ if [[ ${HOOK_CMD} == *" "* ]]; then HOOK_CMD="\"${HOOK_CMD}\""; fi
 if [[ ${ASK_CMD} == *" "* ]]; then ASK_CMD="\"${ASK_CMD}\""; fi
 
 if ! command -v jq >/dev/null; then
-  echo "jq is required (sudo dnf install jq)" >&2
+  echo "jq is required (install the package jq)" >&2
   exit 1
 fi
 

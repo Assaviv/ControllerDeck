@@ -30,12 +30,6 @@ export function scrollRate(value: number): number {
 
 export type Axis = 'vertical' | 'horizontal';
 
-/** `ydotool mousemove --wheel` args for `n` clicks (vertical: y, horizontal: x). */
-export function wheelArgs(axis: Axis, n: number): string[] {
-  const [x, y] = axis === 'vertical' ? [0, n] : [n, 0];
-  return ['mousemove', '--wheel', '-x', String(x), '-y', String(y)];
-}
-
 export interface ScrollDeps {
   /** Sends `n` wheel clicks on `axis`. */
   wheel: (axis: Axis, n: number) => Promise<void>;

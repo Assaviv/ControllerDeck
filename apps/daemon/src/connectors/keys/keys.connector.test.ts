@@ -9,13 +9,14 @@ import type { WebSocket } from 'ws';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('../context.js');
+const { testContext: createContext } = await import('../../test/platform.js');
 const { ConnectorRegistry } = await import('../registry.js');
 const { createInvoker } = await import('../../invoke.js');
 const { keysCombo } = await import('./combo.connector.js');
+const { KEY_NAMES } = await import('./names.js');
 const { keysType } = await import('./type.connector.js');
-const { comboArgs, parseCombo } = await import('./keymap.js');
-const { sendCombo, ydotoolSocket } = await import('./ydotool.js');
+const { comboArgs, KEY_CODES, parseCombo } = await import('../../platform/linux/keymap.js');
+const { sendCombo, ydotoolSocket } = await import('../../platform/linux/ydotool.js');
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
 const ctx = createContext({ log });
@@ -66,6 +67,10 @@ describe('keymap', () => {
     ['F24', [194]],
   ])('%s → %j', (combo, codes) => {
     expect(parseCombo(combo)).toEqual({ ok: true, codes });
+  });
+
+  it('has a Linux code for every key name, and no others', () => {
+    expect([...KEY_CODES.keys()].sort()).toEqual([...KEY_NAMES].sort());
   });
 
   it.each(['Ctrl+Banana', '', 'Ctrl+', '+', 'Ctrl+Ctrl', 'A+B+C+D+E+F+G', 'Ctrl;rm -rf'])(

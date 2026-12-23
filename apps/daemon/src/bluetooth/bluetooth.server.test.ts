@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Config, StateKey } from '@controllerdeck/protocol';
-import { EV_KEY, type InputEvent } from '../input/events.js';
+import { EV_KEY, type InputEvent } from '../platform/linux/events.js';
 import { buildServer } from '../server.js';
+import { recordingPointer, testPlatform, withParts } from '../test/platform.js';
 import type { StatusProvider } from '../status/hub.js';
 import { fakeHelper, type FakePhone } from '../test/bluetooth.js';
 import { connect, freePort } from '../test/helpers.js';
@@ -44,9 +45,9 @@ describe('a phone over Bluetooth', () => {
       configDir: await mkdtemp(join(tmpdir(), 'cd-cfg-')),
       notify: async (c) => void codes.push(c),
       statusProviders: [provider],
-      inputSink: { write: (e) => void written.push(...e), close: () => {} },
-      ydotoold: async () => true,
-      bluetoothPipe: helper.pipe,
+      platform: withParts(testPlatform({ pipe: helper.pipe }), {
+        pointer: recordingPointer((e) => void written.push(...e)),
+      }),
     });
     await app.listen({ host: '127.0.0.1', port });
     expect(helper.starts).toHaveLength(0); // off unless switched on
@@ -252,7 +253,7 @@ describe('without the setting', () => {
     const deckDir = await mkdtemp(join(tmpdir(), 'cd-deck-'));
     const configDir = await mkdtemp(join(tmpdir(), 'cd-cfg-'));
     const port = await freePort();
-    const app = await buildServer({ port, deckDir, configDir, bluetoothPipe: pipe });
+    const app = await buildServer({ port, deckDir, configDir, platform: testPlatform({ pipe }) });
     await app.listen({ host: '127.0.0.1', port });
     await app.close();
     expect(pipe).not.toHaveBeenCalled();

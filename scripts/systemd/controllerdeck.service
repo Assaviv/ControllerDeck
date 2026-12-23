@@ -26,8 +26,9 @@ Environment=NODE_ENV=production
 # binaries (claude, ptyxis, code) on PATH once at startup, so list the user dirs here:
 # ~/.local/bin is where the native `claude` installer links it (`command -v claude`),
 # and mise shims cover mise-managed tools. claude.open also falls back to ~/.local/bin.
+# /snap/bin has VS Code on Ubuntu when it was installed from the app store.
 # After changing this: systemctl --user daemon-reload && systemctl --user restart controllerdeck
-Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin:/snap/bin
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

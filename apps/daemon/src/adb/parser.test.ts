@@ -33,6 +33,17 @@ describe('parseDeviceList', () => {
     ]);
   });
 
+  it('reads "no permissions" as one state, short and long', () => {
+    const why = '(user in plugdev group; are your udev rules wrong?)';
+    const out = parseDeviceList(
+      `AAA\tno permissions\n` +
+        `???????????? no permissions ${why}; see [http://developer.android.com/tools/device.html] usb:1-2 transport_id:3\n`,
+    );
+    expect(out[0]).toEqual({ serial: 'AAA', state: 'no permissions', attrs: {} });
+    expect(out[1]).toMatchObject({ serial: '????????????', state: 'no permissions' });
+    expect(out[1]!.attrs).toMatchObject({ usb: '1-2', transport_id: '3' });
+  });
+
   it('returns [] for an empty list', () => {
     expect(parseDeviceList('')).toEqual([]);
   });

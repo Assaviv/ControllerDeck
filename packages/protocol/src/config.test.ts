@@ -128,4 +128,11 @@ describe('Config', () => {
   it('rejects unknown fields', () => {
     expect(Config.safeParse({ ...config([]), shell: 'x' }).success).toBe(false);
   });
+
+  it('names a screen locker from a fixed list, and needs none (07/04)', () => {
+    const locker = (v: unknown) =>
+      Config.safeParse({ ...config([]), settings: { locker: v } }).success;
+    expect(locker(undefined) && locker('swaylock') && locker('hyprlock')).toBe(true);
+    for (const v of ['/usr/bin/swaylock', 'swaylock -f', 'sh', '']) expect(locker(v)).toBe(false);
+  });
 });

@@ -21,10 +21,11 @@ export const scriptsRun = defineConnector({
       .meta({ widget: 'script-picker' }),
   }),
   options: {
-    script: async () => (await listScripts(scriptsDir())).map((n) => ({ value: n, label: n })),
+    script: async (ctx) =>
+      (await listScripts(scriptsDir(ctx.platform))).map((n) => ({ value: n, label: n })),
   },
   run: async ({ script }, ctx) => {
-    const r = await resolveScript(scriptsDir(), script);
+    const r = await resolveScript(scriptsDir(ctx.platform), script);
     if (!r.ok) throw new ConnectorError(r.error);
     try {
       const { stdout } = await ctx.exec(r.path, [], {

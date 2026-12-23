@@ -6,9 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import type { Tile } from '@controllerdeck/protocol';
 import type { Runner } from '../exec.js';
+import type { Pointer } from '../platform/platform.js';
+import { testPlatform, withParts } from '../test/platform.js';
 import { createSliderService, ERROR_INTERVAL_MS } from './service.js';
 import { absoluteSetters } from './targets.js';
-import { DEAD_ZONE, MAX_RATE, ScrollDriver, scrollRate, wheelArgs } from './scroll.js';
+import { DEAD_ZONE, MAX_RATE, ScrollDriver, scrollRate } from './scroll.js';
+import { wheelArgs } from '../platform/linux/pointer.js';
 
 // Every command goes to a mock runner: nothing here changes the real volume, brightness,
 // media position or scrolls anything.
@@ -45,12 +48,22 @@ function deferredRunner() {
 
 const flush = () => new Promise((r) => setImmediate(r));
 
-function setup(tiles: Tile[], extra: Partial<Parameters<typeof createSliderService>[0]> = {}) {
+type Options = Parameters<typeof createSliderService>[0];
+
+function setup(
+  tiles: Tile[],
+  opts: Partial<Options> & { run?: Runner; wheel?: Pointer['wheel'] } = {},
+) {
+  const { run, wheel, ...extra } = opts;
+  const base = testPlatform({ run });
   const byId = new Map(tiles.map((t) => [t.id, t]));
   const settings: { enabledAddons?: string[] } = {};
   const refresh = vi.fn();
   const log = { warn: vi.fn() };
   const svc = createSliderService({
+    platform: wheel
+      ? withParts(base, { pointer: { ok: true, api: { wheel } as Partial<Pointer> as Pointer } })
+      : base,
     findTile: (id) => byId.get(id),
     settings: () => settings,
     refresh,
@@ -65,7 +78,7 @@ const set = (tileId: string, value: number) => ({ type: 'slider.set' as const, t
 describe('slider setters: argv', () => {
   it('volume: wpctl set-volume capped at 100%, value 1 = 100%', async () => {
     const run = vi.fn(async () => ({ stdout: '', exitCode: 0 }));
-    const s = absoluteSetters(run as unknown as Runner);
+    const s = absoluteSetters(testPlatform({ run: run as unknown as Runner }));
     await s.volume(1);
     await s.volume(0.426);
     expect(run.mock.calls.map((c) => (c as unknown[]).slice(0, 2))).toEqual([
@@ -76,7 +89,7 @@ describe('slider setters: argv', () => {
 
   it('brightness: brightnessctl on the backlight, never below 1%', async () => {
     const run = vi.fn(async () => ({ stdout: '', exitCode: 0 }));
-    const s = absoluteSetters(run as unknown as Runner);
+    const s = absoluteSetters(testPlatform({ run: run as unknown as Runner }));
     await s.brightness(0.6);
     await s.brightness(0);
     expect(run.mock.calls.map((c) => (c as unknown[]).slice(0, 2))).toEqual([
@@ -89,9 +102,9 @@ describe('slider setters: argv', () => {
     const run = vi.fn(async () => {
       throw Object.assign(new Error('exit 1'), { exitCode: 1 });
     });
-    await expect(absoluteSetters(run as unknown as Runner).brightness(0.5)).rejects.toThrow(
-      'brightness is not supported on this display',
-    );
+    await expect(
+      absoluteSetters(testPlatform({ run: run as unknown as Runner })).brightness(0.5),
+    ).rejects.toThrow('brightness is not supported on this display');
   });
 
   it('seek: scales by the track length from playerctl metadata', async () => {
@@ -99,7 +112,7 @@ describe('slider setters: argv', () => {
       stdout: args[0] === 'metadata' ? '200000000\n' : '',
       exitCode: 0,
     }));
-    await absoluteSetters(run as unknown as Runner).seek(0.25);
+    await absoluteSetters(testPlatform({ run: run as unknown as Runner })).seek(0.25);
     expect(run.mock.calls.map((c) => (c as unknown[]).slice(0, 2))).toEqual([
       ['playerctl', ['metadata', 'mpris:length']],
       ['playerctl', ['position', '50.00']],
@@ -108,24 +121,24 @@ describe('slider setters: argv', () => {
 
   it('seek: no length (a stream) or no player is a readable error', async () => {
     const empty = vi.fn(async () => ({ stdout: '\n', exitCode: 0 }));
-    await expect(absoluteSetters(empty as unknown as Runner).seek(0.5)).rejects.toThrow(
-      'this track has no length to seek in',
-    );
+    await expect(
+      absoluteSetters(testPlatform({ run: empty as unknown as Runner })).seek(0.5),
+    ).rejects.toThrow('this track has no length to seek in');
     const none = vi.fn(async () => {
       throw Object.assign(new Error('No players found'), { exitCode: 1 });
     });
-    await expect(absoluteSetters(none as unknown as Runner).seek(0.5)).rejects.toThrow(
-      'nothing is playing',
-    );
+    await expect(
+      absoluteSetters(testPlatform({ run: none as unknown as Runner })).seek(0.5),
+    ).rejects.toThrow('nothing is playing');
   });
 
   it('a missing tool says so', async () => {
     const run = vi.fn(async () => {
       throw Object.assign(new Error('spawn wpctl ENOENT'), { code: 'ENOENT' });
     });
-    await expect(absoluteSetters(run as unknown as Runner).volume(0.5)).rejects.toThrow(
-      'wpctl is not installed',
-    );
+    await expect(
+      absoluteSetters(testPlatform({ run: run as unknown as Runner })).volume(0.5),
+    ).rejects.toThrow('wpctl is not installed');
   });
 });
 

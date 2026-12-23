@@ -1,7 +1,7 @@
 # ControllerDeck GNOME Shell extension
 
 On Wayland, normal apps can't read the focused window or control other windows.
-This extension runs inside GNOME Shell (target: GNOME 50) and offers both on the
+This extension runs inside GNOME Shell (GNOME 46 to 51) and offers both on the
 session D-Bus for the ControllerDeck daemon. It is deliberately small: it reports
 windows and carries out window actions. All logic lives in the daemon.
 

@@ -1,10 +1,10 @@
 import { constants } from 'node:fs';
 import { access, lstat, readdir, realpath, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { configDir } from '../../paths.js';
+import type { Platform } from '../../platform/platform.js';
 
-/** `~/.config/controllerdeck/scripts` (honours `XDG_CONFIG_HOME`, read on every call). */
-export const scriptsDir = (env: NodeJS.ProcessEnv = process.env) => join(configDir(env), 'scripts');
+/** `scripts` in the config folder, which is read on every call. */
+export const scriptsDir = (platform: Platform) => join(platform.paths.configDir(), 'scripts');
 
 const NAME = /^[\w.-]+$/;
 

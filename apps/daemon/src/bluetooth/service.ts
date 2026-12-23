@@ -1,16 +1,10 @@
 import type { FastifyBaseLogger } from 'fastify';
-import {
-  BLUETOOTH_SERVICE_UUID,
-  BluetoothState,
-  type BluetoothState as State,
-} from '@controllerdeck/protocol';
-import { pipe as defaultPipe, type PipeProcess, type Piper } from '../exec.js';
+import { BluetoothState, type BluetoothState as State } from '@controllerdeck/protocol';
+import type { PipeProcess } from '../exec.js';
+import type { Bluetooth, Part } from '../platform/platform.js';
 import { CLOSE_UNAUTHORIZED } from '../ws/send.js';
-import { HELPER_SCRIPT } from './helper.js';
 import { BluetoothSocket } from './socket.js';
 
-/** Fedora's own Python: python3-dbus and python3-gobject belong to it, not to one from mise. */
-const PYTHON = '/usr/bin/python3';
 /** Time to say a valid `hello`; it starts again when a pairing code is used or runs out. */
 const HELLO_MS = 10_000;
 const MIN_RETRY_MS = 1_000;
@@ -21,7 +15,7 @@ const CLOSE_GOING_AWAY = 1001;
 
 const FRAME_HEADER = 9;
 
-/** One frame between the daemon and the helper (see helper.ts). */
+/** One frame between the daemon and the helper (see platform/linux/bluetooth.ts). */
 export function helperFrame(kind: string, link: number, payload: Uint8Array = Buffer.alloc(0)) {
   const header = Buffer.alloc(FRAME_HEADER);
   header.write(kind, 0, 'latin1');
@@ -51,8 +45,8 @@ export interface BluetoothServiceOptions {
   /** This phone has a pairing code open, which has its own time limit. */
   isPairing: (socket: BluetoothSocket) => boolean;
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>;
-  /** Override for tests. */
-  pipe?: Piper;
+  /** Read at every start: it can come and go. */
+  bluetooth: () => Part<Bluetooth>;
 }
 
 /**
@@ -99,6 +93,12 @@ export class BluetoothService {
   }
 
   private start(): void {
+    const bluetooth = this.opts.bluetooth();
+    if (!bluetooth.ok) {
+      this.setState('failed', bluetooth.reason);
+      this.retry = setTimeout(() => this.start(), MAX_RETRY_MS);
+      return;
+    }
     const startedAt = performance.now();
     let reason: string | undefined;
     const onOutput = helperFrames((kind, id, payload) => {
@@ -110,11 +110,7 @@ export class BluetoothService {
       else if (kind === 'D') this.current.socket.receive(payload);
       else if (kind === 'C') this.current.socket.lost('disconnected');
     });
-    const proc = (this.opts.pipe ?? defaultPipe)(
-      PYTHON,
-      ['-I', '-c', HELPER_SCRIPT, BLUETOOTH_SERVICE_UUID],
-      onOutput,
-    );
+    const proc = bluetooth.api.start(onOutput);
     this.proc = proc;
     void proc.exited.then(({ code }) => {
       if (this.proc !== proc) return;

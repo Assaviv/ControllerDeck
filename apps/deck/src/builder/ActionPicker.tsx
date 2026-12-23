@@ -45,17 +45,23 @@ function ConnectorCard(props: { entry: CatalogEntry; onPick: () => void }) {
     <button
       type="button"
       onClick={props.onPick}
-      className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-slate-800 p-3 text-left hover:bg-slate-700"
+      disabled={!!entry.unavailable}
+      className="flex min-h-16 w-full items-center gap-3 rounded-xl bg-slate-800 p-3 text-left enabled:hover:bg-slate-700 disabled:bg-slate-800/50"
     >
       <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${surface.text}`}
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${surface.text} ${entry.unavailable ? 'opacity-40 saturate-50' : ''}`}
         style={surface.style}
       >
         <TileIcon name={entry.icon} className="h-6 w-6" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">{entry.title}</span>
+        <span className={`block font-medium ${entry.unavailable ? 'text-slate-400' : ''}`}>
+          {entry.title}
+        </span>
         <span className="block text-sm text-slate-400">{entry.description}</span>
+        {entry.unavailable && (
+          <span className="block text-sm text-amber-300">Not available: {entry.unavailable}</span>
+        )}
       </span>
     </button>
   );
@@ -76,7 +82,10 @@ export function ActionPicker(props: {
   const [open, setOpen] = useState<string | null>(null);
 
   if (!connectors) return <p className="text-slate-400">Loading actions from the PC…</p>;
-  const list = connectors.filter((c) => !props.exclude?.includes(c.id));
+  // What the PC can't do now comes last in its category, and in what was found.
+  const list = connectors
+    .filter((c) => !props.exclude?.includes(c.id))
+    .sort((a, b) => Number(!!a.unavailable) - Number(!!b.unavailable));
   const q = query.trim().toLowerCase();
 
   const found = q

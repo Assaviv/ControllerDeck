@@ -3,6 +3,7 @@ import { Minus, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import type { Page, Tile } from '@controllerdeck/protocol';
 import { TileIcon } from '../ui/icons';
 import { PALETTE, RAINBOW, autoColor, tileSurface } from '../ui/colors';
+import { useUnavailable } from '../state/catalog';
 import { TileFace } from '../tiles/InertTile';
 import { tileDef } from '../tiles/registry';
 import { ActionSection } from './ActionSection';
@@ -24,6 +25,7 @@ function Section(props: { title: string; children: ReactNode }) {
 /** How the tile will look on the deck, at its w×h shape. */
 function Preview({ tile }: { tile: Tile }) {
   const surface = tileSurface(tile);
+  const unavailable = useUnavailable(tile.action);
   const { w, h } = tile.pos;
   const scale = 88 / Math.max(w, h);
   return (
@@ -32,7 +34,7 @@ function Preview({ tile }: { tile: Tile }) {
         data-testid="tile-preview"
         data-color={surface.base}
         className={`flex flex-col items-center justify-center gap-1 overflow-hidden rounded-3xl ${surface.text} ${
-          tile.action ? '' : 'opacity-60'
+          tile.action && !unavailable ? '' : 'opacity-60'
         }`}
         style={{ ...surface.style, width: w * scale + 8, height: h * scale + 8 }}
       >

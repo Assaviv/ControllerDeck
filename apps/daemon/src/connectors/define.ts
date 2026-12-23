@@ -1,8 +1,8 @@
 import type { z } from 'zod';
 import type { FastifyBaseLogger } from 'fastify';
-import type { OptionItem, Widget } from '@controllerdeck/protocol';
-import type { ExecOptions, ExecResult } from '../exec.js';
-import type { ShellApi } from '../dbus/shell.js';
+import type { ChoiceReasons, OptionItem, Widget } from '@controllerdeck/protocol';
+import type { Exec } from '../exec.js';
+import type { PartName, Platform } from '../platform/platform.js';
 
 // Lets connectors write `.meta({ widget: 'app-picker' })` with type checking.
 declare module 'zod' {
@@ -12,9 +12,17 @@ declare module 'zod' {
 }
 
 export interface ConnectorContext {
-  /** argv-only process runner: `shell: false`, 10s default timeout, logged. */
-  exec(cmd: string, args: readonly string[], opts?: ExecOptions): Promise<ExecResult>;
-  /** Opens a URL, file or folder with the default handler (`gio open`). */
+  /**
+   * argv-only process runner: `shell: false`, 10s default timeout, logged. Only for what is the
+   * same on every PC (git, the user's scripts); the rest goes through `platform`.
+   */
+  exec: Exec;
+  /**
+   * What this PC can do: `need(ctx.platform.audio)` gives the part's functions, or throws the
+   * reason it isn't there. Read it on every use, because a part can come and go.
+   */
+  platform: Platform;
+  /** Opens a URL, file or folder with the default handler. */
   open(target: string): Promise<void>;
   /** Shows a desktop notification. */
   notify(text: string): Promise<void>;
@@ -31,12 +39,6 @@ export interface ConnectorContext {
    */
   runStep(connector: string, params: unknown): Promise<void>;
   log: FastifyBaseLogger;
-  /**
-   * The GNOME extension (04/03). Undefined when the daemon runs without a shell client
-   * (tests, non-GNOME); check `available` before calling. Window connectors use
-   * `requireShell()` from `window/window.connector.ts`.
-   */
-  shell?: ShellApi;
 }
 
 /** Handed to `ConnectorDef.validate`: checks a nested action one level deeper. */
@@ -63,6 +65,16 @@ export interface ConnectorDef<P extends z.ZodType = z.ZodType> {
   /** Icon name for the deck (lucide-style), e.g. `globe`. */
   icon: string;
   description: string;
+  /**
+   * Parts of the platform it can't do without. While one is missing the action stays in the
+   * catalog with the reason, and invoking it answers with that reason instead of running it.
+   */
+  needs?: readonly PartName[];
+  /**
+   * What it can't do although those parts are there: a reason for the whole action, or one per
+   * value of a field (`{ action: { minimize: 'Not available on Sway' } }`).
+   */
+  limits?: (platform: Platform) => string | ChoiceReasons | undefined;
   /** Use `z.strictObject`. `.describe()` = field label; `.meta({ widget })` = UI hint. */
   params: P;
   /** Picker data for fields, so the builder never asks for a raw path or id. */

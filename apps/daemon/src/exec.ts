@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { execa } from 'execa';
 
 /** The only options a caller may pass. There is deliberately no `shell`. */
@@ -53,6 +54,52 @@ export async function run(
 }
 
 export type Runner = typeof run;
+
+export type Exec = (
+  cmd: string,
+  args: readonly string[],
+  opts?: ExecOptions,
+) => Promise<ExecResult>;
+
+/** `run` that logs what it starts. */
+export function logged(run: Runner, log: { info(obj: object, msg: string): void }): Exec {
+  return async (cmd, args, opts = {}) => {
+    // `input` is logged by length only: it may be a password typed via keys.type.
+    log.info({ cmd, args, input: opts.input?.length, cwd: opts.cwd }, 'exec');
+    return run(cmd, args, opts);
+  };
+}
+
+/** How long `launch` watches for a start that fails. */
+const LAUNCH_SETTLE_MS = 500;
+
+/**
+ * Starts a program that goes on after this process has ended, for tools that stay in the
+ * foreground. Same argv-only, `shell: false` rule. Settles when it exits, or after a moment if it
+ * is still running then; rejects if it couldn't start or exited with an error by that time.
+ */
+export async function launch(
+  file: string,
+  args: readonly string[],
+  opts: { cwd?: string } = {},
+): Promise<void> {
+  if (typeof file !== 'string' || file.length === 0) throw new Error('exec: bad command');
+  if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+    throw new Error('exec: args must be an array of strings');
+  }
+  const child = execa(file, args, {
+    shell: false,
+    cwd: opts.cwd,
+    reject: false,
+    stdio: 'ignore', // a pipe to us would break when we end
+    cleanup: false,
+    detached: true, // its own process group: Ctrl+C in the daemon's terminal isn't for it
+  });
+  const r = await Promise.race([child, sleep(LAUNCH_SETTLE_MS)]);
+  if (r?.failed) throw r;
+}
+
+export type Launch = typeof launch;
 
 /** A long-running child whose stdout is read as a stream (e.g. `playerctl --follow`). */
 export interface FollowProcess {

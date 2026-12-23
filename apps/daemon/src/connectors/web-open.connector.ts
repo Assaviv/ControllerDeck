@@ -20,6 +20,7 @@ export const webOpen = defineConnector({
   title: 'Open URL',
   category: 'Web',
   icon: 'globe',
+  needs: ['launcher'],
   description: 'Open a web page in the default browser, or in the browser you pick.',
   params: z.strictObject({ url: httpUrl, browser: browserParam }),
   options: { browser: browserOptions },

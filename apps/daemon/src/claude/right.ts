@@ -1,4 +1,4 @@
-import type { ClaudeAnswersConfirm, ClaudeAnswersOff } from '@controllerdeck/protocol';
+import type { ClaudeAnswersConfirm, ClaudeAnswersOff, CodePlace } from '@controllerdeck/protocol';
 import { PairingManager, type PairError } from '../auth/pairing.js';
 import type { AuthContext } from '../auth/session.js';
 import { send } from '../ws/send.js';
@@ -14,7 +14,7 @@ const errorCode = (e: PairError) => `answers_${e.replace('pair_', '')}`;
  */
 export function createAnswerRight(opts: {
   auth: AuthContext;
-  notify: (code: string, deviceName: string) => Promise<void>;
+  notify: (code: string, deviceName: string) => Promise<CodePlace | void>;
   /** Sends the device list, which has the right in it. */
   reply: (socket: DeckSocket, deviceId: string) => void;
   now?: () => number;
@@ -34,6 +34,7 @@ export function createAnswerRight(opts: {
       showFor = device.name;
       const r = await codes.request(device.name, socket);
       if (!r.ok) send(socket, { type: 'error', code: errorCode(r.error) });
+      else if (r.terminal) send(socket, { type: 'code.shown', where: 'terminal' });
     },
 
     async confirm(msg: ClaudeAnswersConfirm, socket: DeckSocket, deviceId: string): Promise<void> {

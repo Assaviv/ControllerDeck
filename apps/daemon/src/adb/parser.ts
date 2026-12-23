@@ -1,17 +1,22 @@
 export interface AdbDevice {
   serial: string;
-  /** `device`, `unauthorized`, `offline`, `authorizing`, … */
+  /** `device`, `unauthorized`, `offline`, `authorizing`, `no permissions`, … */
   state: string;
   /** `-l` extras such as `model`, `product`, `transport_id`. */
   attrs: Record<string, string>;
 }
 
+/** This user may not open the phone: a udev rule is missing. */
+export const NO_PERMISSIONS = 'no permissions';
+
 /** Parses one device-list payload (`adb devices -l` format, one device per line). */
 export function parseDeviceList(payload: string): AdbDevice[] {
   const devices: AdbDevice[] = [];
   for (const line of payload.split('\n')) {
-    const [serial, state, ...rest] = line.trim().split(/\s+/);
-    if (!serial || !state) continue;
+    const [serial, first, ...rest] = line.trim().split(/\s+/);
+    if (!serial || !first) continue;
+    // The only state of two words. A reason with a link follows it, up to the attributes.
+    const state = first === 'no' && rest[0]?.startsWith('permissions') ? NO_PERMISSIONS : first;
     const attrs: Record<string, string> = {};
     for (const kv of rest) {
       const i = kv.indexOf(':');

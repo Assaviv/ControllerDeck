@@ -47,6 +47,20 @@ describe('Settings: answer Claude from this phone (09/05)', () => {
     expect(screen.queryByLabelText('Code shown on the PC')).toBeNull();
   });
 
+  it('says that the code is in the terminal, only when the PC says so', () => {
+    const f = setup();
+    const terminal = 'The code is in the terminal where ControllerDeck runs.';
+    fireEvent.click(box());
+    fireEvent.click(screen.getByRole('button', { name: 'Show a code on the PC' }));
+    expect(screen.queryByText(terminal)).toBeNull();
+    act(() => f.deliver({ type: 'code.shown', where: 'terminal' }));
+    expect(screen.getByText(terminal)).toBeTruthy();
+    act(() => f.deliver({ type: 'error', code: 'answers_notify_failed' }));
+    expect(screen.queryByText(terminal)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Install a notification service');
+    expect(screen.getByRole('button', { name: 'Show a code on the PC' })).toBeTruthy();
+  });
+
   it('is turned off without a code', () => {
     const f = setup(true);
     fireEvent.click(box());

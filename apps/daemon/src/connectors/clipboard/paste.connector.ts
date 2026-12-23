@@ -1,13 +1,13 @@
 import { z } from 'zod';
+import { need } from '../../platform/platform.js';
 import { defineConnector } from '../define.js';
-import { sendCombo } from '../keys/ydotool.js';
-import { execTool } from '../../system/tools.js';
 
 export const clipboardPaste = defineConnector({
   id: 'clipboard.paste',
   title: 'Paste snippet',
   category: 'Clipboard',
   icon: 'clipboard-paste',
+  needs: ['keys'],
   description:
     'Paste into the focused window: a text snippet, or (with no text) whatever is already on the clipboard.',
   params: z.strictObject({
@@ -23,10 +23,8 @@ export const clipboardPaste = defineConnector({
       .describe('Paste keys (Ctrl+Shift+V for terminals)'),
   }),
   run: async ({ text, pasteWith }, ctx) => {
-    if (text === undefined) return sendCombo(ctx, pasteWith);
-    // Text on stdin, never in argv (it would show in `ps`).
-    // wl-copy forks to keep serving the clipboard; don't wait on its output pipes.
-    await execTool(ctx, 'wl-copy', [], { input: text, ignoreOutput: true });
-    await sendCombo(ctx, pasteWith);
+    const keys = need(ctx.platform.keys);
+    if (text !== undefined) await need(ctx.platform.clipboard).write(text);
+    await keys.combo(pasteWith);
   },
 });

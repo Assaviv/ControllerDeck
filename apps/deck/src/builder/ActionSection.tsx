@@ -4,7 +4,7 @@ import type { CatalogEntry, Tile, TileAction } from '@controllerdeck/protocol';
 import { socket } from '../net/socket';
 import { invokeTimeoutMs } from '../net/timeouts';
 import * as haptics from '../device/haptics';
-import { useCatalog } from '../state/catalog';
+import { useCatalog, useUnavailable } from '../state/catalog';
 import { outputStore } from '../state/output';
 import { isNeutral } from '../state/prompt';
 import { TileIcon } from '../ui/icons';
@@ -85,6 +85,7 @@ export function ActionSection(props: {
   const loaded = useCatalog((s) => s.connectors !== null);
   const [picking, setPicking] = useState(false);
   const entry = tile.action ? byId(tile.action.connector) : undefined;
+  const unavailable = useUnavailable(tile.action);
 
   const pick = (e: CatalogEntry) => {
     const patch: Partial<Tile> = { action: { connector: e.id, params: defaultsFor(e) } };
@@ -148,6 +149,14 @@ export function ActionSection(props: {
           <div className="text-sm text-slate-400">{entry.description}</div>
         </div>
       </div>
+      {unavailable && (
+        <p
+          data-testid="unavailable"
+          className="rounded-xl bg-amber-950/60 p-3 text-sm text-amber-200"
+        >
+          The PC can’t do this now: {unavailable}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"

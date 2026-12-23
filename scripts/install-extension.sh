@@ -31,6 +31,17 @@ else
     echo "Installed: $DEST -> $SRC"
 fi
 
+if command -v gnome-shell >/dev/null; then
+    major="$(gnome-shell --version | grep -oE '[0-9]+' | head -n 1)"
+    if ! grep -q "\"shell-version\".*\"$major\"" "$SRC/metadata.json"; then
+        echo "warning: not made for GNOME $major, so GNOME won't load it: $(grep -o '"shell-version".*\]' "$SRC/metadata.json")" >&2
+    fi
+fi
+if grep -qx "$UUID" <<<"$(gnome-extensions list --enabled 2>/dev/null)"; then
+    echo "Already enabled"
+    exit 0
+fi
+
 cat <<EOF
 
 Next steps (GNOME on Wayland cannot reload the shell in place):

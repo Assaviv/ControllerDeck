@@ -8,6 +8,7 @@ vi.mock('../net/socket', () => ({ socket: { invokeTile } }));
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {} }));
 
 const { initConfigSync } = await import('../state/config');
+const { initCatalogSync } = await import('../state/catalog');
 const { Grid, statusSpot } = await import('./Grid');
 const { OutputSheet } = await import('./OutputSheet');
 
@@ -51,6 +52,7 @@ const store = initConfigSync({
   },
   onState: () => () => {},
 });
+initCatalogSync({ send: () => true, onMessage: () => () => {} });
 
 afterEach(cleanup);
 

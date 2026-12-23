@@ -122,6 +122,18 @@ export const PairOk = z.strictObject({
   token: z.string().min(1),
 });
 
+/**
+ * The code that `pair.request` or `claude.answers.request` asked for is in the terminal the daemon
+ * runs in, because the PC can't show notifications. Not sent for a notification, the usual case.
+ */
+export const CodeShown = z.strictObject({
+  type: z.literal('code.shown'),
+  where: z.literal('terminal'),
+});
+
+/** Where the PC shows a one-time code. */
+export type CodePlace = 'notification' | 'terminal';
+
 /** The `hello` token was missing or is not (or no longer) paired. The client should pair. */
 export const AuthFailed = z.strictObject({
   type: z.literal('auth.failed'),
@@ -168,11 +180,11 @@ export const ConfigInvalid = z.strictObject({
 export const ConfigUpdated = z.strictObject({ type: z.literal('config.updated'), config: Config });
 
 /**
- * The focused window on the PC, as reported by the GNOME extension.
- * `id` is Mutter's uint64 window id as a decimal string (it can exceed 2^53).
+ * The focused window on the PC, as its desktop reports it.
+ * `id` is an opaque string: a decimal number on GNOME (uint64, it can exceed 2^53), a UUID on KDE.
  */
 export const WindowInfo = z.strictObject({
-  id: z.string().regex(/^\d{1,20}$/),
+  id: z.string().regex(/^[A-Za-z0-9-]{1,64}$/),
   wmClass: z.string().max(256).nullable(),
   appId: z.string().max(256).nullable(),
   title: z.string().max(1024),
@@ -196,6 +208,7 @@ export const Context = z.strictObject({
 export const ServerMessage = z.discriminatedUnion('type', [
   HelloOk,
   PairOk,
+  CodeShown,
   AuthFailed,
   Result,
   ErrorMessage,

@@ -1,11 +1,13 @@
 import {
   tileTypeInfos,
+  type CatalogEntry,
   type CatalogOptions,
   type Invoke,
   type TileAction,
 } from '@controllerdeck/protocol';
 import { CANCELLED, ConnectorError, type ConnectorContext } from './connectors/define.js';
 import type { ConnectorRegistry } from './connectors/registry.js';
+import type { Platform } from './platform/platform.js';
 import { send } from './ws/send.js';
 import type { DeckSocket } from './ws/socket.js';
 
@@ -13,6 +15,8 @@ export interface InvokerOptions {
   registry: ConnectorRegistry;
   /** Builds the `ctx` for one request; gets the socket so 02/04 can prompt on that phone. */
   makeCtx: (socket: DeckSocket) => ConnectorContext;
+  /** Marks the actions of the catalog that can't run now. */
+  platform?: Platform;
   /** Looks up a saved tile's action (`ConfigStore.resolveTileAction`). Absent → tiles refused. */
   resolveTile?: (tileId: string) => TileAction | undefined;
   /** Token bucket per socket: `capacity` burst, refilled at `perSecond`. */
@@ -73,6 +77,10 @@ export function createInvoker(opts: InvokerOptions) {
     // Re-validated even for saved tiles: the registry may have changed since the save.
     const parsed = opts.registry.parse(action.connector, action.params);
     if (!parsed.ok) return reply(false, parsed.error);
+    const ctx = opts.registry.withSteps(opts.makeCtx(socket));
+    // Checked again here, because the phone's catalog can be old.
+    const missing = opts.registry.unavailable(action.connector, parsed.params, ctx.platform);
+    if (missing !== undefined) return reply(false, missing.slice(0, 200));
     // One run per tile. Direct connector invokes (no tile) are keyed by their action.
     const lockKey = !parsed.connector.singleFlight
       ? undefined
@@ -83,7 +91,6 @@ export function createInvoker(opts: InvokerOptions) {
       if (running.has(lockKey)) return reply(false, 'busy');
       running.add(lockKey);
     }
-    const ctx = opts.registry.withSteps(opts.makeCtx(socket));
     try {
       const r = await parsed.connector.run(parsed.params, ctx);
       reply(true, undefined, r?.output?.slice(0, 65536));
@@ -107,14 +114,29 @@ export function createInvoker(opts: InvokerOptions) {
     else reply([], r.error);
   };
 
-  const catalog = (socket: DeckSocket): void =>
-    send(socket, {
-      type: 'catalog',
-      connectors: opts.registry.catalog(),
-      tileTypes: tileTypeInfos(),
-    });
+  /** What each socket knows about the actions that can't run. */
+  const known = new WeakMap<DeckSocket, string>();
+  const reasons = (connectors: CatalogEntry[]) =>
+    JSON.stringify(
+      connectors.flatMap((c) =>
+        c.unavailable || c.unavailableChoices ? [[c.id, c.unavailable, c.unavailableChoices]] : [],
+      ),
+    );
 
-  return { invoke, options, catalog };
+  const catalog = (socket: DeckSocket): void => {
+    const connectors = opts.registry.catalog(opts.platform);
+    known.set(socket, reasons(connectors));
+    send(socket, { type: 'catalog', connectors, tileTypes: tileTypeInfos() });
+  };
+
+  /** Sends the catalog again to those whose copy is wrong about what can run. */
+  const refreshCatalog = (sockets: readonly DeckSocket[]): void => {
+    if (sockets.length === 0) return;
+    const now = reasons(opts.registry.catalog(opts.platform));
+    for (const s of sockets) if (known.has(s) && known.get(s) !== now) catalog(s);
+  };
+
+  return { invoke, options, catalog, refreshCatalog };
 }
 
 export type Invoker = ReturnType<typeof createInvoker>;

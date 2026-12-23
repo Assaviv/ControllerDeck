@@ -7,6 +7,8 @@ import type {
   Health,
   HistoryEntry,
   ServerMessage,
+  LockerName,
+  TerminalName,
 } from '@controllerdeck/protocol';
 import { Switch } from '../../builder/form/ui';
 import { Sheet } from '../../builder/Sheet';
@@ -52,18 +54,49 @@ function Ok(props: { ok: boolean; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2">
       {props.ok ? (
-        <Check aria-label="ok" className="h-4 w-4 text-emerald-400" />
+        <Check aria-label="ok" className="h-4 w-4 shrink-0 text-emerald-400" />
       ) : (
-        <X aria-label="not ok" className="h-4 w-4 text-rose-400" />
+        <X aria-label="not ok" className="h-4 w-4 shrink-0 text-rose-400" />
       )}
       <span>{props.children}</span>
     </li>
   );
 }
 
+/** The parts of the PC by what they do on the phone. */
+const PART_NAMES: Record<string, string> = {
+  apps: 'Apps',
+  launcher: 'Links and folders',
+  terminal: 'Terminal',
+  keys: 'Keyboard',
+  pointer: 'Trackpad',
+  windows: 'Windows',
+  audio: 'Volume',
+  media: 'Media',
+  brightness: 'Brightness',
+  session: 'Lock and screenshot',
+  clipboard: 'Clipboard',
+  stats: 'CPU and memory',
+  bluetooth: 'Bluetooth',
+};
+
+/** Why adb sees a phone but can't use it, and what to do. `rules`: the package that is missing. */
+function phoneNotReady(state: string, rules?: string): string {
+  if (state !== 'no permissions') return `adb: phone ${state} (accept USB debugging on the phone)`;
+  return `adb: no permission to use the phone. ${
+    rules ? `Install ${rules} on the PC` : 'The PC needs a udev rule for it'
+  }, then plug the phone in again.`;
+}
+
 function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
   const h = props.health;
   const phones = h?.adb?.filter((d) => d.state === 'device') ?? [];
+  // The extension only means something on GNOME (or when the PC doesn't say).
+  const gnome = (h?.platform?.desktop ?? 'gnome') === 'gnome';
+  // Its own line already says so.
+  const said = (part: string) =>
+    (part === 'windows' && gnome) || (!h?.ydotoold && (part === 'keys' || part === 'pointer'));
+  const missing = h?.platform?.missing.filter((m) => !said(m.part)) ?? [];
   return (
     <Section
       title="PC status"
@@ -82,15 +115,84 @@ function StatusPanel(props: { health: Health | null; onRefresh: () => void }) {
               ? 'adb: not watched by the daemon'
               : phones.length === 0
                 ? h.adb.length > 0
-                  ? `adb: phone ${h.adb[0]!.state} (accept USB debugging on the phone)`
+                  ? phoneNotReady(h.adb[0]!.state, h.platform?.usbRules)
                   : 'adb: no phone connected'
                 : `adb: ${phones.map((p) => `${p.model ?? p.serial}${p.reverse ? '' : ' (no tunnel yet)'}`).join(', ')}`}
           </Ok>
-          <Ok ok={h.ydotoold}>ydotoold {h.ydotoold ? 'running' : 'not running'}</Ok>
-          <Ok ok={h.shellExtension}>
-            GNOME extension {h.shellExtension ? 'present' : 'not available'}
+          <Ok ok={h.ydotoold}>
+            {h.ydotoold
+              ? 'ydotoold running'
+              : (h.platform?.missing.find((m) => m.part === 'pointer')?.reason ??
+                'ydotoold not running')}
           </Ok>
+          {gnome && (
+            <Ok ok={h.shellExtension}>
+              GNOME extension {h.shellExtension ? 'present' : 'not available'}
+            </Ok>
+          )}
+          {missing.map((m) => (
+            <Ok key={m.part} ok={false}>
+              {PART_NAMES[m.part] ?? m.part}: {m.reason}
+            </Ok>
+          ))}
         </ul>
+      )}
+    </Section>
+  );
+}
+
+const TERMINAL_LABELS: Record<TerminalName, string> = {
+  ptyxis: 'Ptyxis',
+  'gnome-terminal': 'GNOME Terminal',
+  kgx: 'GNOME Console',
+  konsole: 'Konsole',
+  alacritty: 'Alacritty',
+  kitty: 'kitty',
+  foot: 'foot',
+  ghostty: 'Ghostty',
+  xterm: 'xterm',
+};
+
+const LOCKER_LABELS: Record<LockerName, string> = { swaylock: 'swaylock', hyprlock: 'hyprlock' };
+
+/** Which program the PC starts (07/02, 07/04). Not shown when there is nothing to choose. */
+function ToolPanel<T extends string>(props: {
+  title: string;
+  label: string;
+  /** What it does, after the name of the program: "opens". */
+  verb: string;
+  labels: Record<T, string>;
+  installed: readonly T[];
+  chosen?: T;
+  /** `undefined` = automatic. Absent while the config can't be changed. */
+  onChange?: (tool: T | undefined) => void;
+}) {
+  const { labels, installed, chosen, onChange } = props;
+  const first = installed[0];
+  if (!first || (installed.length === 1 && !chosen)) return null;
+  return (
+    <Section title={props.title}>
+      <select
+        aria-label={props.label}
+        className="w-full rounded-lg bg-slate-800 px-3 py-2 disabled:opacity-40"
+        disabled={!onChange}
+        value={chosen ?? ''}
+        onChange={(e) => onChange?.((e.target.value || undefined) as T | undefined)}
+      >
+        <option value="">Automatic ({labels[first]})</option>
+        {installed.map((t) => (
+          <option key={t} value={t}>
+            {labels[t]}
+          </option>
+        ))}
+        {chosen && !installed.includes(chosen) && (
+          <option value={chosen}>{labels[chosen]} (not installed)</option>
+        )}
+      </select>
+      {chosen && !installed.includes(chosen) && (
+        <p className="text-sm text-amber-300">
+          {labels[chosen]} is not installed. {labels[first]} {props.verb} instead.
+        </p>
       )}
     </Section>
   );
@@ -408,6 +510,12 @@ export function ManageSheet(props: {
     if (ok && !on) props.onBluetoothOff?.();
   };
 
+  const setTool = (tool: Pick<Config['settings'], 'terminal' | 'locker'>) => {
+    if (!config) return;
+    const ok = quickSave({ ...config, settings: { ...config.settings, ...tool } });
+    setError(ok ? null : 'Not sent: not connected to the PC, or another save is in progress.');
+  };
+
   return (
     <Sheet title="Devices, backup and status" onClose={props.onClose} wide>
       <div className="flex flex-col gap-5">
@@ -417,6 +525,24 @@ export function ManageSheet(props: {
           health={health}
           inUse={onBluetooth ? 'this' : devices?.some((d) => d.bluetooth) ? 'other' : null}
           onChange={canReplace && !saving ? setBluetooth : undefined}
+        />
+        <ToolPanel
+          title="Terminal"
+          label="Terminal to open"
+          verb="opens"
+          labels={TERMINAL_LABELS}
+          installed={health?.platform?.terminals ?? []}
+          chosen={config?.settings.terminal}
+          onChange={canReplace && !saving ? (terminal) => setTool({ terminal }) : undefined}
+        />
+        <ToolPanel
+          title="Lock command"
+          label="Program that locks the screen"
+          verb="is used"
+          labels={LOCKER_LABELS}
+          installed={health?.platform?.lockers ?? []}
+          chosen={config?.settings.locker}
+          onChange={canReplace && !saving ? (locker) => setTool({ locker }) : undefined}
         />
         <DevicesPanel
           devices={devices}

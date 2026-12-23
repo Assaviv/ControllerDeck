@@ -1,16 +1,18 @@
 import { z } from 'zod';
-import { ConnectorError, defineConnector } from '../define.js';
-import { execTool } from '../../system/tools.js';
+import { need } from '../../platform/platform.js';
+import { defineConnector } from '../define.js';
 
 export const systemLock = defineConnector({
   id: 'system.lock',
   title: 'Lock screen',
   category: 'System',
   icon: 'lock',
+  needs: ['session'],
+  limits: ({ session }) => (session.ok ? session.api.noLock : undefined),
   description: 'Lock the desktop session.',
   params: z.strictObject({}),
   run: async (_params, ctx) => {
-    await execTool(ctx, 'loginctl', ['lock-session']);
+    await need(ctx.platform.session).lock();
   },
 });
 
@@ -19,8 +21,8 @@ export const systemBrightness = defineConnector({
   title: 'Brightness',
   category: 'System',
   icon: 'sun',
-  description:
-    'Raise, lower or set the screen brightness (brightnessctl; laptops/backlights only).',
+  needs: ['brightness'],
+  description: 'Raise, lower or set the screen brightness (laptops/backlights only).',
   params: z
     .strictObject({
       mode: z.enum(['up', 'down', 'set']).describe('Mode'),
@@ -31,14 +33,7 @@ export const systemBrightness = defineConnector({
       path: ['value'],
     }),
   run: async ({ mode, value }, ctx) => {
-    const amount = mode === 'set' ? `${value}%` : `${value ?? 10}%${mode === 'up' ? '+' : '-'}`;
-    try {
-      await execTool(ctx, 'brightnessctl', ['-q', 'set', amount]);
-    } catch (err) {
-      if (err instanceof ConnectorError) throw err;
-      // Non-zero exit: no backlight device (desktop monitor) or no permission.
-      throw new ConnectorError('brightness is not supported on this display');
-    }
+    await need(ctx.platform.brightness).change(mode, value ?? 10);
   },
 });
 
@@ -47,13 +42,13 @@ export const systemNotify = defineConnector({
   title: 'Notification',
   category: 'System',
   icon: 'bell',
+  needs: ['session'],
   description: 'Show a desktop notification.',
   params: z.strictObject({
     title: z.string().min(1).max(200).describe('Title'),
     body: z.string().max(1000).default('').describe('Body'),
   }),
   run: async ({ title, body }, ctx) => {
-    // `--` so a title starting with "-" is never read as an option.
-    await execTool(ctx, 'notify-send', ['-a', 'ControllerDeck', '--', title, body]);
+    await need(ctx.platform.session).notify(title, body);
   },
 });

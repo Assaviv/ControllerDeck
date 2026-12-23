@@ -11,7 +11,7 @@ import { CatalogEntry } from '@controllerdeck/protocol';
 vi.mock('execa', () => ({ execa: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '' }) }));
 
 const { execa } = await import('execa');
-const { createContext } = await import('./context.js');
+const { testContext: createContext } = await import('../test/platform.js');
 const { ConnectorError, defineConnector } = await import('./define.js');
 const { ConnectorRegistry, loadRegistry } = await import('./registry.js');
 const { createInvoker } = await import('../invoke.js');
@@ -183,12 +183,20 @@ describe('flow.sequence', () => {
     expect(calls()).toEqual([]);
   });
 
-  it('names the failing step: "step 3: ydotoold not running"', async () => {
+  it('fails before running anything when a step is not available on the PC', async () => {
     process.env.YDOTOOL_SOCKET = join(dir, 'missing');
+    const { socket, sent } = fakeSocket();
+    await setup()(seq(example), socket);
+    expect(calls()).toEqual([]);
+    expect(sent[0]).toMatchObject({ ok: false, error: 'step 3: ydotoold not running' });
+  });
+
+  it('names the failing step when it became unavailable on the way', async () => {
     const invoke = setup();
     const { socket, sent } = fakeSocket();
     const done = invoke(seq(example), socket);
     await until(() => vi.getTimerCount() === 1);
+    process.env.YDOTOOL_SOCKET = join(dir, 'missing');
     await vi.advanceTimersByTimeAsync(500);
     await done;
     expect(calls()).toEqual([['ptyxis', ['--new-window']]]); // stopped at step 3

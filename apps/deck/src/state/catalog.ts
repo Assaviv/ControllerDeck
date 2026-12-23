@@ -1,10 +1,12 @@
 import { createStore, useStore } from 'zustand';
-import type {
-  CatalogEntry,
-  ClientMessage,
-  OptionItem,
-  ServerMessage,
-  TileTypeInfo,
+import {
+  unavailableReason,
+  type CatalogEntry,
+  type ClientMessage,
+  type OptionItem,
+  type ServerMessage,
+  type TileAction,
+  type TileTypeInfo,
 } from '@controllerdeck/protocol';
 
 // The connector catalog the daemon sends after `hello.ok`, plus `catalog.options` requests
@@ -93,3 +95,11 @@ export function catalogStore(): CatalogStoreApi {
 export function useCatalog<T>(selector: (s: CatalogState) => T): T {
   return useStore(catalogStore(), selector);
 }
+
+/** Why the PC can't run `action` now, as far as this phone knows. */
+export const whyUnavailable = (action: TileAction | undefined, s = catalogStore().getState()) =>
+  action && unavailableReason(action, s.byId);
+
+/** `whyUnavailable`, kept up to date: the PC sends the catalog again when a part comes or goes. */
+export const useUnavailable = (action: TileAction | undefined): string | undefined =>
+  useCatalog((s) => whyUnavailable(action, s));

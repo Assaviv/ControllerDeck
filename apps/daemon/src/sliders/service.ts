@@ -7,10 +7,9 @@ import {
   type Tile,
 } from '@controllerdeck/protocol';
 import { ConnectorError } from '../connectors/define.js';
-import { runYdotool } from '../connectors/keys/ydotool.js';
-import { run as defaultRun, type Runner } from '../exec.js';
+import { need, type Platform } from '../platform/platform.js';
 import { send } from '../ws/send.js';
-import { ScrollDriver, wheelArgs, type Axis } from './scroll.js';
+import { ScrollDriver, type Axis } from './scroll.js';
 import { absoluteSetters, type AbsoluteTarget } from './targets.js';
 import type { DeckSocket } from '../ws/socket.js';
 
@@ -26,10 +25,7 @@ export interface SliderServiceOptions {
   findTile: (tileId: string) => Tile | undefined;
   /** The config's settings, for `enabledAddons`. */
   settings: () => { enabledAddons?: readonly string[] };
-  /** Runs the setters' commands; defaults to the guarded `exec.run`. */
-  run?: Runner;
-  /** Sends wheel clicks for scroll sliders; defaults to `ydotool mousemove --wheel`. */
-  wheel?: (axis: Axis, n: number) => Promise<void>;
+  platform: Platform;
   /** Asks the status hub for a fresh value once a drag's last set is done. */
   refresh?: (key: StateKey) => void;
   log: { warn(obj: object, msg: string): void };
@@ -59,10 +55,8 @@ const message = (err: unknown) =>
   err instanceof ConnectorError ? err.message.slice(0, 200) || 'failed' : 'failed';
 
 export function createSliderService(opts: SliderServiceOptions) {
-  const run = opts.run ?? defaultRun;
-  const setters = absoluteSetters(run);
-  const wheel =
-    opts.wheel ?? ((axis: Axis, n: number) => runYdotool({ exec: run }, wheelArgs(axis, n)));
+  const setters = absoluteSetters(opts.platform);
+  const wheel = async (axis: Axis, n: number) => need(opts.platform.pointer).wheel(axis, n);
   const now = opts.now ?? Date.now;
   /** Tiles with a set running; the entry holds the value waiting behind it. */
   const lanes = new Map<string, Lane>();

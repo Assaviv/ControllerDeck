@@ -58,9 +58,14 @@ const INTERFACE_XML = `
   </interface>
 </node>`;
 
+// Before GNOME 49 maximize() and unmaximize() want to be told the directions. The
+// functions say themselves how many arguments they take.
+const inBothDirections = (w, method) =>
+    w[method].length > 0 ? w[method](Meta.MaximizeFlags.BOTH) : w[method]();
+
 const WINDOW_ACTIONS = {
-    maximize: w => w.maximize(),
-    unmaximize: w => w.unmaximize(),
+    maximize: w => inBothDirections(w, 'maximize'),
+    unmaximize: w => inBothDirections(w, 'unmaximize'),
     minimize: w => w.minimize(),
     close: w => w.delete(global.get_current_time()),
     fullscreen: w => (w.is_fullscreen() ? w.unmake_fullscreen() : w.make_fullscreen()),
