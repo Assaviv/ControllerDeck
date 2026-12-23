@@ -67,7 +67,7 @@ None.
 - **No desktop name at all** (`XDG_CURRENT_DESKTOP` unset, as in some systemd sessions) still waits for the GNOME extension, as before this step.
 - **Tools are looked up on `PATH` when used**, not at startup, so one that is installed later works without a restart.
 - **`session` has no reasons yet.** A missing `loginctl` or `notify-send` still answers when it is used. The screenshot code in `linux/` tries GNOME Shell and then the Print key; 02–04 decide what other desktops need.
-- **ydotoold counts as running while its socket file exists**, as before this step. It leaves that file behind when it stops, so a stopped ydotoold is only noticed after a new login. 02 can add `ExecStopPost=/usr/bin/rm -f %t/.ydotool_socket` to the unit.
+- **ydotoold counts as running while its socket file exists**, as before this step. It leaves that file behind when it stops; since 02 our unit removes it.
 - **The lock screen switches GNOME extensions off**, so window buttons are dimmed while the PC is locked.
 - **The starter layout leaves out what is missing at the first start.** ydotoold has to run before the daemon's first start, or the key tiles aren't there.
 - Changed expectations in old tests: app ids of another PC are valid in a layout and refused on launch; the errors for missing apps don't repeat the id; a sequence with an unavailable step starts nothing; `health` has `platform`; an active window has `appName: null` when there is no app list.

@@ -9,8 +9,9 @@ Claude Code in a project, search the web, control media, paste snippets, move wi
 workspaces, and more. The phone connects over a USB cable, and the deck follows what you are
 doing: focus Spotify and it switches to your media page, go back to your editor and it returns.
 
-> **Status:** alpha, a personal project under active development. It targets **Fedora with
-> GNOME on Wayland** and **Android (Chrome)**. Other setups are untested.
+> **Status:** alpha, a personal project under active development. It targets
+> **GNOME on Wayland** and **Android (Chrome)**. Fedora is what it is used on every day; see
+> [Supported distributions](#supported-distributions) for the others.
 
 ---
 
@@ -75,17 +76,35 @@ doing: focus Spotify and it switches to your media page, go back to your editor 
 | `apps/daemon`       | Fastify server: auth and pairing, adb watcher, config store, connectors, D-Bus client |
 | `apps/deck`         | React 19 + Vite + Tailwind PWA: the deck and the on-phone builder                     |
 | `gnome-extension`   | GJS extension exposing `org.controllerdeck.Shell` over D-Bus                          |
-| `scripts`           | Installer (udev rule, `ydotoold` user unit), extension installer, systemd units       |
+| `scripts`           | Installer (packages, udev rule, `ydotoold` user unit, extension), systemd units       |
 
 ## Requirements
 
-- Fedora (tested on 44) with **GNOME Shell on Wayland** (tested on 50)
+- A Linux distribution with **systemd** and **GNOME Shell 46 to 51 on Wayland**, see
+  [below](#supported-distributions)
 - **Node.js 22+** and **pnpm** (via `corepack`)
-- **adb** (Android platform tools), and an Android phone with USB debugging enabled
-- Optional, for Bluetooth: Chrome 138+ on the phone, a Bluetooth adapter in the PC, and
-  `python3-dbus` and `python3-gobject`
-- Optional, per action: `ydotool` (keys, installed by the setup script), `playerctl`, `wpctl`,
-  `wl-clipboard`, `brightnessctl`, `ptyxis`, `code`, `claude`
+- An Android phone with USB debugging enabled
+- Optional, for Bluetooth: Chrome 138+ on the phone and a Bluetooth adapter in the PC
+- Optional, per action: VS Code (`code`), Claude Code (`claude`), and a terminal: Ptyxis, GNOME
+  Terminal, GNOME Console, Konsole, Alacritty, kitty, foot, Ghostty or xterm
+
+The setup script installs the rest: `ydotool` 1.x (keys and trackpad), `adb`, `playerctl`, `wpctl`,
+`brightnessctl`, `wl-clipboard`, `notify-send`, `jq`, `curl` and two Python packages for Bluetooth.
+
+### Supported distributions
+
+| Distribution | GNOME | Keys and trackpad                                | Tested (December 2026)   |
+| ------------ | ----- | ------------------------------------------------ | ------------------------ |
+| Fedora 44    | 50    | Yes                                              | On a real PC and a phone |
+| Ubuntu 26.04 | 50    | Yes                                              | In a container only      |
+| Ubuntu 24.04 | 46    | No: its `ydotool` is too old, build 1.x yourself | In a container only      |
+| Debian 13    | 48    | With backports turned on                         | In a container only      |
+| Arch         | 51    | Yes                                              | In a container only      |
+
+"In a container" means: the setup script, the window actions in GNOME Shell without a screen, and
+the terminals. Not tested there: a real login, real key presses, sound, Bluetooth and a phone.
+
+On another distribution the setup script lists the commands that are missing, and sets up the rest.
 
 ## Getting started
 
@@ -96,11 +115,11 @@ cd ControllerDeck
 corepack pnpm install
 corepack pnpm -r build
 
-# 2. System setup: ydotool, uinput udev rule (uaccess), ydotoold user service
+# 2. System setup: packages, uinput udev rule (uaccess), ydotoold user service, GNOME extension.
+#    It shows what it will install and asks once.
 ./scripts/install.sh
 
-# 3. GNOME extension (then log out and back in, once)
-./scripts/install-extension.sh
+# 3. Log out and back in, once, then switch the extension on
 gnome-extensions enable controllerdeck@local
 
 # 4. Run the daemon
